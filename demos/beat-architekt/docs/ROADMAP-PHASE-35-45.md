@@ -94,6 +94,8 @@ Umfang: Renderzeit je Quantum im AudioWorklet relativ zum Budget (128 Samples be
 
 Abnahme: Kuenstliche Last im Worklet erhoeht die Anzeige nachvollziehbar; UI-Last allein veraendert die Audio-Last-Anzeige nicht.
 
+Stand: umgesetzt, Abnahme in `tests/specs/11-performance.spec.js`. Eine Messsonde im AudioWorklet (ohne Ausgang, daher nach dem Ziel-Graphen gerendert) misst die Renderzeit je Quantum aus dem Abstand aufeinanderfolgender Quanten innerhalb eines Geraete-Callbacks; Pausen zwischen Callbacks zaehlen nicht. Im Worklet gibt es nur `Date.now()` mit 1 ms Aufloesung; gemittelt ueber viele Quanten ist der Wert erwartungstreu. Grenzen: Rendert das Geraet je Callback nur ein Quantum, zeigt die Anzeige "nicht messbar"; oberhalb von etwa 50 bis 80 % Last ueberschaetzt sie Richtung 100 %, sie unterschaetzt nicht. Dropouts erkennt die Sonde, wenn die Audio-Uhr gegenueber der Wanduhr zurueckfaellt. Long Tasks zaehlt ein `PerformanceObserver` getrennt. Die doppelte `updatePerformanceMetrics()` (Phase 14 und 31, die spaetere hatte die fruehere ueberdeckt) ist zu einer Funktion zusammengefuehrt; die Phase-14-Anzeige und die adaptive Vorausplanung lesen jetzt die gemessene Audio-Last. Entfernt: CPU aus dem Abstand zweier Timer-Aufrufe, Stimmenzahl als "CPU / 10", fester Cache-Trefferwert 95 %, ein neuer WebGL-Kontext alle 500 ms. Messung in Chromium: 60'000 Sinus-Aufrufe je Quantum ergeben 1,7 bis 2,0 ms zusaetzliche Renderzeit, dieselbe Schleife im Haupt-Thread 1,6 bis 2,1 ms.
+
 ### Phase 41: Kollaboration ueber Tabs und Geraete
 
 Ziel: Zwei Instanzen teilen Pattern, Kommentare und Praesenz.
