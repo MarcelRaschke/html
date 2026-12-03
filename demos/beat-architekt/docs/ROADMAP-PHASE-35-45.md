@@ -84,6 +84,8 @@ Umfang: Zufallsdaten in 30.4/32 entfernen; Import von CSV-Berichten aus Distribu
 
 Abnahme: `Math.random()` kommt in Analytics-Code nicht mehr vor; ein Beispiel-CSV ergibt reproduzierbare Kennzahlen.
 
+Stand: umgesetzt, Abnahme in `tests/specs/10-analytics.spec.js`. Das Panel aus Phase 32 liest CSV-Berichte (Komma, Semikolon, Tab; UTF-8, UTF-16, Windows-1252), schlaegt die Spaltenzuordnung anhand der Kopfzeile vor und laesst sie aendern, erkennt Dezimal- und Datumsformat und lehnt fehlerhafte Zeilen mit Zeilennummer und Grund ab. Kennzahlen: Streams, Einnahmen je Waehrung (keine Umrechnung), Zeitraum, Verteilung nach Plattform, Titel, Land und Monat, Monatsdiagramm, Auswertung als Saetze aus den Zahlen, Export als CSV. Dieselbe Datei wird nicht doppelt gezaehlt. Die Daten bleiben im Speicher der Sitzung. In 30.4 zeigt die Durchschnittszeit gemessene Dauern der Release-Pakete statt fester 0,5 s. Beispiel: `docs/beispiel-vertriebsbericht.csv` (fiktive Daten, 36 Zeilen, 64'053 Streams, 268,56 USD).
+
 ### Phase 40: Echte Performance-Messung
 
 Ziel: Die Anzeige misst die Audio-Last, nicht die Bildwiederholrate.
