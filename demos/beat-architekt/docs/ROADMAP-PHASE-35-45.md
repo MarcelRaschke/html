@@ -74,6 +74,8 @@ Umfang: Export als ZIP mit Audio (WAV 24 Bit), Cover, Metadaten als DDEX-ERN-XML
 
 Abnahme: ZIP besteht ein XML-Schema-Check gegen ERN; fehlerhafte ISRC/UPC und zu kleine Cover werden mit Begruendung abgelehnt.
 
+Stand: umgesetzt, Abnahme in `tests/specs/09-release-package.spec.js` (Schema-Pruefung mit xmllint gegen ERN 4.3 und AVS 12, beide zur Testzeit von ddex.net geladen). Abweichung vom Plan: Der Nachrichtenkopf von ERN verlangt DPIDs von Absender und Empfaenger. Fehlen beide, entsteht das Paket ohne XML (Audio, Cover, Datenblatt) und die Pruefliste sagt das; eine ungueltige DPID blockiert das Paket. Das Paket wird zusaetzlich auf 48 kHz gewandelt und mit dem Lautheitsziel aus Phase 37 gemastert. Fuer den produktiven Einsatz von ERN-Nachrichten verlangt DDEX eine Implementierungslizenz.
+
 ### Phase 39: Ehrliche Analytics
 
 Ziel: Keine erfundenen Zahlen mehr.

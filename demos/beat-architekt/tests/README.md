@@ -1,6 +1,6 @@
 # Beat Architekt: Abnahmetests
 
-Browser-Tests (Playwright, Chromium) fuer die Demo unter `demos/beat-architekt/`. Sie pruefen gemessene Werte, nicht nur, ob Funktionen existieren: Lautheit gegen EBU Tech 3341, True Peak, Limiter, Recorder, Crossfade, KI-Mix und jede exportierte Datei mit ffprobe/ffmpeg.
+Browser-Tests (Playwright, Chromium) fuer die Demo unter `demos/beat-architekt/`. Sie pruefen gemessene Werte, nicht nur, ob Funktionen existieren: Lautheit gegen EBU Tech 3341, True Peak, Limiter, Recorder, Crossfade, KI-Mix jede exportierte Datei mit ffprobe/ffmpeg und das Release-Paket mit xmllint gegen das DDEX-ERN-4.3-Schema.
 
 ## Ausfuehren
 
@@ -13,6 +13,8 @@ npx playwright test specs/07-delivery-encoder.spec.js   # einzelne Spec
 ```
 
 Voraussetzungen: Node 20 oder neuer, fuer `07-delivery-encoder` zusaetzlich `ffmpeg` und `ffprobe` im PATH. Fehlt ffmpeg lokal, wird diese Spec uebersprungen; in CI (`CI=true`) ist es Pflicht. Der MP3-Test laedt lamejs von jsDelivr und braucht dafuer Netzzugang.
+
+`09-release-package` braucht fuer die Paket-Tests zusaetzlich `xmllint` (Paket `libxml2-utils`) und `python3`. Das ERN-4.3-Schema und die Allowed-Value-Sets laedt der Test zur Laufzeit von ddex.net und legt sie unter `$TMPDIR/beat-architekt-ddex-ern43` ab; sie liegen bewusst nicht im Repository, weil die DDEX-Standards unter eigener Lizenz stehen.
 
 Der Testserver (`serve.js`) liefert das Demo-Verzeichnis auf `http://127.0.0.1:8090/` aus. Der Port laesst sich mit `BA_TEST_PORT` aendern; ein bereits laufender Server wird lokal wiederverwendet.
 
@@ -28,6 +30,7 @@ Der Testserver (`serve.js`) liefert das Demo-Verzeichnis auf `http://127.0.0.1:8
 | `06-crossfade-aimix` | Crossfade-Rampe, Abbruch, MIDI im Fade, KI-Pause, Gain-Trennung, Frequenzbalance und Bass-Toleranz |
 | `07-delivery-encoder` | WAV/AIFF/MP3/Opus mit ffprobe und Rueckdecodierung, AAC-Fehlerpfad, M4A-Muxer, Export ueber die Oberflaeche |
 | `08-loudness-target` | Lautheitsziel auf 0,15 LU bei PLR 8/14/20 dB, Limiting-Grenze 12 dB, Warnungen, Anzeige in der Export-Queue |
+| `09-release-package` | ISRC, UPC/EAN-Pruefziffer, Cover (Groesse, Seitenverhaeltnis, Farbmodell), Pruefliste, ZIP mit CRC-32, SHA-256, ERN-4.3-Schema-Pruefung mit xmllint, Lautheit mit ffmpeg nachgemessen, Resampling 44,1 auf 48 kHz |
 
 Jeder Test schlaegt zusaetzlich fehl, wenn auf der Seite unerwartete Fehler oder Konsolenfehler auftreten (Fixture `app` in `helpers.js`). Erwartete Fehler meldet ein Test ausdruecklich mit `app.allowErrors(/.../)`.
 
