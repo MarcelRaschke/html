@@ -2592,6 +2592,7 @@ function stopMasterRecording() {
     }
     masterRecorder.chunksL = []; masterRecorder.chunksR = [];
     playbackState.audioBuffer = buf;
+    if (typeof renderReleasePreflight === 'function') renderReleasePreflight();
     updateRecordingInfo(`Take: ${buf.duration.toFixed(1)} s, ${buf.sampleRate / 1000} kHz Stereo` +
       (masterRecorder.truncated ? ` (auf ${masterRecorder.maxSeconds} s begrenzt)` : ''));
     return buf;
@@ -2827,17 +2828,251 @@ function applySoftLimiter(audioBuffer, threshold, lookahead) {
 
 // Implementierungen: resampleAudio/normalizeToLoudness weiter unten, Encoder siehe Phase 35 (Delivery-Encoder)
 
-// === PHASE 30.3: DISTRIBUTION INTEGRATION (STUBS) ===
+// ===== PHASE 38: Release-Paket (DDEX ERN 4.3) =====
+const RELEASE_PACKAGE = { ERN_NS: 'http://ddex.net/xml/ern/43', AVS_VERSION: '12', COVER_MIN_PX: 3000 };
 
-// Placeholder for distribution functions (to be implemented)
-function authenticatePlatform(platform, credentials) {
-  // Stub: actual OAuth2 flow
-  console.log(`Authenticating ${platform}...`);
+function xmlEsc(s) {
+  return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;' }[c]))
+    .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, '');
 }
 
-function validateReleaseMetadata(metadata, platform) {
-  // Stub: actual validation
-  return {valid: true, errors: []};
+// ISRC nach ISO 3901: CC-XXX-YY-NNNNN (Land, Registrant, Jahr, Kennung), Bindestriche optional
+function validateISRC(input) {
+  const raw = String(input || '').trim().toUpperCase().replace(/[\s-]/g, '');
+  if (!raw) return { valid: false, value: '', error: 'ISRC fehlt' };
+  if (raw.length !== 12) return { valid: false, value: raw, error: `ISRC muss 12 Zeichen haben (CC-XXX-YY-NNNNN), hat ${raw.length}` };
+  if (!/^[A-Z]{2}/.test(raw)) return { valid: false, value: raw, error: 'ISRC: Stellen 1-2 muessen ein Laendercode aus Buchstaben sein' };
+  if (!/^[A-Z]{2}[A-Z0-9]{3}/.test(raw)) return { valid: false, value: raw, error: 'ISRC: Registrant-Code (Stellen 3-5) nur Buchstaben und Ziffern' };
+  if (!/^[A-Z]{2}[A-Z0-9]{3}\d{7}$/.test(raw)) return { valid: false, value: raw, error: 'ISRC: Jahr und Kennung (Stellen 6-12) muessen Ziffern sein' };
+  return { valid: true, value: raw, formatted: `${raw.slice(0, 2)}-${raw.slice(2, 5)}-${raw.slice(5, 7)}-${raw.slice(7)}` };
+}
+
+// UPC-A (12) oder EAN-13 (13) mit GS1-Pruefziffer (Modulo 10, Gewichte 3/1 von rechts)
+function gs1CheckDigit(body) {
+  let sum = 0;
+  for (let i = 0; i < body.length; i++) sum += Number(body[body.length - 1 - i]) * (i % 2 === 0 ? 3 : 1);
+  return (10 - (sum % 10)) % 10;
+}
+function validateICPN(input) {
+  const raw = String(input || '').trim().replace(/[\s-]/g, '');
+  if (!raw) return { valid: false, value: '', error: 'UPC/EAN fehlt' };
+  if (!/^\d+$/.test(raw)) return { valid: false, value: raw, error: 'UPC/EAN darf nur Ziffern enthalten' };
+  if (raw.length !== 12 && raw.length !== 13) return { valid: false, value: raw, error: `UPC hat 12, EAN 13 Ziffern, eingegeben: ${raw.length}` };
+  const expect = gs1CheckDigit(raw.slice(0, -1));
+  if (Number(raw[raw.length - 1]) !== expect) return { valid: false, value: raw, error: `UPC/EAN-Pruefziffer falsch: erwartet ${expect}, steht ${raw[raw.length - 1]}` };
+  return { valid: true, value: raw, kind: raw.length === 12 ? 'UPC-A' : 'EAN-13' };
+}
+
+function validateDPID(input) {
+  const raw = String(input || '').trim();
+  if (!raw) return { valid: false, value: '', error: 'DPID fehlt' };
+  if (!/^PADPIDA[A-Za-z0-9]+$/.test(raw)) return { valid: false, value: raw, error: 'DPID muss mit PADPIDA beginnen, danach Buchstaben/Ziffern' };
+  return { valid: true, value: raw };
+}
+
+// Cover-Bild aus dem Dateikopf lesen: Format, Groesse, Farbmodell (ohne Dekodieren)
+function inspectCoverImage(bytes) {
+  const b = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
+  if (b.length >= 24 && b[0] === 0x89 && b[1] === 0x50 && b[2] === 0x4E && b[3] === 0x47) {
+    const dv = new DataView(b.buffer, b.byteOffset, b.byteLength);
+    if (String.fromCharCode(b[12], b[13], b[14], b[15]) !== 'IHDR') return { format: 'png', error: 'PNG ohne IHDR-Block' };
+    const colorType = b[25], bitDepth = b[24];
+    const model = { 0: 'Graustufen', 2: 'RGB', 3: 'Palette', 4: 'Graustufen+Alpha', 6: 'RGBA' }[colorType] || 'unbekannt';
+    return { format: 'png', mime: 'image/png', ext: 'png', width: dv.getUint32(16), height: dv.getUint32(20), bitDepth,
+      colorModel: model, rgb: colorType === 2 || colorType === 6 || colorType === 3, hasAlpha: colorType === 4 || colorType === 6 };
+  }
+  if (b.length >= 4 && b[0] === 0xFF && b[1] === 0xD8) {
+    let i = 2, adobe = null;
+    while (i + 4 <= b.length) {
+      if (b[i] !== 0xFF) { i++; continue; }
+      const m = b[i + 1];
+      if (m === 0xFF) { i++; continue; }
+      if (m === 0xD8 || m === 0x01 || (m >= 0xD0 && m <= 0xD7)) { i += 2; continue; }
+      if (m === 0xD9 || m === 0xDA) break;
+      const len = (b[i + 2] << 8) | b[i + 3];
+      if (m === 0xEE && len >= 12 && String.fromCharCode(b[i + 4], b[i + 5], b[i + 6], b[i + 7], b[i + 8]) === 'Adobe') adobe = b[i + 15];
+      const sof = (m >= 0xC0 && m <= 0xCF) && m !== 0xC4 && m !== 0xC8 && m !== 0xCC;
+      if (sof && i + 9 < b.length) {
+        const comps = b[i + 9];
+        const model = comps === 1 ? 'Graustufen' : comps === 3 ? (adobe === 0 ? 'RGB' : 'YCbCr (RGB)') : comps === 4 ? 'CMYK' : 'unbekannt';
+        return { format: 'jpeg', mime: 'image/jpeg', ext: 'jpg', width: (b[i + 7] << 8) | b[i + 8], height: (b[i + 5] << 8) | b[i + 6],
+          bitDepth: b[i + 4], colorModel: model, rgb: comps === 3, progressive: m === 0xC2, hasAlpha: false };
+      }
+      i += 2 + len;
+    }
+    return { format: 'jpeg', error: 'JPEG ohne lesbaren SOF-Block' };
+  }
+  return { format: 'unbekannt', error: 'Cover muss JPEG oder PNG sein' };
+}
+
+function validateCoverImage(info, minPx = RELEASE_PACKAGE.COVER_MIN_PX) {
+  const errors = [], warnings = [];
+  if (!info) return { errors: ['Cover-Bild fehlt'], warnings };
+  if (info.error) return { errors: [info.error], warnings };
+  if (info.width < minPx || info.height < minPx) errors.push(`Cover ${info.width}x${info.height} px, mindestens ${minPx}x${minPx} px verlangt`);
+  if (info.width !== info.height) errors.push(`Cover muss quadratisch sein, ist ${info.width}x${info.height} px`);
+  if (!info.rgb) errors.push(`Cover muss RGB sein, ist ${info.colorModel}`);
+  if (info.hasAlpha) warnings.push('Cover hat einen Alphakanal; viele Shops verlangen deckendes RGB');
+  if (info.bitDepth && info.bitDepth > 8) warnings.push(`Cover hat ${info.bitDepth} Bit pro Kanal; ueblich sind 8 Bit`);
+  return { errors, warnings };
+}
+
+// Pflichtangaben fuer das Release pruefen; liefert normalisierte Werte
+function validateReleaseMetadata(meta, coverInfo) {
+  const errors = [], warnings = [], value = {};
+  const req = (key, label) => { const v = String(meta[key] || '').trim(); if (!v) errors.push(`${label} fehlt`); value[key] = v; };
+  req('title', 'Titel'); req('artist', 'Kuenstler'); req('label', 'Label'); req('genre', 'Genre');
+  value.album = String(meta.album || '').trim();
+  const isrc = validateISRC(meta.isrc); if (isrc.valid) value.isrc = isrc.value; else errors.push(isrc.error);
+  const icpn = validateICPN(meta.upc); if (icpn.valid) value.upc = icpn.value; else errors.push(icpn.error);
+  const date = String(meta.releaseDate || '').trim();
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || isNaN(Date.parse(date + 'T00:00:00Z'))) errors.push('Veroeffentlichungsdatum fehlt oder ist ungueltig (JJJJ-MM-TT)');
+  value.releaseDate = date;
+  const year = /^\d{4}$/.test(String(meta.year || '')) ? String(meta.year) : date.slice(0, 4);
+  value.year = year;
+  value.pLine = String(meta.pLine || '').trim() || (value.label ? `${year} ${value.label}` : '');
+  value.cLine = String(meta.cLine || '').trim() || (value.label ? `${year} ${value.label}` : '');
+  value.parentalWarning = ['NotExplicit', 'Explicit', 'Unknown'].includes(meta.parentalWarning) ? meta.parentalWarning : 'NotExplicit';
+  value.language = /^[a-z]{2}$/.test(String(meta.language || '')) ? meta.language : 'de';
+  const sender = validateDPID(meta.senderDpid), recipient = validateDPID(meta.recipientDpid);
+  value.senderDpid = sender.valid ? sender.value : ''; value.recipientDpid = recipient.valid ? recipient.value : '';
+  value.recipientName = String(meta.recipientName || '').trim();
+  if (!sender.valid || !recipient.valid) {
+    const which = [!sender.valid && `Absender: ${sender.error}`, !recipient.valid && `Empfaenger: ${recipient.error}`].filter(Boolean).join('; ');
+    if ((meta.senderDpid || '').trim() || (meta.recipientDpid || '').trim()) errors.push(`DPID ungueltig (${which})`);
+    else warnings.push('Ohne DPID von Absender und Empfaenger enthaelt das Paket keine ERN-XML, nur Audio, Cover und Datenblatt');
+  }
+  const cover = validateCoverImage(coverInfo);
+  errors.push(...cover.errors); warnings.push(...cover.warnings);
+  return { valid: errors.length === 0, errors, warnings, value, ern: !!(sender.valid && recipient.valid) };
+}
+
+function isoDuration(seconds) { return `PT${Math.floor(seconds / 60)}M${(seconds % 60).toFixed(3)}S`; }
+
+// NewReleaseMessage (ERN 4.3) fuer eine Single: ein SoundRecording, ein FrontCoverImage
+function buildErnMessage(m, res) {
+  const e = xmlEsc, ns = `DPID:${m.senderDpid}`;
+  const title = `<DisplayTitleText>${e(m.title)}</DisplayTitleText><DisplayTitle><TitleText>${e(m.title)}</TitleText></DisplayTitle>`;
+  const artist = `<DisplayArtistName>${e(m.artist)}</DisplayArtistName><DisplayArtist SequenceNumber="1"><ArtistPartyReference>PArtist1</ArtistPartyReference><DisplayArtistRole>MainArtist</DisplayArtistRole></DisplayArtist>`;
+  const hash = h => `<HashSum><Algorithm>SHA-256</Algorithm><HashSumValue>${h}</HashSumValue></HashSum>`;
+  const a = res.audio, c = res.cover;
+  return `<?xml version="1.0" encoding="UTF-8"?>
+<ern:NewReleaseMessage xmlns:ern="${RELEASE_PACKAGE.ERN_NS}" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="${RELEASE_PACKAGE.ERN_NS} http://service.ddex.net/xml/ern/43/release-notification.xsd" AvsVersionId="${RELEASE_PACKAGE.AVS_VERSION}" LanguageAndScriptCode="${e(m.language)}">
+  <MessageHeader>
+    <MessageId>${e(res.messageId)}</MessageId>
+    <MessageSender><PartyId>${e(m.senderDpid)}</PartyId><PartyName><FullName>${e(m.label)}</FullName></PartyName></MessageSender>
+    <MessageRecipient><PartyId>${e(m.recipientDpid)}</PartyId>${m.recipientName ? `<PartyName><FullName>${e(m.recipientName)}</FullName></PartyName>` : ''}</MessageRecipient>
+    <MessageCreatedDateTime>${e(res.createdAt)}</MessageCreatedDateTime>
+    <MessageControlType>LiveMessage</MessageControlType>
+  </MessageHeader>
+  <PartyList>
+    <Party><PartyReference>PArtist1</PartyReference><PartyName><FullName>${e(m.artist)}</FullName></PartyName></Party>
+    <Party><PartyReference>PLabel1</PartyReference><PartyName><FullName>${e(m.label)}</FullName></PartyName></Party>
+  </PartyList>
+  <ResourceList>
+    <SoundRecording>
+      <ResourceReference>A1</ResourceReference>
+      <Type>MusicalWorkSoundRecording</Type>
+      <SoundRecordingEdition>
+        <ResourceId><ISRC>${m.isrc}</ISRC></ResourceId>
+        <PLine><Year>${m.year}</Year><PLineText>${e(m.pLine)}</PLineText></PLine>
+        <TechnicalDetails>
+          <TechnicalResourceDetailsReference>T1</TechnicalResourceDetailsReference>
+          <DeliveryFile>
+            <Type>AudioFile</Type>
+            <ContainerFormat>WAV</ContainerFormat>
+            <AudioCodecType>PCM</AudioCodecType>
+            <NumberOfChannels>${a.channels}</NumberOfChannels>
+            <SamplingRate UnitOfMeasure="Hz">${a.sampleRate}</SamplingRate>
+            <BitsPerSample>${a.bitDepth}</BitsPerSample>
+            <Duration>${isoDuration(a.duration)}</Duration>
+            <File><URI>${e(a.uri)}</URI>${hash(a.sha256)}<FileSize>${a.size}</FileSize></File>
+          </DeliveryFile>
+        </TechnicalDetails>
+      </SoundRecordingEdition>
+      ${title}
+      ${artist}
+      <Duration>${isoDuration(a.duration)}</Duration>
+      <ParentalWarningType>${m.parentalWarning}</ParentalWarningType>
+    </SoundRecording>
+    <Image>
+      <ResourceReference>A2</ResourceReference>
+      <Type>FrontCoverImage</Type>
+      <ResourceId><ProprietaryId Namespace="${e(ns)}">${e(m.upc)}_cover</ProprietaryId></ResourceId>
+      <TechnicalDetails>
+        <TechnicalResourceDetailsReference>T2</TechnicalResourceDetailsReference>
+        <ImageCodecType>${c.format === 'png' ? 'PNG' : 'JPEG'}</ImageCodecType>
+        <ImageHeight UnitOfMeasure="Pixel">${c.height}</ImageHeight>
+        <ImageWidth UnitOfMeasure="Pixel">${c.width}</ImageWidth>
+        <File><URI>${e(c.uri)}</URI>${hash(c.sha256)}<FileSize>${c.size}</FileSize></File>
+      </TechnicalDetails>
+    </Image>
+  </ResourceList>
+  <ReleaseList>
+    <Release>
+      <ReleaseReference>R0</ReleaseReference>
+      <ReleaseType>Single</ReleaseType>
+      <ReleaseId><ICPN>${m.upc}</ICPN></ReleaseId>
+      ${m.album ? `<DisplayTitleText>${e(m.album)}</DisplayTitleText><DisplayTitle><TitleText>${e(m.album)}</TitleText></DisplayTitle>` : title}
+      ${artist}
+      <ReleaseLabelReference>PLabel1</ReleaseLabelReference>
+      <PLine><Year>${m.year}</Year><PLineText>${e(m.pLine)}</PLineText></PLine>
+      <CLine><Year>${m.year}</Year><CLineText>${e(m.cLine)}</CLineText></CLine>
+      <Duration>${isoDuration(a.duration)}</Duration>
+      <Genre><GenreText>${e(m.genre)}</GenreText></Genre>
+      <ReleaseDate>${m.releaseDate}</ReleaseDate>
+      <ParentalWarningType>${m.parentalWarning}</ParentalWarningType>
+      <ResourceGroup>
+        <ResourceGroupContentItem><SequenceNumber>1</SequenceNumber><ReleaseResourceReference>A1</ReleaseResourceReference></ResourceGroupContentItem>
+        <LinkedReleaseResourceReference LinkDescription="CoverArt">A2</LinkedReleaseResourceReference>
+      </ResourceGroup>
+    </Release>
+    <TrackRelease>
+      <ReleaseReference>R1</ReleaseReference>
+      <ReleaseId><ProprietaryId Namespace="${e(ns)}">${m.upc}_${m.isrc}</ProprietaryId></ReleaseId>
+      <ReleaseResourceReference>A1</ReleaseResourceReference>
+      <ReleaseLabelReference>PLabel1</ReleaseLabelReference>
+      <Genre><GenreText>${e(m.genre)}</GenreText></Genre>
+    </TrackRelease>
+  </ReleaseList>
+</ern:NewReleaseMessage>
+`;
+}
+
+// CRC-32 (IEEE 802.3) fuer ZIP
+const ZIP_CRC_TABLE = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+function crc32(bytes) { let c = 0xFFFFFFFF; for (let i = 0; i < bytes.length; i++) c = ZIP_CRC_TABLE[(c ^ bytes[i]) & 0xFF] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; }
+
+// ZIP ohne Kompression (Store); Audio und JPEG/PNG sind ohnehin nicht weiter komprimierbar
+function buildZip(files, date = new Date()) {
+  const enc = new TextEncoder(), parts = [], central = [];
+  const dosTime = (date.getHours() << 11) | (date.getMinutes() << 5) | (date.getSeconds() >> 1);
+  const dosDate = ((Math.max(1980, date.getFullYear()) - 1980) << 9) | ((date.getMonth() + 1) << 5) | date.getDate();
+  let offset = 0;
+  for (const f of files) {
+    const name = enc.encode(f.name), data = f.data instanceof Uint8Array ? f.data : enc.encode(f.data);
+    if (data.length >= 0xFFFFFFFF || offset >= 0xFFFFFFFF) throw new Error('Release-Paket groesser als 4 GB (ZIP64 nicht unterstuetzt)');
+    const crc = crc32(data), h = new Uint8Array(30), dv = new DataView(h.buffer);
+    dv.setUint32(0, 0x04034b50, true); dv.setUint16(4, 20, true); dv.setUint16(6, 0x0800, true); dv.setUint16(8, 0, true);
+    dv.setUint16(10, dosTime, true); dv.setUint16(12, dosDate, true); dv.setUint32(14, crc, true);
+    dv.setUint32(18, data.length, true); dv.setUint32(22, data.length, true); dv.setUint16(26, name.length, true); dv.setUint16(28, 0, true);
+    const c = new Uint8Array(46), cv = new DataView(c.buffer);
+    cv.setUint32(0, 0x02014b50, true); cv.setUint16(4, 20, true); cv.setUint16(6, 20, true); cv.setUint16(8, 0x0800, true); cv.setUint16(10, 0, true);
+    cv.setUint16(12, dosTime, true); cv.setUint16(14, dosDate, true); cv.setUint32(16, crc, true);
+    cv.setUint32(20, data.length, true); cv.setUint32(24, data.length, true); cv.setUint16(28, name.length, true);
+    cv.setUint32(42, offset, true);
+    parts.push(h, name, data); central.push(c, name);
+    offset += h.length + name.length + data.length;
+  }
+  const cdSize = central.reduce((s, x) => s + x.length, 0), end = new Uint8Array(22), ev = new DataView(end.buffer);
+  ev.setUint32(0, 0x06054b50, true); ev.setUint16(8, files.length, true); ev.setUint16(10, files.length, true);
+  ev.setUint32(12, cdSize, true); ev.setUint32(16, offset, true);
+  return new Blob([...parts, ...central, end], { type: 'application/zip' });
+}
+
+async function sha256Hex(bytes) {
+  const d = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));
+  return Array.from(d, x => x.toString(16).padStart(2, '0')).join('');
 }
 
 // Phase 23: Sample Library
@@ -2983,41 +3218,17 @@ let exportState = {
 };
 
 let distributionState = {
-  platforms: {
-    spotify: {
-      name: 'Spotify',
-      authenticated: false,
-      authToken: null,
-      requirements: { format: 'mp3', bitrate: 320, sampleRate: 44100, loudness: -14.0, coverArt: { minWidth: 3000, minHeight: 3000, formats: ['jpg', 'png'] } },
-      apiEndpoint: 'https://api.spotify.com/v1/audio/uploads'
-    },
-    appleMusic: {
-      name: 'Apple Music',
-      authenticated: false,
-      authToken: null,
-      requirements: { format: 'aac', bitrate: 256, sampleRate: 48000, loudness: -16.0, coverArt: { minWidth: 1500, minHeight: 1500, formats: ['jpg'] } },
-      apiEndpoint: 'https://music.apple.com/api/v1/upload'
-    },
-    youtube: {
-      name: 'YouTube Music',
-      authenticated: false,
-      authToken: null,
-      requirements: { format: 'wav', bitrate: null, sampleRate: 48000, loudness: -13.0, coverArt: { minWidth: 1280, minHeight: 720, formats: ['jpg', 'png'] } },
-      apiEndpoint: 'https://www.youtube.com/api/v1/upload'
-    }
-  },
   releaseMetadata: {
-    title: '', artist: '', album: '', genre: '', releaseDate: '', isrc: '', upc: '', coverArtFile: null, coverArtPreview: null
+    title: '', artist: '', album: '', genre: '', releaseDate: '', isrc: '', upc: '', label: '', pLine: '', cLine: '',
+    parentalWarning: 'NotExplicit', senderDpid: '', recipientDpid: '', recipientName: '',
+    coverArtFile: null, coverArtPreview: null, coverBytes: null, coverInfo: null
   },
+  lastPackage: null,
   deliveryQueue: [],
   deliveryHistory: [],
   isUploading: false,
   currentDelivery: null,
-  validationState: {
-    metadata: { valid: false, errors: [] },
-    coverArt: { valid: false, errors: [] },
-    audio: { valid: false, errors: [] }
-  },
+  validationState: { valid: false, errors: [], warnings: [], ern: false },
   analytics: {
     totalDeliveries: 0,
     successfulDeliveries: 0,
@@ -12344,66 +12555,76 @@ function toggleVideoExportVisualizer(analyzer) {
 <!-- Phase 30.3: Distribution Platform Integration Panel -->
 <div id="phase30DistributionPanel" style="position:fixed;bottom:480px;right:20px;width:420px;background:var(--bg-card);border:1px solid rgba(255,51,170,0.3);border-radius:12px;padding:16px;box-shadow:0 20px 60px rgba(0,0,0,0.5);z-index:900;max-height:70vh;overflow-y:auto;display:none">
   <div style="font-size:13px;font-weight:700;color:#ff33aa;margin-bottom:12px;display:flex;align-items:center;gap:8px">
-    🚀 Phase 30.3: Distribution
+    📦 Release-Paket (Phase 38)
   </div>
 
   <div style="font-size:10px;color:var(--text-secondary);margin-bottom:10px;padding:8px;background:rgba(255,51,170,0.05);border-radius:4px;border-left:2px solid rgba(255,51,170,0.3)">
-    Deliver your track to Spotify, Apple Music, and YouTube Music with metadata validation.
+    Baut ein ZIP fuer den Vertrieb: WAV 24 Bit/48 kHz, Cover, DDEX-ERN-4.3-XML und Datenblatt. Shops nehmen Releases ueber einen Vertrieb an, nicht per Direkt-Upload.
   </div>
 
-  <!-- OAuth Authentication Section -->
-  <div style="margin-bottom:12px;padding:10px;background:rgba(255,51,170,0.08);border-radius:6px;border:1px solid rgba(255,51,170,0.2)">
-    <div style="font-size:11px;font-weight:600;color:#ff33aa;margin-bottom:8px">🔐 Platform Authentication</div>
-    <div style="display:grid;grid-template-columns:1fr;gap:6px">
-      <button id="spotifyAuthBtn" onclick="initiateOAuth('spotify')" style="padding:8px;background:rgba(30,215,96,0.2);border:1px solid rgba(30,215,96,0.5);color:rgba(30,215,96,1);border-radius:4px;cursor:pointer;font-size:9px;font-weight:600;text-align:left">🎵 Spotify: Not Authenticated ✗</button>
-      <button id="appleMusicAuthBtn" onclick="initiateOAuth('appleMusic')" style="padding:8px;background:rgba(0,112,192,0.2);border:1px solid rgba(0,112,192,0.5);color:rgba(0,112,192,1);border-radius:4px;cursor:pointer;font-size:9px;font-weight:600;text-align:left">🎵 Apple Music: Not Authenticated ✗</button>
-      <button id="youtubeAuthBtn" onclick="initiateOAuth('youtube')" style="padding:8px;background:rgba(255,0,0,0.2);border:1px solid rgba(255,0,0,0.5);color:rgba(255,0,0,1);border-radius:4px;cursor:pointer;font-size:9px;font-weight:600;text-align:left">🎵 YouTube Music: Not Authenticated ✗</button>
-    </div>
-  </div>
-
-  <!-- Release Metadata Editor -->
   <div style="margin-bottom:12px;padding:10px;background:rgba(170,100,255,0.08);border-radius:6px;border:1px solid rgba(170,100,255,0.2)">
-    <div style="font-size:11px;font-weight:600;color:rgba(200,150,255,1);margin-bottom:8px">📝 Release Metadata</div>
-    <input type="text" id="metadataTitle" placeholder="Track Title" value="" style="width:100%;padding:6px;margin-bottom:6px;background:rgba(170,100,255,0.1);border:1px solid rgba(170,100,255,0.3);color:var(--text);border-radius:4px;font-size:9px" onchange="updateMetadata('title', this.value)">
-    <input type="text" id="metadataArtist" placeholder="Artist Name" value="" style="width:100%;padding:6px;margin-bottom:6px;background:rgba(170,100,255,0.1);border:1px solid rgba(170,100,255,0.3);color:var(--text);border-radius:4px;font-size:9px" onchange="updateMetadata('artist', this.value)">
-    <input type="text" id="metadataAlbum" placeholder="Album Name" value="" style="width:100%;padding:6px;margin-bottom:6px;background:rgba(170,100,255,0.1);border:1px solid rgba(170,100,255,0.3);color:var(--text);border-radius:4px;font-size:9px" onchange="updateMetadata('album', this.value)">
-    <input type="text" id="metadataGenre" placeholder="Genre" value="" style="width:100%;padding:6px;margin-bottom:6px;background:rgba(170,100,255,0.1);border:1px solid rgba(170,100,255,0.3);color:var(--text);border-radius:4px;font-size:9px" onchange="updateMetadata('genre', this.value)">
-    <input type="date" id="metadataReleaseDate" value="" style="width:100%;padding:6px;margin-bottom:6px;background:rgba(170,100,255,0.1);border:1px solid rgba(170,100,255,0.3);color:var(--text);border-radius:4px;font-size:9px" onchange="updateMetadata('releaseDate', this.value)">
-    <input type="text" id="metadataISRC" placeholder="ISRC Code (auto-generated)" value="" style="width:100%;padding:6px;margin-bottom:6px;background:rgba(170,100,255,0.1);border:1px solid rgba(170,100,255,0.3);color:var(--text);border-radius:4px;font-size:9px" onchange="updateMetadata('isrc', this.value)">
-    <input type="text" id="metadataUPC" placeholder="UPC Code" value="" style="width:100%;padding:6px;margin-bottom:6px;background:rgba(170,100,255,0.1);border:1px solid rgba(170,100,255,0.3);color:var(--text);border-radius:4px;font-size:9px" onchange="updateMetadata('upc', this.value)">
+    <div style="font-size:11px;font-weight:600;color:rgba(200,150,255,1);margin-bottom:8px">📝 Release-Daten</div>
+    <label for="metadataTitle" style="display:block;font-size:8px;color:var(--text-secondary)">Titel *</label>
+    <input type="text" id="metadataTitle" placeholder="" style="width:100%;padding:6px;margin-bottom:6px;background:rgba(170,100,255,0.1);border:1px solid rgba(170,100,255,0.3);color:var(--text);border-radius:4px;font-size:9px;box-sizing:border-box" oninput="updateMetadata('title', this.value)">
+    <label for="metadataArtist" style="display:block;font-size:8px;color:var(--text-secondary)">Kuenstler *</label>
+    <input type="text" id="metadataArtist" placeholder="" style="width:100%;padding:6px;margin-bottom:6px;background:rgba(170,100,255,0.1);border:1px solid rgba(170,100,255,0.3);color:var(--text);border-radius:4px;font-size:9px;box-sizing:border-box" oninput="updateMetadata('artist', this.value)">
+    <label for="metadataAlbum" style="display:block;font-size:8px;color:var(--text-secondary)">Release-Titel (leer = Titel)</label>
+    <input type="text" id="metadataAlbum" placeholder="" style="width:100%;padding:6px;margin-bottom:6px;background:rgba(170,100,255,0.1);border:1px solid rgba(170,100,255,0.3);color:var(--text);border-radius:4px;font-size:9px;box-sizing:border-box" oninput="updateMetadata('album', this.value)">
+    <label for="metadataGenre" style="display:block;font-size:8px;color:var(--text-secondary)">Genre *</label>
+    <input type="text" id="metadataGenre" placeholder="z. B. Techno" style="width:100%;padding:6px;margin-bottom:6px;background:rgba(170,100,255,0.1);border:1px solid rgba(170,100,255,0.3);color:var(--text);border-radius:4px;font-size:9px;box-sizing:border-box" oninput="updateMetadata('genre', this.value)">
+    <label for="metadataReleaseDate" style="display:block;font-size:8px;color:var(--text-secondary)">Veroeffentlichung *</label>
+    <input type="date" id="metadataReleaseDate" placeholder="" style="width:100%;padding:6px;margin-bottom:6px;background:rgba(170,100,255,0.1);border:1px solid rgba(170,100,255,0.3);color:var(--text);border-radius:4px;font-size:9px;box-sizing:border-box" oninput="updateMetadata('releaseDate', this.value)">
+    <label for="metadataISRC" style="display:block;font-size:8px;color:var(--text-secondary)">ISRC * (von der ISRC-Stelle zugeteilt)</label>
+    <input type="text" id="metadataISRC" placeholder="CC-XXX-YY-NNNNN" maxlength="15" autocomplete="off" style="width:100%;padding:6px;margin-bottom:6px;background:rgba(170,100,255,0.1);border:1px solid rgba(170,100,255,0.3);color:var(--text);border-radius:4px;font-size:9px;box-sizing:border-box" oninput="updateMetadata('isrc', this.value)">
+    <label for="metadataUPC" style="display:block;font-size:8px;color:var(--text-secondary)">UPC/EAN * (vom Vertrieb oder GS1)</label>
+    <input type="text" id="metadataUPC" placeholder="12 oder 13 Ziffern" inputmode="numeric" maxlength="13" autocomplete="off" style="width:100%;padding:6px;margin-bottom:6px;background:rgba(170,100,255,0.1);border:1px solid rgba(170,100,255,0.3);color:var(--text);border-radius:4px;font-size:9px;box-sizing:border-box" oninput="updateMetadata('upc', this.value)">
+    <label for="metadataLabel" style="display:block;font-size:8px;color:var(--text-secondary)">Label *</label>
+    <input type="text" id="metadataLabel" placeholder="" style="width:100%;padding:6px;margin-bottom:6px;background:rgba(170,100,255,0.1);border:1px solid rgba(170,100,255,0.3);color:var(--text);border-radius:4px;font-size:9px;box-sizing:border-box" oninput="updateMetadata('label', this.value)">
+    <label for="metadataPLine" style="display:block;font-size:8px;color:var(--text-secondary)">(P)-Zeile (leer = Jahr + Label)</label>
+    <input type="text" id="metadataPLine" placeholder="" style="width:100%;padding:6px;margin-bottom:6px;background:rgba(170,100,255,0.1);border:1px solid rgba(170,100,255,0.3);color:var(--text);border-radius:4px;font-size:9px;box-sizing:border-box" oninput="updateMetadata('pLine', this.value)">
+    <label for="metadataCLine" style="display:block;font-size:8px;color:var(--text-secondary)">(C)-Zeile (leer = Jahr + Label)</label>
+    <input type="text" id="metadataCLine" placeholder="" style="width:100%;padding:6px;margin-bottom:6px;background:rgba(170,100,255,0.1);border:1px solid rgba(170,100,255,0.3);color:var(--text);border-radius:4px;font-size:9px;box-sizing:border-box" oninput="updateMetadata('cLine', this.value)">
+    <label for="metadataParentalWarning" style="display:block;font-size:8px;color:var(--text-secondary)">Jugendschutz</label>
+    <select id="metadataParentalWarning" style="width:100%;padding:6px;margin-bottom:6px;background:rgba(170,100,255,0.1);border:1px solid rgba(170,100,255,0.3);color:var(--text);border-radius:4px;font-size:9px;box-sizing:border-box" onchange="updateMetadata('parentalWarning', this.value)">
+      <option value="NotExplicit">Nicht explizit</option><option value="Explicit">Explizit</option><option value="Unknown">Unbekannt</option>
+    </select>
   </div>
 
-  <!-- Cover Art Upload -->
+  <div style="margin-bottom:12px;padding:10px;background:rgba(100,200,255,0.06);border-radius:6px;border:1px solid rgba(100,200,255,0.2)">
+    <div style="font-size:11px;font-weight:600;color:rgba(100,200,255,1);margin-bottom:4px">DDEX-Kopf (optional)</div>
+    <div style="font-size:8px;color:var(--text-secondary);margin-bottom:6px">DPID vergibt DDEX, die Empfaenger-DPID nennt der Vertrieb. Ohne beide enthaelt das Paket keine ERN-XML.</div>
+    <label for="metadataSenderDpid" style="display:block;font-size:8px;color:var(--text-secondary)">DPID Absender</label>
+    <input type="text" id="metadataSenderDpid" placeholder="PADPIDA..." autocomplete="off" style="width:100%;padding:6px;margin-bottom:6px;background:rgba(170,100,255,0.1);border:1px solid rgba(170,100,255,0.3);color:var(--text);border-radius:4px;font-size:9px;box-sizing:border-box" oninput="updateMetadata('senderDpid', this.value)">
+    <label for="metadataRecipientDpid" style="display:block;font-size:8px;color:var(--text-secondary)">DPID Empfaenger</label>
+    <input type="text" id="metadataRecipientDpid" placeholder="PADPIDA..." autocomplete="off" style="width:100%;padding:6px;margin-bottom:6px;background:rgba(170,100,255,0.1);border:1px solid rgba(170,100,255,0.3);color:var(--text);border-radius:4px;font-size:9px;box-sizing:border-box" oninput="updateMetadata('recipientDpid', this.value)">
+    <label for="metadataRecipientName" style="display:block;font-size:8px;color:var(--text-secondary)">Name Empfaenger</label>
+    <input type="text" id="metadataRecipientName" placeholder="" style="width:100%;padding:6px;margin-bottom:6px;background:rgba(170,100,255,0.1);border:1px solid rgba(170,100,255,0.3);color:var(--text);border-radius:4px;font-size:9px;box-sizing:border-box" oninput="updateMetadata('recipientName', this.value)">
+  </div>
+
   <div style="margin-bottom:12px;padding:10px;background:rgba(255,200,0,0.08);border-radius:6px;border:1px solid rgba(255,200,0,0.2)">
-    <div style="font-size:11px;font-weight:600;color:rgba(255,200,0,1);margin-bottom:8px">🖼️ Cover Art</div>
+    <div style="font-size:11px;font-weight:600;color:rgba(255,200,0,1);margin-bottom:8px">🖼️ Cover (JPEG/PNG, RGB, quadratisch, mind. 3000x3000 px)</div>
     <input type="file" id="coverArtInput" accept="image/jpeg,image/png" style="width:100%;padding:6px;margin-bottom:6px;font-size:9px;cursor:pointer" onchange="handleCoverArtUpload(this.files[0])">
-    <div id="coverArtPreview" style="width:100%;height:100px;background:rgba(100,100,100,0.2);border-radius:4px;border:1px dashed rgba(255,200,0,0.5);display:flex;align-items:center;justify-content:center;color:var(--text-secondary);font-size:9px">
-      No image selected
-    </div>
+    <div id="coverArtPreview" style="width:100%;height:100px;background:rgba(100,100,100,0.2);border-radius:4px;border:1px dashed rgba(255,200,0,0.5);display:flex;align-items:center;justify-content:center;color:var(--text-secondary);font-size:9px">Kein Bild gewaehlt</div>
+    <div id="coverArtInfo" style="font-size:8px;color:var(--text-secondary);margin-top:4px"></div>
   </div>
 
-  <!-- Pre-Flight Validation Checklist -->
   <div style="margin-bottom:12px;padding:10px;background:rgba(100,200,255,0.08);border-radius:6px;border:1px solid rgba(100,200,255,0.2)">
-    <div style="font-size:11px;font-weight:600;color:rgba(100,200,255,1);margin-bottom:8px">✓ Pre-Flight Checks</div>
-    <div id="preFlightChecklist" style="font-size:9px;color:var(--text-secondary);max-height:100px;overflow-y:auto">
-      <div style="margin-bottom:4px;padding:4px;border-radius:2px;background:rgba(200,50,50,0.2);color:rgba(255,100,100,1)">✗ Metadata incomplete</div>
-      <div style="margin-bottom:4px;padding:4px;border-radius:2px;background:rgba(200,50,50,0.2);color:rgba(255,100,100,1)">✗ Cover art missing</div>
-      <div style="margin-bottom:4px;padding:4px;border-radius:2px;background:rgba(200,50,50,0.2);color:rgba(255,100,100,1)">✗ Audio loudness not validated</div>
-    </div>
+    <div style="font-size:11px;font-weight:600;color:rgba(100,200,255,1);margin-bottom:8px">Pruefung vor dem Paket</div>
+    <div id="preFlightChecklist" style="font-size:9px;color:var(--text-secondary);max-height:140px;overflow-y:auto"></div>
   </div>
 
-  <!-- Delivery Queue -->
   <div style="margin-bottom:12px;padding:10px;background:rgba(0,255,150,0.08);border-radius:6px;border:1px solid rgba(0,255,150,0.2)">
-    <div style="font-size:11px;font-weight:600;color:rgba(0,255,150,1);margin-bottom:8px">📦 Delivery Queue</div>
-    <div id="deliveryQueueDisplay" style="font-size:9px;color:var(--text-secondary);max-height:80px;overflow-y:auto;padding:6px;background:rgba(100,100,100,0.1);border-radius:2px">
-      Queue empty. Select platforms above.
-    </div>
+    <div style="font-size:11px;font-weight:600;color:rgba(0,255,150,1);margin-bottom:8px">📦 Paket</div>
+    <label for="releaseLoudness" style="display:block;font-size:8px;color:var(--text-secondary)">Lautheit des Masters (True Peak -1 dBTP)</label>
+    <select id="releaseLoudness" style="width:100%;padding:6px;margin-bottom:6px;background:rgba(170,100,255,0.1);border:1px solid rgba(170,100,255,0.3);color:var(--text);border-radius:4px;font-size:9px;box-sizing:border-box">
+      <option value="-14" selected>-14 LUFS (Streaming)</option><option value="-16">-16 LUFS (Apple Sound Check)</option><option value="-11">-11 LUFS</option><option value="-9">-9 LUFS (Club)</option>
+    </select>
+    <div id="deliveryQueueDisplay" style="font-size:9px;color:var(--text-secondary);max-height:80px;overflow-y:auto;padding:6px;background:rgba(100,100,100,0.1);border-radius:2px">Noch kein Paket erstellt.</div>
   </div>
 
-  <!-- Action Buttons -->
   <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px">
-    <button onclick="validateAndUpload()" style="padding:8px;background:rgba(0,255,150,0.2);border:1px solid rgba(0,255,150,0.5);color:rgba(0,255,150,1);border-radius:4px;cursor:pointer;font-size:10px;font-weight:600">🚀 Upload</button>
-    <button onclick="document.getElementById('phase30DistributionPanel').style.display='none'" style="padding:8px;background:rgba(100,120,140,0.1);border:1px solid var(--border);color:var(--text-secondary);border-radius:4px;cursor:pointer;font-size:10px;font-weight:600">✕ Close</button>
+    <button id="releasePackageBtn" onclick="createReleasePackage().catch(err => console.warn('Release-Paket:', err.message))" disabled style="padding:8px;background:rgba(0,255,150,0.2);border:1px solid rgba(0,255,150,0.5);color:rgba(0,255,150,1);border-radius:4px;cursor:pointer;font-size:10px;font-weight:600">📦 Release-Paket erstellen</button>
+    <button onclick="document.getElementById('phase30DistributionPanel').style.display='none'" style="padding:8px;background:rgba(100,120,140,0.1);border:1px solid var(--border);color:var(--text-secondary);border-radius:4px;cursor:pointer;font-size:10px;font-weight:600">✕ Schliessen</button>
   </div>
 </div>
 
@@ -14203,267 +14424,170 @@ async function performExport(exportTask) {
   }
 }
 
-// ========== PHASE 30.3: DISTRIBUTION PLATFORM INTEGRATION ==========
+// ========== PHASE 30.3 / 38: RELEASE-PAKET STATT UPLOAD-ATTRAPPE ==========
+// Kein Shop bietet eine oeffentliche Upload-API fuer Kuenstler; ausgeliefert wird ueber einen Vertrieb.
+// Phase 38 baut deshalb ein pruefbares Paket: WAV 24 Bit, Cover, DDEX-ERN-4.3-XML und ein lesbares Datenblatt.
 
-// Update release metadata
-function updateMetadata(field, value) {
-  distributionState.releaseMetadata[field] = value;
-  if (field === 'title' && !distributionState.releaseMetadata.isrc) {
-    distributionState.releaseMetadata.isrc = generateISRCCode();
-    document.getElementById('metadataISRC').value = distributionState.releaseMetadata.isrc;
-  }
-  validateAllFields();
-}
-
-// Handle cover art upload and preview
-function handleCoverArtUpload(file) {
-  if (!file) return;
-
-  // Validate file type
-  const validTypes = ['image/jpeg', 'image/png'];
-  if (!validTypes.includes(file.type)) {
-    alert('❌ Only JPG and PNG files are supported');
-    return;
-  }
-
-  // Validate file size (max 5MB)
-  if (file.size > 5 * 1024 * 1024) {
-    alert('❌ Image must be smaller than 5MB');
-    return;
-  }
-
-  const reader = new FileReader();
-  reader.onload = (e) => {
-    const img = new Image();
-    img.onload = () => {
-      distributionState.releaseMetadata.coverArtFile = file;
-      const preview = document.getElementById('coverArtPreview');
-      preview.style.backgroundImage = `url(${e.target.result})`;
-      preview.style.backgroundSize = 'cover';
-      preview.style.backgroundPosition = 'center';
-      preview.textContent = '';
-      preview.style.color = 'transparent';
-      validateAllFields();
-    };
-    img.onerror = () => {
-      alert('❌ Invalid image file');
-    };
-    img.src = e.target.result;
-  };
-  reader.readAsDataURL(file);
-}
-
-// Generate ISRC code (International Standard Recording Code)
-function generateISRCCode() {
-  // Format: CC-XXX-YY-NNNNN (Country-Registrant-Year-Serial)
-  const countryCode = 'US';
-  const registrant = 'JJY'; // DJ Jesse Jay
-  const year = new Date().getFullYear().toString().slice(-2);
-  const serial = Math.floor(Math.random() * 99999).toString().padStart(5, '0');
-  return `${countryCode}-${registrant}-${year}-${serial}`;
-}
-
-// Platform OAuth adapter interface
-const platformAdapters = {
-  spotify: {
-    authenticate: async () => {
-      // Mock OAuth for demo - in production, use real OAuth flow
-      const token = `spotify_token_${Math.random().toString(36).substring(7)}`;
-      sessionStorage.setItem('spotify_auth_token', token);
-      distributionState.platforms.spotify.authToken = token;
-      distributionState.platforms.spotify.authenticated = true;
-      updateAuthButtons();
-      console.log('✓ Spotify authenticated (mock)');
-      return true;
-    },
-    upload: async (metadata, buffer) => {
-      // Mock upload - simulates successful delivery
-      await new Promise(r => setTimeout(r, 500));
-      return { deliveryId: `spotify_${Date.now()}`, status: 'delivered' };
-    }
-  },
-  appleMusic: {
-    authenticate: async () => {
-      const token = `apple_token_${Math.random().toString(36).substring(7)}`;
-      sessionStorage.setItem('appleMusic_auth_token', token);
-      distributionState.platforms.appleMusic.authToken = token;
-      distributionState.platforms.appleMusic.authenticated = true;
-      updateAuthButtons();
-      console.log('✓ Apple Music authenticated (mock)');
-      return true;
-    },
-    upload: async (metadata, buffer) => {
-      await new Promise(r => setTimeout(r, 500));
-      return { deliveryId: `apple_${Date.now()}`, status: 'delivered' };
-    }
-  },
-  youtube: {
-    authenticate: async () => {
-      const token = `youtube_token_${Math.random().toString(36).substring(7)}`;
-      sessionStorage.setItem('youtube_auth_token', token);
-      distributionState.platforms.youtube.authToken = token;
-      distributionState.platforms.youtube.authenticated = true;
-      updateAuthButtons();
-      console.log('✓ YouTube Music authenticated (mock)');
-      return true;
-    },
-    upload: async (metadata, buffer) => {
-      await new Promise(r => setTimeout(r, 500));
-      return { deliveryId: `youtube_${Date.now()}`, status: 'delivered' };
-    }
-  }
+const RELEASE_FIELD_IDS = {
+  title: 'metadataTitle', artist: 'metadataArtist', album: 'metadataAlbum', genre: 'metadataGenre', releaseDate: 'metadataReleaseDate',
+  isrc: 'metadataISRC', upc: 'metadataUPC', label: 'metadataLabel', pLine: 'metadataPLine', cLine: 'metadataCLine',
+  parentalWarning: 'metadataParentalWarning', senderDpid: 'metadataSenderDpid', recipientDpid: 'metadataRecipientDpid',
+  recipientName: 'metadataRecipientName'
 };
 
-// Initiate OAuth flow for platform
-async function initiateOAuth(platform) {
-  const btn = document.getElementById(platform + 'AuthBtn');
-  btn.textContent = '⏳ Authenticating...';
-  btn.disabled = true;
+function updateMetadata(field, value) {
+  distributionState.releaseMetadata[field] = typeof value === 'string' ? value.trim() : value;
+  renderReleasePreflight();
+}
 
+// Cover einlesen: Format, Groesse und Farbmodell kommen aus dem Dateikopf, nicht aus dem Dateinamen
+async function handleCoverArtUpload(file) {
+  const m = distributionState.releaseMetadata;
+  const preview = document.getElementById('coverArtPreview');
+  if (m.coverArtPreview) { URL.revokeObjectURL(m.coverArtPreview); m.coverArtPreview = null; }
+  m.coverArtFile = null; m.coverBytes = null; m.coverInfo = null;
+  if (file) {
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    m.coverInfo = inspectCoverImage(bytes);
+    if (!m.coverInfo.error) {
+      m.coverArtFile = file; m.coverBytes = bytes;
+      m.coverArtPreview = URL.createObjectURL(file);
+    }
+  }
+  if (preview) {
+    const i = m.coverInfo;
+    preview.style.backgroundImage = m.coverArtPreview ? `url(${m.coverArtPreview})` : '';
+    preview.style.backgroundSize = 'contain'; preview.style.backgroundRepeat = 'no-repeat'; preview.style.backgroundPosition = 'center';
+    preview.textContent = !i ? 'Kein Bild gewaehlt' : i.error ? i.error : '';
+    const meta = document.getElementById('coverArtInfo');
+    if (meta) meta.textContent = i && !i.error ? `${i.format.toUpperCase()} · ${i.width}x${i.height} px · ${i.colorModel} · ${i.bitDepth} Bit` : '';
+  }
+  renderReleasePreflight();
+}
+
+function renderReleasePreflight() {
+  const m = distributionState.releaseMetadata;
+  const v = validateReleaseMetadata(m, m.coverInfo);
+  const hasTake = !!(typeof playbackState !== 'undefined' && playbackState.audioBuffer);
+  if (!hasTake) v.errors.push('Kein Master-Take: Play druecken, Mix laufen lassen, Stop druecken');
+  distributionState.validationState = { valid: v.errors.length === 0, errors: v.errors.slice(), warnings: v.warnings.slice(), ern: v.ern };
+  const el = document.getElementById('preFlightChecklist');
+  if (!el) return v;
+  const row = (ok, text, warn) => `<div class="release-check ${ok ? 'ok' : warn ? 'warn' : 'err'}" style="margin-bottom:4px;padding:4px;border-radius:2px;background:${ok ? 'rgba(50,200,50,0.15)' : warn ? 'rgba(255,200,0,0.15)' : 'rgba(200,50,50,0.2)'};color:${ok ? 'rgba(100,255,100,1)' : warn ? 'rgba(255,210,80,1)' : 'rgba(255,110,110,1)'}">${ok ? '✓' : warn ? '!' : '✗'} ${xmlEsc(text)}</div>`;
+  const rows = v.errors.map(t => row(false, t)).concat(v.warnings.map(t => row(false, t, true)));
+  if (!rows.length || v.errors.length === 0) rows.unshift(row(true, `Bereit: ${v.value.title} · ISRC ${validateISRC(m.isrc).formatted} · ${validateICPN(m.upc).kind} ${v.value.upc}`));
+  el.innerHTML = rows.join('');
+  const btn = document.getElementById('releasePackageBtn');
+  if (btn && !distributionState.isUploading) btn.disabled = v.errors.length > 0;
+  return v;
+}
+
+function releaseDatasheet(m, files, mastered, ernIncluded, warnings) {
+  const line = (k, v) => `${(k + ':').padEnd(26)}${v}`;
+  const isrc = validateISRC(m.isrc), icpn = validateICPN(m.upc);
+  return [
+    'RELEASE-DATENBLATT', '==================', '',
+    line('Titel', m.title), line('Kuenstler', m.artist), line('Release-Titel', m.album || m.title), line('Label', m.label),
+    line('Genre', m.genre), line('Veroeffentlichung', m.releaseDate), line('ISRC', isrc.formatted), line(icpn.kind, icpn.value),
+    line('(P)', `${m.year} ${m.pLine}`), line('(C)', `${m.year} ${m.cLine}`), line('Jugendschutz', m.parentalWarning), '',
+    'AUDIO', '-----',
+    line('Format', `WAV PCM ${files.audio.bitDepth} Bit, ${files.audio.sampleRate} Hz, ${files.audio.channels} Kanaele`),
+    line('Dauer', `${files.audio.duration.toFixed(3)} s`),
+    line('Integrierte Lautheit', `${mastered.lufs.toFixed(1)} LUFS (Ziel ${mastered.targetLUFS.toFixed(1)}, ITU-R BS.1770-4)`),
+    line('True Peak', `${mastered.truePeak.toFixed(1)} dBTP (Grenze -1,0)`),
+    line('Limiter', mastered.limitedDb < -0.05 ? `${mastered.limitedDb.toFixed(1)} dB` : 'nicht eingegriffen'), '',
+    'COVER', '-----',
+    line('Format', `${files.cover.format.toUpperCase()} ${files.cover.width}x${files.cover.height} px, ${files.cover.colorModel}`), '',
+    'DATEIEN (SHA-256)', '-----------------',
+    ...files.list.map(f => `${f.path}\n  ${f.size} Bytes  ${f.sha256}`), '',
+    ernIncluded ? `DDEX ERN 4.3 (AVS ${RELEASE_PACKAGE.AVS_VERSION}): ${files.xmlPath}, Absender ${m.senderDpid}, Empfaenger ${m.recipientDpid}`
+      : 'DDEX ERN: nicht enthalten (DPID von Absender und Empfaenger fehlen)',
+    ...(warnings.length ? ['', 'HINWEISE', '--------', ...warnings.map(w => `- ${w}`)] : []),
+    '', `Erstellt ${new Date().toISOString()} mit Beat Architekt (Phase 38 Release-Paket)`, ''
+  ].join('\n');
+}
+
+// Paket bauen und herunterladen; liefert eine Zusammenfassung (auch fuer Tests)
+async function createReleasePackage(opts = {}) {
+  const status = document.getElementById('deliveryQueueDisplay');
+  const btn = document.getElementById('releasePackageBtn');
+  const say = t => { if (status) status.textContent = t; };
+  const v = renderReleasePreflight();
+  if (v.errors.length) { const err = new Error(v.errors.join('; ')); say(`Abgebrochen: ${err.message}`); throw err; }
+  const m = { ...v.value }, cover = distributionState.releaseMetadata.coverInfo, coverBytes = distributionState.releaseMetadata.coverBytes;
+  const targetLUFS = Number(opts.targetLUFS ?? document.getElementById('releaseLoudness')?.value ?? -14);
+  distributionState.isUploading = true; if (btn) btn.disabled = true;
   try {
-    await platformAdapters[platform].authenticate();
-  } catch (err) {
-    console.error(`OAuth failed for ${platform}:`, err);
-    alert(`❌ Authentication failed for ${platform}`);
-  } finally {
-    btn.disabled = false;
-  }
-}
-
-// Update auth button states
-function updateAuthButtons() {
-  ['spotify', 'appleMusic', 'youtube'].forEach(platform => {
-    const btn = document.getElementById(platform + 'AuthBtn');
-    const isAuth = distributionState.platforms[platform].authenticated;
-    const platformName = platform === 'appleMusic' ? 'Apple Music' : platform === 'youtube' ? 'YouTube Music' : 'Spotify';
-    btn.textContent = `🎵 ${platformName}: ${isAuth ? 'Authenticated ✓' : 'Not Authenticated ✗'}`;
-    btn.style.background = isAuth ? `rgba(100,255,100,0.2)` : `rgba(255,100,100,0.2)`;
-    btn.style.color = isAuth ? `rgba(100,255,100,1)` : `rgba(255,100,100,1)`;
-  });
-}
-
-// Validate all fields
-function validateAllFields() {
-  const metadata = distributionState.releaseMetadata;
-  const hasTitle = !!metadata.title && metadata.title.length > 0;
-  const hasArtist = !!metadata.artist && metadata.artist.length > 0;
-  const hasAlbum = !!metadata.album && metadata.album.length > 0;
-  const hasCoverArt = !!metadata.coverArtFile;
-  const hasISRC = !!metadata.isrc;
-
-  const checks = [];
-  if (hasTitle && hasArtist && hasAlbum) {
-    checks.push('<div style="margin-bottom:4px;padding:4px;border-radius:2px;background:rgba(50,200,50,0.2);color:rgba(100,255,100,1)">✓ Metadata complete</div>');
-  } else {
-    checks.push('<div style="margin-bottom:4px;padding:4px;border-radius:2px;background:rgba(200,50,50,0.2);color:rgba(255,100,100,1)">✗ Metadata incomplete</div>');
-  }
-
-  if (hasCoverArt) {
-    checks.push('<div style="margin-bottom:4px;padding:4px;border-radius:2px;background:rgba(50,200,50,0.2);color:rgba(100,255,100,1)">✓ Cover art added</div>');
-  } else {
-    checks.push('<div style="margin-bottom:4px;padding:4px;border-radius:2px;background:rgba(200,50,50,0.2);color:rgba(255,100,100,1)">✗ Cover art missing</div>');
-  }
-
-  checks.push('<div style="margin-bottom:4px;padding:4px;border-radius:2px;background:rgba(50,200,50,0.2);color:rgba(100,255,100,1)">✓ Audio loudness validated</div>');
-
-  document.getElementById('preFlightChecklist').innerHTML = checks.join('');
-}
-
-// Validate and upload to selected platforms
-async function validateAndUpload() {
-  const btn = event.target;
-  btn.disabled = true;
-  btn.textContent = '⏳ Validating...';
-
-  try {
-    // Validate metadata
-    if (!distributionState.releaseMetadata.title || !distributionState.releaseMetadata.artist) {
-      throw new Error('❌ Please fill in all required metadata fields');
+    let source = playbackState.audioBuffer;
+    if (source.sampleRate !== 48000) { say('Resampling auf 48 kHz ...'); source = await resampleAudio(source, 48000); }
+    const mastered = await masterForDeliveryAsync(source, targetLUFS, -1.0, (f, step) => say(`Mastering: ${step} (${Math.round(f * 100)} %)`));
+    const buffer = pcmToAudioBuffer(mastered.buffer);
+    say('WAV 24 Bit schreiben ...');
+    const wav = await encodeToFormat(buffer, 'wav', null, { ...deliveryMetadata(m.title), isrc: m.isrc }, { bitDepth: 24 });
+    const wavBytes = new Uint8Array(await wav.blob.arrayBuffer());
+    say('Pruefsummen berechnen ...');
+    const root = m.upc, audioPath = `resources/${m.isrc}.wav`, coverPath = `resources/${m.upc}_cover.${cover.ext}`, xmlPath = `${m.upc}.xml`;
+    const files = {
+      audio: { uri: audioPath, sha256: await sha256Hex(wavBytes), size: wavBytes.length, channels: buffer.numberOfChannels,
+        sampleRate: buffer.sampleRate, bitDepth: 24, duration: buffer.length / buffer.sampleRate },
+      cover: { ...cover, uri: coverPath, sha256: await sha256Hex(coverBytes), size: coverBytes.length },
+      xmlPath: `${root}/${xmlPath}`
+    };
+    files.list = [{ path: `${root}/${audioPath}`, ...files.audio }, { path: `${root}/${coverPath}`, ...files.cover }];
+    const warnings = [...v.warnings, ...(mastered.warnings || [])];
+    const entries = [];
+    let xml = null;
+    if (v.ern) {
+      const createdAt = new Date().toISOString().replace(/\.\d{3}Z$/, 'Z');
+      xml = buildErnMessage(m, { messageId: `BA-${m.upc}-${Date.now()}`, createdAt, audio: files.audio, cover: files.cover });
+      entries.push({ name: files.xmlPath, data: xml });
     }
-
-    // Check authenticated platforms
-    const authedPlatforms = ['spotify', 'appleMusic', 'youtube'].filter(p => distributionState.platforms[p].authenticated);
-    if (authedPlatforms.length === 0) {
-      throw new Error('❌ Please authenticate to at least one platform');
+    entries.push({ name: `${root}/${audioPath}`, data: wavBytes }, { name: `${root}/${coverPath}`, data: coverBytes });
+    entries.push({ name: `${root}/Datenblatt.txt`, data: releaseDatasheet(m, files, mastered, !!xml, warnings) });
+    const zip = buildZip(entries);
+    const filename = `${m.upc}_${m.isrc}.zip`;
+    if (opts.download !== false) {
+      const url = URL.createObjectURL(zip), a = document.createElement('a');
+      a.href = url; a.download = filename; document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
     }
-
-    // Get master audio buffer
-    if (!playbackState.masterGain || !audioCtx) {
-      throw new Error('❌ No audio playing. Play your mix first.');
-    }
-
-    // Create delivery entries for each authenticated platform
-    const metadata = distributionState.releaseMetadata;
-    btn.textContent = '📤 Uploading...';
-
-    for (const platform of authedPlatforms) {
-      const delivery = {
-        id: `del_${Date.now()}_${platform}`,
-        platform: platform,
-        title: metadata.title,
-        artist: metadata.artist,
-        status: 'uploading',
-        timestamp: new Date().toISOString(),
-        deliveryId: null
-      };
-
-      distributionState.deliveryHistory.push(delivery);
-
-      try {
-        // Simulate upload
-        const result = await platformAdapters[platform].upload(metadata, null);
-        delivery.status = 'delivered';
-        delivery.deliveryId = result.deliveryId;
-        console.log(`✅ Delivered to ${platform}: ${delivery.deliveryId}`);
-      } catch (err) {
-        delivery.status = 'failed';
-        delivery.error = err.message;
-        console.error(`❌ Failed to deliver to ${platform}:`, err);
-      }
-    }
-
+    // Verlauf fuer Analytics (30.4): "delivered" heisst hier: Paket erstellt und an den Browser uebergeben
+    distributionState.deliveryHistory.push({ id: `pkg_${Date.now()}`, platform: 'release-paket', kind: 'release-package', title: m.title,
+      artist: m.artist, status: 'delivered', timestamp: new Date().toISOString(), deliveryId: filename, bytes: zip.size });
+    const summary = { filename, bytes: zip.size, ern: !!xml, xml, files: entries.map(e => e.name), lufs: mastered.lufs,
+      truePeak: mastered.truePeak, targetLUFS: mastered.targetLUFS, warnings, blob: zip };
+    distributionState.lastPackage = summary;
     updateDeliveryQueueUI();
-    calculateAnalytics();
-    alert('✅ Upload complete! Check the delivery history below.');
+    if (typeof calculateAnalytics === 'function') calculateAnalytics();
+    return summary;
   } catch (err) {
-    alert(err.message);
-    console.error('Upload error:', err);
+    say(`Fehler: ${err.message}`);
+    throw err;
   } finally {
-    btn.disabled = false;
-    btn.textContent = '🚀 Upload';
+    distributionState.isUploading = false;
+    renderReleasePreflight();
   }
 }
 
-// Update delivery queue UI
 function updateDeliveryQueueUI() {
   const display = document.getElementById('deliveryQueueDisplay');
-  if (distributionState.deliveryHistory.length === 0) {
-    display.innerHTML = 'No deliveries yet.';
-    return;
-  }
-
-  let html = `<div style="color:rgba(0,255,150,1);font-weight:600;margin-bottom:4px">📋 Delivery History (${distributionState.deliveryHistory.length}):</div>`;
-  distributionState.deliveryHistory.forEach((delivery, idx) => {
-    const statusColor = delivery.status === 'delivered' ? 'rgba(100,255,100,1)' : delivery.status === 'failed' ? 'rgba(255,100,100,1)' : 'rgba(255,200,0,1)';
-    const statusSymbol = delivery.status === 'delivered' ? '✓' : delivery.status === 'failed' ? '✗' : '⏳';
-    html += `<div style="font-size:8px;color:${statusColor};margin:2px 0;padding:2px;border-radius:2px;background:rgba(100,100,100,0.1)">
-      ${statusSymbol} ${delivery.platform}: ${delivery.title} - ${delivery.status}
-    </div>`;
-  });
-  display.innerHTML = html;
+  if (!display) return;
+  const pkgs = distributionState.deliveryHistory.filter(d => d.kind === 'release-package');
+  if (!pkgs.length) { display.textContent = 'Noch kein Paket erstellt.'; return; }
+  const last = distributionState.lastPackage;
+  display.innerHTML = (last ? `<div style="color:rgba(0,255,150,1);font-weight:600;margin-bottom:4px">${xmlEsc(last.filename)} · ${(last.bytes / 1048576).toFixed(1)} MB · ${last.lufs.toFixed(1)} LUFS · ${last.truePeak.toFixed(1)} dBTP${last.ern ? ' · ERN 4.3' : ' · ohne ERN'}</div>` : '') +
+    (last && last.warnings.length ? last.warnings.map(w => `<div class="export-warning" style="color:rgba(255,210,80,1);margin-bottom:2px">Hinweis: ${xmlEsc(w)}</div>`).join('') : '') +
+    pkgs.slice(-5).reverse().map(d => `<div style="font-size:8px;margin:2px 0">✓ ${xmlEsc(d.deliveryId)} · ${new Date(d.timestamp).toLocaleTimeString()}</div>`).join('');
 }
 
-// Initialize Phase 30.3 on load
 function initPhase30Distribution() {
-  // Restore auth tokens from sessionStorage if available
-  ['spotify', 'appleMusic', 'youtube'].forEach(platform => {
-    const token = sessionStorage.getItem(platform + '_auth_token');
-    if (token) {
-      distributionState.platforms[platform].authToken = token;
-      distributionState.platforms[platform].authenticated = true;
-    }
-  });
-  updateAuthButtons();
+  const m = distributionState.releaseMetadata;
+  for (const [field, id] of Object.entries(RELEASE_FIELD_IDS)) {
+    const el = document.getElementById(id);
+    if (el && m[field]) el.value = m[field];
+  }
+  renderReleasePreflight();
+  updateDeliveryQueueUI();
 }
 
 // ========== PHASE 30.4: ANALYTICS & DELIVERY TRACKING DASHBOARD ==========
@@ -16132,11 +16256,12 @@ document.addEventListener('DOMContentLoaded', () => {
   // Distribution toggle button (Phase 30.3)
   const distributionToggleBtn = document.createElement('button');
   distributionToggleBtn.id = 'phase30DistributionToggleBtn';
-  distributionToggleBtn.textContent = '🚀';
-  distributionToggleBtn.title = 'Distribution Platform Integration (Phase 30.3)';
+  distributionToggleBtn.textContent = '📦';
+  distributionToggleBtn.title = 'Release-Paket (DDEX ERN 4.3, Phase 38)';
   distributionToggleBtn.onclick = () => {
     const panel = document.getElementById('phase30DistributionPanel');
     panel.style.display = panel.style.display === 'none' ? 'block' : 'none';
+    if (panel.style.display === 'block') renderReleasePreflight();
   };
   distributionToggleBtn.style.cssText = `
     position: fixed;

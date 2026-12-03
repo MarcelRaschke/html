@@ -1,6 +1,6 @@
 name: Beat Architekt Tests
 
-# Phase 36: Browser-Abnahmetests der Beat-Architekt-Demo (Playwright + Chromium, ffmpeg fuer die Format-Pruefung).
+# Phase 36: Browser-Abnahmetests der Beat-Architekt-Demo (Playwright + Chromium, ffmpeg fuer die Format-Pruefung, xmllint fuer DDEX ERN 4.3).
 # Laeuft nur, wenn sich die Demo, ihre Tests oder dieser Workflow aendern.
 on:
   pull_request:
@@ -40,8 +40,8 @@ jobs:
           cache: npm
           cache-dependency-path: demos/beat-architekt/tests/package-lock.json
 
-      - name: ffmpeg installieren
-        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg
+      - name: ffmpeg und xmllint installieren
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg libxml2-utils
 
       - name: Abhaengigkeiten installieren
         run: npm ci
