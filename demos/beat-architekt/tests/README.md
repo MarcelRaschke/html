@@ -31,6 +31,7 @@ Der Testserver (`serve.js`) liefert das Demo-Verzeichnis auf `http://127.0.0.1:8
 | `07-delivery-encoder` | WAV/AIFF/MP3/Opus mit ffprobe und Rueckdecodierung, AAC-Fehlerpfad, M4A-Muxer, Export ueber die Oberflaeche |
 | `08-loudness-target` | Lautheitsziel auf 0,15 LU bei PLR 8/14/20 dB, Limiting-Grenze 12 dB, Warnungen, Anzeige in der Export-Queue |
 | `09-release-package` | ISRC, UPC/EAN-Pruefziffer, Cover (Groesse, Seitenverhaeltnis, Farbmodell), Pruefliste, ZIP mit CRC-32, SHA-256, ERN-4.3-Schema-Pruefung mit xmllint, Lautheit mit ffmpeg nachgemessen, Resampling 44,1 auf 48 kHz |
+| `10-analytics` | kein `Math.random` im Analytics-Code, leerer Zustand ohne Import, Beispiel-CSV mit unabhaengig berechneten Kennzahlen, deutsches CSV-Format, abgelehnte Zeilen, Duplikat-Schutz, Bericht-Export |
 
 Jeder Test schlaegt zusaetzlich fehl, wenn auf der Seite unerwartete Fehler oder Konsolenfehler auftreten (Fixture `app` in `helpers.js`). Erwartete Fehler meldet ein Test ausdruecklich mit `app.allowErrors(/.../)`.
 

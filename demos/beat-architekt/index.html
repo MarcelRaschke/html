@@ -3282,21 +3282,12 @@ let performanceState = {
   profiling: false
 };
 
-// Phase 32: Advanced Analytics & Post-Release Tracking
+// Phase 32 / 39: Analytics nur aus importierten Vertriebsberichten (CSV), Daten nur im Speicher dieser Sitzung
 let postReleaseAnalyticsState = {
-  trackedReleases: [],
-  streamingMetrics: {
-    spotify: { streams: [], saves: [], playlists: [], popularity: [] },
-    appleMusic: { plays: [], chartPos: [], demographics: [], engagement: [] },
-    youtube: { views: [], engagement: [], subscribers: [], likes: [] }
-  },
-  chartHistory: [],
-  insights: [],
-  benchmarks: {},
-  metricsUpdateInterval: null,
-  lastFetch: null,
-  isMonitoring: false,
-  refreshRate: 3600000 // 1 hour default
+  imports: [],   // { id, name, sha256, encoding, importedAt, rowCount, rejected, warnings, mapping }
+  rows: [],      // normalisierte Zeilen { day, month, platform, title, isrc, territory, streams, revenue, currency, importId }
+  pending: null, // eingelesene Datei, wartet auf Spaltenzuordnung
+  summary: null
 };
 
 // Phase 33: Collaboration & Multi-User Workspaces
@@ -12646,7 +12637,7 @@ function toggleVideoExportVisualizer(analyzer) {
     </div>
     <div style="padding:10px;background:rgba(255,200,0,0.1);border-radius:6px;border:1px solid rgba(255,200,0,0.3);text-align:center">
       <div style="font-size:9px;color:rgba(255,200,0,0.7);margin-bottom:4px">Avg Time</div>
-      <div id="analyticsAvgTime" style="font-size:16px;font-weight:700;color:rgba(255,200,0,1)">0s</div>
+      <div id="analyticsAvgTime" style="font-size:16px;font-weight:700;color:rgba(255,200,0,1)">–</div>
     </div>
   </div>
 
@@ -12866,44 +12857,47 @@ function toggleVideoExportVisualizer(analyzer) {
 
 <!-- Phase 32: Advanced Analytics & Post-Release Tracking Panel -->
 <div id="phase32AnalyticsPanel" style="position:fixed;bottom:600px;right:480px;width:520px;background:var(--bg-card);border:1px solid rgba(0,200,255,0.3);border-radius:12px;padding:16px;box-shadow:0 20px 60px rgba(0,0,0,0.5);z-index:900;max-height:75vh;overflow-y:auto;display:none">
-  <div style="font-size:13px;font-weight:700;color:rgba(0,200,255,1);margin-bottom:12px">📊 Phase 32: Advanced Analytics</div>
+  <div style="font-size:13px;font-weight:700;color:rgba(0,200,255,1);margin-bottom:8px">📊 Analytics aus Vertriebsberichten (Phase 39)</div>
+  <div style="font-size:10px;color:var(--text-secondary);margin-bottom:10px">Zahlen entstehen nur aus importierten CSV-Berichten deines Vertriebs. Die Daten bleiben im Browser dieser Sitzung und werden nicht gespeichert oder gesendet.</div>
 
-  <!-- Streaming Metrics -->
-  <div style="margin-bottom:16px;padding:12px;background:rgba(0,150,200,0.1);border-radius:8px;border-left:3px solid rgba(0,200,255,0.8)">
-    <div style="font-size:11px;font-weight:600;color:var(--text-secondary);text-transform:uppercase;margin-bottom:8px">Streaming Metrics</div>
-    <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;font-size:12px">
-      <div style="background:rgba(0,100,150,0.2);padding:8px;border-radius:4px">
-        <div style="color:rgba(100,200,255,0.7);font-size:10px">Spotify Streams</div>
-        <div id="spotifyStreamsDisplay" style="font-weight:700;color:rgba(0,200,255,1)">0</div>
-      </div>
-      <div style="background:rgba(0,100,150,0.2);padding:8px;border-radius:4px">
-        <div style="color:rgba(100,200,255,0.7);font-size:10px">Apple Music Plays</div>
-        <div id="appleMusicPlayDisplay" style="font-weight:700;color:rgba(0,200,255,1)">0</div>
-      </div>
-      <div style="background:rgba(0,100,150,0.2);padding:8px;border-radius:4px">
-        <div style="color:rgba(100,200,255,0.7);font-size:10px">YouTube Views</div>
-        <div id="youtubeViewsDisplay" style="font-weight:700;color:rgba(0,200,255,1)">0</div>
-      </div>
+  <div style="margin-bottom:12px;padding:10px;background:rgba(0,150,200,0.08);border-radius:8px;border-left:3px solid rgba(0,200,255,0.8)">
+    <div style="font-size:11px;font-weight:600;color:var(--text-secondary);text-transform:uppercase;margin-bottom:6px">CSV-Bericht importieren</div>
+    <input type="file" id="analyticsCsvInput" accept=".csv,.tsv,.txt,text/csv,text/tab-separated-values" style="width:100%;font-size:10px;margin-bottom:4px" onchange="handleAnalyticsFile(this.files[0])">
+    <div id="analyticsImportStatus" style="font-size:10px;color:var(--text-secondary);margin-bottom:4px"></div>
+    <div id="analyticsMapping" style="display:none"></div>
+  </div>
+
+  <div id="analyticsEmptyState" style="padding:14px;margin-bottom:12px;border:1px dashed rgba(0,200,255,0.4);border-radius:8px;font-size:11px;color:var(--text-secondary)">
+    Noch keine Daten. Exportiere im Dashboard deines Vertriebs einen Verkaufs- oder Streaming-Bericht als CSV und importiere ihn hier. Ohne Import zeigt dieses Panel bewusst keine Zahlen.
+  </div>
+
+  <div id="analyticsData" style="display:none">
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;font-size:12px;margin-bottom:10px">
+      <div style="background:rgba(0,100,150,0.2);padding:8px;border-radius:4px"><div style="color:rgba(100,200,255,0.7);font-size:10px">Streams / Menge</div><div id="analyticsTotalStreams" style="font-weight:700;color:rgba(0,200,255,1)">–</div></div>
+      <div style="background:rgba(0,100,150,0.2);padding:8px;border-radius:4px"><div style="color:rgba(100,200,255,0.7);font-size:10px">Einnahmen</div><div id="analyticsTotalRevenue" style="font-weight:700;color:rgba(0,200,255,1)">–</div></div>
+      <div style="background:rgba(0,100,150,0.2);padding:8px;border-radius:4px"><div style="color:rgba(100,200,255,0.7);font-size:10px">Zeitraum</div><div id="analyticsPeriod" style="font-weight:700;color:rgba(0,200,255,1)">–</div></div>
+      <div style="background:rgba(0,100,150,0.2);padding:8px;border-radius:4px"><div style="color:rgba(100,200,255,0.7);font-size:10px">Zeilen</div><div id="analyticsRowCount" style="font-weight:700;color:rgba(0,200,255,1)">–</div></div>
     </div>
+    <div style="font-size:10px;font-weight:600;color:var(--text-secondary);margin-bottom:2px">Streams je Monat</div>
+    <canvas id="analyticsMonthChart" style="width:100%;height:150px;background:rgba(100,100,100,0.08);border-radius:4px"></canvas>
+    <div id="analyticsChartLegend" style="font-size:9px;color:var(--text-secondary);margin:2px 0 6px"></div>
+    <div style="font-size:10px;font-weight:600;color:var(--text-secondary);margin:8px 0 2px">Plattformen</div>
+    <table style="width:100%;border-collapse:collapse;font-size:10px"><thead><tr style="color:rgba(100,200,255,0.7)"><th style="padding:2px 4px;text-align:left"></th><th style="padding:2px 4px;text-align:right">Streams</th><th style="padding:2px 4px;text-align:right">Anteil</th><th style="padding:2px 4px;text-align:right">Einnahmen</th></tr></thead><tbody id="analyticsByPlatform"></tbody></table>
+    <div style="font-size:10px;font-weight:600;color:var(--text-secondary);margin:8px 0 2px">Titel</div>
+    <table style="width:100%;border-collapse:collapse;font-size:10px"><thead><tr style="color:rgba(100,200,255,0.7)"><th style="padding:2px 4px;text-align:left"></th><th style="padding:2px 4px;text-align:right">Streams</th><th style="padding:2px 4px;text-align:right">Anteil</th><th style="padding:2px 4px;text-align:right">Einnahmen</th></tr></thead><tbody id="analyticsByTrack"></tbody></table>
+    <div style="font-size:10px;font-weight:600;color:var(--text-secondary);margin:8px 0 2px">Laender</div>
+    <table style="width:100%;border-collapse:collapse;font-size:10px"><thead><tr style="color:rgba(100,200,255,0.7)"><th style="padding:2px 4px;text-align:left"></th><th style="padding:2px 4px;text-align:right">Streams</th><th style="padding:2px 4px;text-align:right">Anteil</th><th style="padding:2px 4px;text-align:right">Einnahmen</th></tr></thead><tbody id="analyticsByTerritory"></tbody></table>
+
+    <div style="font-size:10px;font-weight:600;color:var(--text-secondary);margin:8px 0 2px">Auswertung (aus den Daten berechnet)</div>
+    <div id="insightsDisplay" style="font-size:10px;color:var(--text-secondary)"></div>
+    <div style="font-size:10px;font-weight:600;color:var(--text-secondary);margin:8px 0 2px">Importe</div>
+    <div id="analyticsImports" style="font-size:9px;color:var(--text-secondary)"></div>
   </div>
 
-  <!-- Insights -->
-  <div style="margin-bottom:16px;padding:12px;background:rgba(0,150,200,0.1);border-radius:8px;border-left:3px solid rgba(0,200,255,0.8)">
-    <div style="font-size:11px;font-weight:600;color:var(--text-secondary);text-transform:uppercase;margin-bottom:8px">AI-Powered Insights</div>
-    <div id="insightsDisplay" style="font-size:10px;color:var(--text-secondary)">
-      No insights yet. Track a release to see recommendations.
-    </div>
-  </div>
-
-  <!-- Quick Actions -->
-  <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px">
-    <button onclick="updatePhase32Dashboard()" style="padding:8px;background:rgba(0,200,255,0.2);border:1px solid rgba(0,200,255,0.5);color:rgba(0,200,255,1);border-radius:4px;cursor:pointer;font-size:10px;font-weight:600">🔄 Refresh Metrics</button>
-    <button onclick="document.getElementById('phase32AnalyticsPanel').style.display='none'" style="padding:8px;background:rgba(100,120,140,0.1);border:1px solid var(--border);color:var(--text-secondary);border-radius:4px;cursor:pointer;font-size:10px;font-weight:600">✕ Close</button>
-  </div>
-
-  <!-- Release Tracking Info -->
-  <div style="font-size:10px;color:var(--text-secondary);padding:8px;background:rgba(100,100,100,0.1);border-radius:4px">
-    📌 Tracked Releases: <span id="trackedReleasesCount">0</span> | Last Update: <span id="lastUpdateTime">Never</span>
+  <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-top:12px">
+    <button onclick="exportAnalyticsCSVReport()" style="padding:8px;background:rgba(0,200,255,0.2);border:1px solid rgba(0,200,255,0.5);color:rgba(0,200,255,1);border-radius:4px;cursor:pointer;font-size:10px;font-weight:600">Bericht als CSV</button>
+    <button onclick="clearAnalyticsData()" style="padding:8px;background:rgba(255,100,100,0.12);border:1px solid rgba(255,100,100,0.4);color:rgba(255,130,130,1);border-radius:4px;cursor:pointer;font-size:10px;font-weight:600">Daten verwerfen</button>
+    <button onclick="document.getElementById('phase32AnalyticsPanel').style.display='none'" style="padding:8px;background:rgba(100,120,140,0.1);border:1px solid var(--border);color:var(--text-secondary);border-radius:4px;cursor:pointer;font-size:10px;font-weight:600">✕ Schliessen</button>
   </div>
 </div>
 
@@ -14517,6 +14511,7 @@ async function createReleasePackage(opts = {}) {
   const m = { ...v.value }, cover = distributionState.releaseMetadata.coverInfo, coverBytes = distributionState.releaseMetadata.coverBytes;
   const targetLUFS = Number(opts.targetLUFS ?? document.getElementById('releaseLoudness')?.value ?? -14);
   distributionState.isUploading = true; if (btn) btn.disabled = true;
+  const startedAt = performance.now();
   try {
     let source = playbackState.audioBuffer;
     if (source.sampleRate !== 48000) { say('Resampling auf 48 kHz ...'); source = await resampleAudio(source, 48000); }
@@ -14553,7 +14548,8 @@ async function createReleasePackage(opts = {}) {
     }
     // Verlauf fuer Analytics (30.4): "delivered" heisst hier: Paket erstellt und an den Browser uebergeben
     distributionState.deliveryHistory.push({ id: `pkg_${Date.now()}`, platform: 'release-paket', kind: 'release-package', title: m.title,
-      artist: m.artist, status: 'delivered', timestamp: new Date().toISOString(), deliveryId: filename, bytes: zip.size });
+      artist: m.artist, status: 'delivered', timestamp: new Date().toISOString(), deliveryId: filename, bytes: zip.size,
+      durationMs: Math.round(performance.now() - startedAt) });
     const summary = { filename, bytes: zip.size, ern: !!xml, xml, files: entries.map(e => e.name), lufs: mastered.lufs,
       truePeak: mastered.truePeak, targetLUFS: mastered.targetLUFS, warnings, blob: zip };
     distributionState.lastPackage = summary;
@@ -14633,7 +14629,10 @@ function updateAnalyticsDashboard() {
   // Update KPI tiles
   document.getElementById('analyticsTotalDeliveries').textContent = analytics.totalDeliveries;
   document.getElementById('analyticsSuccessRate').textContent = successRate + '%';
-  document.getElementById('analyticsAvgTime').textContent = '0.5s';
+  // Phase 39: Dauer aus gemessenen Werten (Release-Paket), sonst keine Angabe statt erfundener 0,5 s
+  const timed = distributionState.deliveryHistory.filter(d => Number.isFinite(d.durationMs));
+  document.getElementById('analyticsAvgTime').textContent = timed.length
+    ? (timed.reduce((s, d) => s + d.durationMs, 0) / timed.length / 1000).toFixed(1) + 's' : '–';
 
   // Update platform stats
   document.getElementById('statsSpotify').textContent = `${analytics.platformStats.spotify.successful}/${analytics.platformStats.spotify.total}`;
@@ -14739,7 +14738,8 @@ function exportAnalyticsReport() {
 
   let csv = 'Timestamp,Platform,Title,Artist,Status,Duration\n';
   history.forEach(delivery => {
-    csv += `"${delivery.timestamp}","${delivery.platform}","${delivery.title}","${delivery.artist}","${delivery.status}","0.5s"\n`;
+    const dur = Number.isFinite(delivery.durationMs) ? (delivery.durationMs / 1000).toFixed(1) + 's' : '';
+    csv += `"${delivery.timestamp}","${delivery.platform}","${delivery.title}","${delivery.artist}","${delivery.status}","${dur}"\n`;
   });
 
   const blob = new Blob([csv], { type: 'text/csv' });
@@ -15345,335 +15345,395 @@ function updatePhase31Dashboard() {
     `WebGL: ${gpuInfo.webgl ? 'Available' : 'Not available'} | WebGPU: ${gpuInfo.webgpu ? 'Available' : 'Not available'} | Vendor: ${gpuInfo.vendor}`;
 }
 
-// === PHASE 32: ADVANCED ANALYTICS & POST-RELEASE TRACKING ===
+// === PHASE 32 / 39: ANALYTICS AUS IMPORTIERTEN VERTRIEBSBERICHTEN ===
+// Keine erfundenen Zahlen: Kennzahlen entstehen nur aus CSV-Berichten, die der Nutzer aus dem
+// Dashboard seines Vertriebs importiert. Ohne Import zeigt das Panel einen leeren Zustand.
+// Die Daten bleiben im Speicher dieser Sitzung; es wird nichts gespeichert oder gesendet.
 
-// Function 1: Fetch Spotify metrics
-function fetchSpotifyMetrics(trackId) {
-  // Simulate Spotify API call (mock for demo)
-  const metrics = {
-    streams: Math.floor(Math.random() * 50000) + 1000,
-    saves: Math.floor(Math.random() * 5000) + 100,
-    playlists: Math.floor(Math.random() * 500) + 10,
-    popularity: Math.floor(Math.random() * 100)
-  };
+const ANALYTICS_FIELDS = [
+  { key: 'date', label: 'Datum / Zeitraum', required: true,
+    synonyms: ['salemonth', 'salesmonth', 'salesperiod', 'activityperiod', 'consumptionmonth', 'month', 'monat', 'zeitraum', 'period', 'date', 'datum', 'day', 'tag', 'reportingperiod', 'statementperiod', 'reportingdate', 'reportdate', 'saledate'] },
+  { key: 'platform', label: 'Plattform / Shop',
+    synonyms: ['store', 'storename', 'shop', 'platform', 'plattform', 'service', 'dsp', 'retailer', 'outlet', 'partner', 'channel'] },
+  { key: 'title', label: 'Titel',
+    synonyms: ['title', 'titel', 'tracktitle', 'track', 'songtitle', 'song', 'trackname', 'productname', 'product', 'release', 'releasetitle'] },
+  { key: 'isrc', label: 'ISRC', synonyms: ['isrc', 'trackisrc'] },
+  { key: 'territory', label: 'Land',
+    synonyms: ['countryofsale', 'country', 'land', 'territory', 'salecountry', 'market', 'region', 'countrycode'] },
+  { key: 'streams', label: 'Streams / Menge', required: true,
+    synonyms: ['quantity', 'streams', 'units', 'unitssold', 'menge', 'anzahl', 'plays', 'qty', 'streamcount', 'salesquantity', 'totalunits'] },
+  { key: 'revenue', label: 'Einnahmen',
+    synonyms: ['earnings', 'earningsusd', 'earningseur', 'netrevenue', 'revenue', 'einnahmen', 'erloes', 'totalearned', 'royalty', 'royalties', 'netamount', 'amount', 'betrag', 'payable', 'income'] },
+  { key: 'currency', label: 'Waehrung', synonyms: ['currency', 'waehrung', 'wahrung', 'currencycode', 'cur'] }
+];
 
-  postReleaseAnalyticsState.streamingMetrics.spotify.streams.push({
-    trackId, value: metrics.streams, timestamp: Date.now()
-  });
-  postReleaseAnalyticsState.streamingMetrics.spotify.saves.push({
-    trackId, value: metrics.saves, timestamp: Date.now()
-  });
-  postReleaseAnalyticsState.streamingMetrics.spotify.playlists.push({
-    trackId, value: metrics.playlists, timestamp: Date.now()
-  });
-  postReleaseAnalyticsState.streamingMetrics.spotify.popularity.push({
-    trackId, value: metrics.popularity, timestamp: Date.now()
-  });
+const normHeader = h => String(h || '').toLowerCase().replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/[^a-z0-9]/g, '');
 
-  return metrics;
+// Datei als Text: UTF-8 (mit oder ohne BOM), UTF-16 mit BOM, sonst Windows-1252 als Rueckfall
+function decodeReportBytes(bytes) {
+  const b = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
+  if (b[0] === 0xFF && b[1] === 0xFE) return { text: new TextDecoder('utf-16le').decode(b.subarray(2)), encoding: 'UTF-16LE' };
+  if (b[0] === 0xFE && b[1] === 0xFF) return { text: new TextDecoder('utf-16be').decode(b.subarray(2)), encoding: 'UTF-16BE' };
+  const start = b[0] === 0xEF && b[1] === 0xBB && b[2] === 0xBF ? 3 : 0;
+  try { return { text: new TextDecoder('utf-8', { fatal: true }).decode(b.subarray(start)), encoding: 'UTF-8' }; }
+  catch { return { text: new TextDecoder('windows-1252').decode(b), encoding: 'Windows-1252' }; }
 }
 
-// Function 2: Fetch Apple Music metrics
-function fetchAppleMusicMetrics(trackId) {
-  // Simulate Apple Music API call (mock for demo)
-  const metrics = {
-    plays: Math.floor(Math.random() * 30000) + 500,
-    chartPos: Math.floor(Math.random() * 200) + 1,
-    demographics: {
-      us: Math.floor(Math.random() * 40),
-      uk: Math.floor(Math.random() * 30),
-      other: Math.floor(Math.random() * 30)
-    },
-    engagement: Math.floor(Math.random() * 100)
-  };
-
-  postReleaseAnalyticsState.streamingMetrics.appleMusic.plays.push({
-    trackId, value: metrics.plays, timestamp: Date.now()
-  });
-  postReleaseAnalyticsState.streamingMetrics.appleMusic.chartPos.push({
-    trackId, value: metrics.chartPos, timestamp: Date.now()
-  });
-  postReleaseAnalyticsState.streamingMetrics.appleMusic.engagement.push({
-    trackId, value: metrics.engagement, timestamp: Date.now()
-  });
-
-  return metrics;
-}
-
-// Function 3: Fetch YouTube metrics
-function fetchYouTubeMetrics(trackId) {
-  // Simulate YouTube API call (mock for demo)
-  const metrics = {
-    views: Math.floor(Math.random() * 100000) + 5000,
-    engagement: Math.floor(Math.random() * 10000) + 100,
-    subscribers: Math.floor(Math.random() * 50000) + 1000,
-    likes: Math.floor(Math.random() * 5000) + 100
-  };
-
-  postReleaseAnalyticsState.streamingMetrics.youtube.views.push({
-    trackId, value: metrics.views, timestamp: Date.now()
-  });
-  postReleaseAnalyticsState.streamingMetrics.youtube.engagement.push({
-    trackId, value: metrics.engagement, timestamp: Date.now()
-  });
-  postReleaseAnalyticsState.streamingMetrics.youtube.subscribers.push({
-    trackId, value: metrics.subscribers, timestamp: Date.now()
-  });
-  postReleaseAnalyticsState.streamingMetrics.youtube.likes.push({
-    trackId, value: metrics.likes, timestamp: Date.now()
-  });
-
-  return metrics;
-}
-
-// Function 4: Analyze chart performance
-function analyzeChartPerformance(trackId) {
-  const history = postReleaseAnalyticsState.chartHistory;
-  const filtered = history.filter(h => h.trackId === trackId);
-
-  if (filtered.length === 0) return null;
-
-  const positions = filtered.map(h => h.chartPos || 0);
-  const momentum = positions.length > 1 ? positions[0] - positions[positions.length - 1] : 0;
-
-  return {
-    trackId,
-    highestPos: Math.min(...positions),
-    lowestPos: Math.max(...positions),
-    currentPos: positions[0] || 0,
-    momentum: momentum > 0 ? 'ascending' : momentum < 0 ? 'descending' : 'stable',
-    daysTracked: filtered.length
-  };
-}
-
-// Function 5: Generate AI insights
-function generateInsights(trackId) {
-  const spotify = postReleaseAnalyticsState.streamingMetrics.spotify;
-  const apple = postReleaseAnalyticsState.streamingMetrics.appleMusic;
-  const youtube = postReleaseAnalyticsState.streamingMetrics.youtube;
-
-  const insights = [];
-
-  // Total streams insight
-  const totalStreams = (spotify.streams[spotify.streams.length - 1]?.value || 0) +
-                       (apple.plays[apple.plays.length - 1]?.value || 0);
-
-  if (totalStreams > 50000) {
-    insights.push({
-      type: 'success',
-      message: 'Strong streaming performance! Your track is gaining momentum across platforms.',
-      metric: totalStreams,
-      recommendation: 'Consider promoting on social media to capitalize on this growth.'
-    });
-  } else if (totalStreams > 10000) {
-    insights.push({
-      type: 'neutral',
-      message: 'Steady streaming performance detected.',
-      metric: totalStreams,
-      recommendation: 'Try targeted playlist pitching to increase visibility.'
-    });
+// CSV nach RFC 4180 (Anfuehrungszeichen, verdoppelte Anfuehrungszeichen, Zeilenumbrueche in Feldern);
+// Trennzeichen Komma, Semikolon oder Tabulator, erkannt an der Kopfzeile
+function parseCSV(text) {
+  const src = String(text).replace(/^﻿/, '');
+  const firstLine = (() => { let q = false; for (let i = 0; i < src.length; i++) { const c = src[i]; if (c === '"') q = !q; else if (!q && (c === '\n' || c === '\r')) return src.slice(0, i); } return src; })();
+  const count = ch => { let n = 0, q = false; for (const c of firstLine) { if (c === '"') q = !q; else if (!q && c === ch) n++; } return n; };
+  const delimiter = [['\t', count('\t')], [';', count(';')], [',', count(',')]].sort((a, b) => b[1] - a[1])[0];
+  const d = delimiter[1] > 0 ? delimiter[0] : ',';
+  const rows = []; let row = [], field = '', q = false, line = 1, rowLine = 1;
+  for (let i = 0; i < src.length; i++) {
+    const c = src[i];
+    if (q) {
+      if (c === '"') { if (src[i + 1] === '"') { field += '"'; i++; } else q = false; }
+      else { if (c === '\n') line++; field += c; }
+    } else if (c === '"' && field === '') q = true;
+    else if (c === d) { row.push(field); field = ''; }
+    else if (c === '\n' || c === '\r') {
+      if (c === '\r' && src[i + 1] === '\n') i++;
+      row.push(field); field = '';
+      if (row.length > 1 || row[0].trim() !== '') rows.push({ cells: row, line: rowLine });
+      row = []; line++; rowLine = line;
+    } else field += c;
   }
-
-  // Platform balance
-  const spotifyShare = spotify.streams[spotify.streams.length - 1]?.value || 0;
-  const appleShare = apple.plays[apple.plays.length - 1]?.value || 0;
-
-  if (spotifyShare > appleShare * 2) {
-    insights.push({
-      type: 'info',
-      message: 'Spotify is your dominant platform.',
-      recommendation: 'Maximize Spotify playlisting efforts and leverage their analytics dashboard.'
-    });
-  }
-
-  // Playlist adds
-  const playlists = spotify.playlists[spotify.playlists.length - 1]?.value || 0;
-  if (playlists > 50) {
-    insights.push({
-      type: 'success',
-      message: 'Excellent playlist coverage!',
-      metric: playlists,
-      recommendation: 'Your track appeals to curators. Maintain this momentum.'
-    });
-  }
-
-  return insights;
+  if (q) throw new Error(`CSV: Anfuehrungszeichen ab Zeile ${rowLine} nicht geschlossen`);
+  if (field !== '' || row.length) { row.push(field); if (row.length > 1 || row[0].trim() !== '') rows.push({ cells: row, line: rowLine }); }
+  if (!rows.length) throw new Error('CSV ist leer');
+  const headers = rows[0].cells.map(h => h.trim());
+  return { delimiter: d, headers, rows: rows.slice(1) };
 }
 
-// Function 6: Benchmark against similar tracks
-function benchmarkAgainstSimilar(trackId, genre, region = 'us') {
-  // Simulate benchmarking (in real implementation, would fetch genre-specific averages)
-  const benchmark = {
-    trackId,
-    genre,
-    region,
-    avgStreamsPerTrack: Math.floor(Math.random() * 100000) + 10000,
-    avgSavesPerTrack: Math.floor(Math.random() * 10000) + 500,
-    avgPlaylistsPerTrack: Math.floor(Math.random() * 300) + 20,
-    percentile: Math.floor(Math.random() * 100),
-    comparison: []
-  };
-
-  // Generate comparison data
-  const yourStreams = postReleaseAnalyticsState.streamingMetrics.spotify.streams[
-    postReleaseAnalyticsState.streamingMetrics.spotify.streams.length - 1
-  ]?.value || 0;
-
-  const comparison = {
-    yourPerformance: yourStreams,
-    genreAverage: benchmark.avgStreamsPerTrack,
-    percentileRank: benchmark.percentile,
-    status: yourStreams > benchmark.avgStreamsPerTrack ? 'above_average' : 'below_average'
-  };
-
-  benchmark.comparison.push(comparison);
-  postReleaseAnalyticsState.benchmarks[trackId] = benchmark;
-
-  return benchmark;
+// Spalten anhand der Kopfzeile vorschlagen: erst exakte Treffer in Prioritaetsfolge, dann Teiltreffer
+function guessAnalyticsMapping(headers) {
+  const norm = headers.map(normHeader), used = new Set(), mapping = {};
+  for (const f of ANALYTICS_FIELDS) {
+    let idx = -1;
+    for (const syn of f.synonyms) { idx = norm.findIndex((h, i) => !used.has(i) && h === syn); if (idx >= 0) break; }
+    if (idx < 0) for (const syn of f.synonyms) { if (syn.length < 4) continue; idx = norm.findIndex((h, i) => !used.has(i) && h.includes(syn)); if (idx >= 0) break; }
+    mapping[f.key] = idx; if (idx >= 0) used.add(idx);
+  }
+  return mapping;
 }
 
-// Function 7: Generate performance report
-function generatePerformanceReport(trackId, days = 30) {
-  const spotify = postReleaseAnalyticsState.streamingMetrics.spotify;
-  const apple = postReleaseAnalyticsState.streamingMetrics.appleMusic;
-  const youtube = postReleaseAnalyticsState.streamingMetrics.youtube;
+function currencyFromHeader(h) { const m = /\b(USD|EUR|CHF|GBP|JPY|CAD|AUD|SEK|NOK|DKK)\b/i.exec(String(h || '')); return m ? m[1].toUpperCase() : ''; }
 
-  // Aggregate metrics
-  const totalStreams = spotify.streams.reduce((sum, s) => sum + (s.value || 0), 0);
-  const totalPlays = apple.plays.reduce((sum, p) => sum + (p.value || 0), 0);
-  const totalViews = youtube.views.reduce((sum, v) => sum + (v.value || 0), 0);
-  const avgDailyStreams = spotify.streams.length > 0 ? totalStreams / Math.max(spotify.streams.length, 1) : 0;
-
-  const report = {
-    trackId,
-    generatedAt: new Date().toISOString(),
-    period: `Last ${days} days`,
-    summary: {
-      totalStreams,
-      totalPlays,
-      totalViews,
-      avgDailyStreams: Math.round(avgDailyStreams),
-      topPlatform: totalStreams > totalPlays ? 'Spotify' : totalPlays > totalViews ? 'Apple Music' : 'YouTube',
-      growthTrend: 'positive'
-    },
-    recommendations: [
-      'Continue releasing consistently to maintain listener engagement',
-      'Engage with top playlist curators on your best-performing platform',
-      'Analyze listener demographics to tailor future releases',
-      'Collaborate with artists in your genre to expand reach'
-    ]
-  };
-
-  return report;
+// Dezimaltrennzeichen einer Spalte: Werte mit genau drei Ziffern nach dem letzten Trenner sind mehrdeutig und zaehlen nicht
+function detectDecimalSeparator(values, delimiter) {
+  let comma = 0, dot = 0;
+  for (const raw of values) {
+    const v = String(raw).replace(/[^\d.,-]/g, '');
+    const m = /([.,])(\d+)$/.exec(v);
+    if (!m || m[2].length === 3) continue;
+    if (m[1] === ',') comma++; else dot++;
+  }
+  if (comma !== dot) return comma > dot ? ',' : '.';
+  return delimiter === ';' ? ',' : '.';
 }
 
-// Function 8: Track release success prediction
-function predictReleaseSuccess(releaseMetadata) {
-  // Simple ML-style prediction based on metadata
-  let successScore = 0;
+function parseReportNumber(raw, decimal) {
+  let s = String(raw ?? '').trim();
+  if (!s) return null;
+  const neg = /^\(.*\)$/.test(s) || /^-/.test(s) || /-$/.test(s);
+  s = s.replace(/[^\d.,]/g, '');
+  if (!/\d/.test(s)) return NaN;
+  s = decimal === ',' ? s.replace(/\./g, '').replace(',', '.') : s.replace(/,/g, '');
+  if ((s.match(/\./g) || []).length > 1) return NaN;
+  const n = Number(s);
+  return Number.isFinite(n) ? (neg ? -n : n) : NaN;
+}
 
-  // Genre factor
-  const supportedGenres = ['house', 'techno', 'deep house', 'progressive', 'electro', 'drum and bass'];
-  if (supportedGenres.includes((releaseMetadata.genre || '').toLowerCase())) {
-    successScore += 15;
+const MONTHS_EN = { jan: 1, feb: 2, mar: 3, apr: 4, may: 5, jun: 6, jul: 7, aug: 8, sep: 9, oct: 10, nov: 11, dec: 12 };
+const MONTHS_DE = { jan: 1, feb: 2, maer: 3, mrz: 3, apr: 4, mai: 5, jun: 6, jul: 7, aug: 8, sep: 9, okt: 10, nov: 11, dez: 12 };
+
+function detectSlashDateOrder(values) {
+  let dmy = false, mdy = false;
+  for (const v of values) { const m = /^(\d{1,2})\/(\d{1,2})\/\d{4}/.exec(String(v).trim()); if (!m) continue; if (+m[1] > 12) dmy = true; if (+m[2] > 12) mdy = true; }
+  if (dmy && !mdy) return { order: 'DMY', ambiguous: false };
+  if (mdy && !dmy) return { order: 'MDY', ambiguous: false };
+  return { order: 'MDY', ambiguous: !dmy && !mdy && values.some(v => /^\d{1,2}\/\d{1,2}\/\d{4}/.test(String(v).trim())), conflict: dmy && mdy };
+}
+
+// Datum oder Monat; Rueckgabe { day: 'JJJJ-MM-TT' | null, month: 'JJJJ-MM' } oder null
+function parseReportDate(raw, slashOrder = 'MDY') {
+  const s = String(raw ?? '').trim();
+  const ok = (y, m, d) => {
+    if (!(y >= 1990 && y <= 2100 && m >= 1 && m <= 12)) return null;
+    const month = `${y}-${String(m).padStart(2, '0')}`;
+    if (d == null) return { day: null, month };
+    const dt = new Date(Date.UTC(y, m - 1, d));
+    if (dt.getUTCMonth() !== m - 1 || dt.getUTCDate() !== d) return null;
+    return { day: `${month}-${String(d).padStart(2, '0')}`, month };
+  };
+  let m;
+  if ((m = /^(\d{4})-(\d{1,2})-(\d{1,2})(?:[T ].*)?$/.exec(s))) return ok(+m[1], +m[2], +m[3]);
+  if ((m = /^(\d{4})[-/](\d{1,2})$/.exec(s))) return ok(+m[1], +m[2], null);
+  if ((m = /^(\d{4})(\d{2})$/.exec(s))) return ok(+m[1], +m[2], null);
+  if ((m = /^(\d{1,2})\.(\d{1,2})\.(\d{4})$/.exec(s))) return ok(+m[3], +m[2], +m[1]);
+  if ((m = /^(\d{1,2})\.(\d{4})$/.exec(s))) return ok(+m[2], +m[1], null);
+  if ((m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(s))) return slashOrder === 'DMY' ? ok(+m[3], +m[2], +m[1]) : ok(+m[3], +m[1], +m[2]);
+  if ((m = /^([A-Za-zäÄ]{3,})\.?\s+(\d{4})$/.exec(s))) {
+    const k = m[1].toLowerCase().replace(/ä/g, 'ae'), mon = MONTHS_EN[k.slice(0, 3)] || MONTHS_DE[k.slice(0, 4)] || MONTHS_DE[k.slice(0, 3)];
+    return mon ? ok(+m[2], mon, null) : null;
   }
+  return null;
+}
 
-  // Artist factor
-  if (releaseMetadata.artistName && releaseMetadata.artistName.length > 2) {
-    successScore += 20;
-  }
-
-  // Collaboration factor
-  if (releaseMetadata.featuring && releaseMetadata.featuring.length > 0) {
-    successScore += 25;
-  }
-
-  // Release timing factor
-  if (releaseMetadata.releaseDate) {
-    const day = new Date(releaseMetadata.releaseDate).getDay();
-    if (day === 5 || day === 6) { // Friday or Saturday
-      successScore += 15;
+// Zeilen pruefen und normalisieren; abgelehnte Zeilen mit Zeilennummer und Grund
+function importAnalyticsRows(parsed, mapping, opts = {}) {
+  if (mapping.date == null || mapping.date < 0) throw new Error('Spalte fuer Datum / Zeitraum fehlt');
+  if (mapping.streams == null || mapping.streams < 0) throw new Error('Spalte fuer Streams / Menge fehlt');
+  const col = k => (mapping[k] != null && mapping[k] >= 0 ? mapping[k] : -1);
+  const val = (r, k) => (col(k) >= 0 ? String(r.cells[col(k)] ?? '').trim() : '');
+  const decimalStreams = opts.decimal && opts.decimal !== 'auto' ? opts.decimal : detectDecimalSeparator(parsed.rows.map(r => val(r, 'streams')), parsed.delimiter);
+  const decimalRevenue = opts.decimal && opts.decimal !== 'auto' ? opts.decimal : detectDecimalSeparator(parsed.rows.map(r => val(r, 'revenue')), parsed.delimiter);
+  const slash = opts.dateOrder && opts.dateOrder !== 'auto' ? { order: opts.dateOrder, ambiguous: false } : detectSlashDateOrder(parsed.rows.map(r => val(r, 'date')));
+  const headerCurrency = col('revenue') >= 0 ? currencyFromHeader(parsed.headers[col('revenue')]) : '';
+  const rows = [], rejected = [], warnings = [];
+  if (slash.ambiguous) warnings.push('Datumsformat TT/MM oder MM/TT nicht eindeutig; angenommen MM/TT/JJJJ. Bei Bedarf im Feld Datumsformat aendern.');
+  if (slash.conflict) warnings.push('Datumsspalte mischt TT/MM und MM/TT; angenommen MM/TT/JJJJ, unpassende Zeilen werden abgelehnt.');
+  for (const r of parsed.rows) {
+    const reasons = [];
+    const date = parseReportDate(val(r, 'date'), slash.order);
+    if (!date) reasons.push(`Datum "${val(r, 'date')}" nicht lesbar`);
+    const streams = parseReportNumber(val(r, 'streams'), decimalStreams);
+    if (streams === null || Number.isNaN(streams)) reasons.push(`Menge "${val(r, 'streams')}" ist keine Zahl`);
+    let revenue = null;
+    if (col('revenue') >= 0 && val(r, 'revenue') !== '') {
+      revenue = parseReportNumber(val(r, 'revenue'), decimalRevenue);
+      if (Number.isNaN(revenue)) reasons.push(`Betrag "${val(r, 'revenue')}" ist keine Zahl`);
     }
+    if (reasons.length) { rejected.push({ line: r.line, reason: reasons.join('; ') }); continue; }
+    rows.push({
+      day: date.day, month: date.month,
+      platform: val(r, 'platform').replace(/\s+/g, ' ') || 'Unbekannt',
+      title: val(r, 'title').replace(/\s+/g, ' ') || 'Unbekannt',
+      isrc: val(r, 'isrc').toUpperCase().replace(/[\s-]/g, ''),
+      territory: val(r, 'territory').toUpperCase() || '??',
+      streams, revenue,
+      currency: (val(r, 'currency').toUpperCase() || headerCurrency || (revenue != null ? '?' : ''))
+    });
   }
+  if (rows.some(x => x.currency === '?')) warnings.push('Waehrung unbekannt: Einnahmen ohne Waehrungsangabe werden unter "?" summiert');
+  return { rows, rejected, warnings, decimal: { streams: decimalStreams, revenue: decimalRevenue }, dateOrder: slash.order };
+}
 
-  // Playlist pitching factor
-  if (releaseMetadata.playlistPitching) {
-    successScore += 20;
-  }
-
-  // Add randomness for demo
-  successScore += Math.random() * 20;
-
+// Kennzahlen aus normalisierten Zeilen; Reihenfolge deterministisch (Wert absteigend, dann Name)
+function computeReportAnalytics(rows) {
+  if (!rows.length) return null;
+  const round2 = x => Math.round(x * 100) / 100;
+  const group = (keyFn, labelFn) => {
+    const m = new Map();
+    for (const r of rows) {
+      const k = keyFn(r);
+      let g = m.get(k);
+      if (!g) { g = { key: k, label: labelFn(r), streams: 0, revenue: {} }; m.set(k, g); }
+      g.streams += r.streams;
+      if (r.revenue != null) g.revenue[r.currency] = (g.revenue[r.currency] || 0) + r.revenue;
+    }
+    return [...m.values()];
+  };
+  const total = rows.reduce((s, r) => s + r.streams, 0);
+  const finish = (arr, sortByKey) => arr.map(g => ({ ...g, streams: Math.round(g.streams * 1000) / 1000,
+    share: total > 0 ? Math.round(g.streams / total * 1000) / 10 : 0,
+    revenue: Object.fromEntries(Object.entries(g.revenue).sort(([a], [b]) => a.localeCompare(b)).map(([c, v]) => [c, round2(v)])) }))
+    .sort(sortByKey ? (a, b) => a.key.localeCompare(b.key) : (a, b) => b.streams - a.streams || a.label.localeCompare(b.label));
+  const revenue = {};
+  for (const r of rows) if (r.revenue != null) revenue[r.currency] = (revenue[r.currency] || 0) + r.revenue;
+  const months = [...new Set(rows.map(r => r.month))].sort();
   return {
-    prediction: Math.min(100, Math.max(0, successScore)),
-    confidence: 0.65 + Math.random() * 0.25,
-    factors: {
-      genre: 15,
-      artist: 20,
-      collaboration: releaseMetadata.featuring ? 25 : 0,
-      timing: 15,
-      pitching: releaseMetadata.playlistPitching ? 20 : 0,
-      uncertainty: Math.round(Math.random() * 20)
-    },
-    recommendation: successScore > 75 ? 'Very promising release' : successScore > 50 ? 'Good potential' : 'Consider improvements'
+    rowCount: rows.length,
+    totalStreams: Math.round(total * 1000) / 1000,
+    revenue: Object.fromEntries(Object.entries(revenue).sort(([a], [b]) => a.localeCompare(b)).map(([c, v]) => [c, round2(v)])),
+    period: { from: months[0], to: months[months.length - 1], months: months.length },
+    byPlatform: finish(group(r => r.platform.toLowerCase(), r => r.platform)),
+    byTrack: finish(group(r => r.isrc || r.title.toLowerCase(), r => r.title + (r.isrc ? ` (${r.isrc})` : ''))),
+    byTerritory: finish(group(r => r.territory, r => r.territory)),
+    byMonth: finish(group(r => r.month, r => r.month), true)
   };
 }
 
-// Initialize Phase 32 monitoring
-function initPhase32Analytics() {
-  postReleaseAnalyticsState.lastFetch = Date.now();
-  postReleaseAnalyticsState.isMonitoring = true;
-
-  // Start periodic metric updates (every hour by default)
-  postReleaseAnalyticsState.metricsUpdateInterval = setInterval(() => {
-    if (postReleaseAnalyticsState.trackedReleases.length > 0) {
-      postReleaseAnalyticsState.trackedReleases.forEach(release => {
-        fetchSpotifyMetrics(release.id);
-        fetchAppleMusicMetrics(release.id);
-        fetchYouTubeMetrics(release.id);
-      });
-      updatePhase32Dashboard();
-    }
-  }, postReleaseAnalyticsState.refreshRate);
-
-  console.log('✓ Phase 32 Advanced Analytics initialized');
+// Aussagen nur aus den Zahlen; keine Prognosen, keine Empfehlungen ohne Datengrundlage
+function deriveReportInsights(s) {
+  if (!s) return [];
+  const fmt = n => n.toLocaleString('de-CH');
+  const out = [];
+  const p = s.byPlatform[0];
+  if (p) out.push(`${p.label} liefert ${p.share.toLocaleString('de-CH')} % der Streams (${fmt(p.streams)} von ${fmt(s.totalStreams)}).`);
+  const best = [...s.byMonth].sort((a, b) => b.streams - a.streams || a.key.localeCompare(b.key))[0];
+  if (best && s.byMonth.length > 1) out.push(`Staerkster Monat: ${best.key} mit ${fmt(best.streams)} Streams.`);
+  if (s.byMonth.length >= 2) {
+    const [a, b] = s.byMonth.slice(-2);
+    if (a.streams > 0) { const ch = Math.round((b.streams - a.streams) / a.streams * 1000) / 10; out.push(`${b.key} gegenueber ${a.key}: ${ch > 0 ? '+' : ''}${ch.toLocaleString('de-CH')} % Streams.`); }
+  }
+  const t = s.byTerritory[0];
+  if (t && s.byTerritory.length > 1) out.push(`Wichtigstes Land: ${t.label} mit ${t.share.toLocaleString('de-CH')} % der Streams.`);
+  const tr = s.byTrack[0];
+  if (tr && s.byTrack.length > 1) out.push(`Meistgehoerter Titel: ${tr.label} mit ${tr.share.toLocaleString('de-CH')} %.`);
+  return out;
 }
 
-// Update Phase 32 dashboard
+// Bericht der Kennzahlen als CSV (eine Zeile je Gruppe)
+function analyticsReportCSV(s) {
+  const q = v => { const t = String(v ?? ''); return /[",\n;]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t; };
+  const cur = Object.keys(s.revenue);
+  const lines = [['Gruppe', 'Schluessel', 'Streams', 'Anteil %', ...cur.map(c => `Einnahmen ${c}`)].join(',')];
+  const add = (name, arr) => arr.forEach(g => lines.push([name, g.label, g.streams, g.share, ...cur.map(c => g.revenue[c] ?? '')].map(q).join(',')));
+  lines.push(['Gesamt', `${s.period.from} bis ${s.period.to}`, s.totalStreams, 100, ...cur.map(c => s.revenue[c])].map(q).join(','));
+  add('Monat', s.byMonth); add('Plattform', s.byPlatform); add('Titel', s.byTrack); add('Land', s.byTerritory);
+  return lines.join('\n') + '\n';
+}
+
+// ---------- Oberflaeche: Import, Spaltenzuordnung, Kennzahlen ----------
+const escA = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const fmtNum = n => Number(n).toLocaleString('de-CH', { maximumFractionDigits: 2 });
+const fmtMoney = rev => Object.entries(rev).map(([c, v]) => `${Number(v).toLocaleString('de-CH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${c}`).join(' · ') || '–';
+
+async function handleAnalyticsFile(file) {
+  const st = postReleaseAnalyticsState, msg = document.getElementById('analyticsImportStatus');
+  st.pending = null;
+  if (!file) { renderAnalyticsMapping(); return; }
+  try {
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    // Feld leeren, damit dieselbe Datei erneut gewaehlt werden kann (sonst feuert kein change)
+    const input = document.getElementById('analyticsCsvInput'); if (input) input.value = '';
+    const { text, encoding } = decodeReportBytes(bytes);
+    const parsed = parseCSV(text);
+    if (!parsed.rows.length) throw new Error('CSV enthaelt nur eine Kopfzeile');
+    const sha256 = await sha256Hex(bytes);
+    st.pending = { name: file.name, encoding, parsed, sha256, mapping: guessAnalyticsMapping(parsed.headers) };
+    if (msg) msg.textContent = `${file.name}: ${parsed.rows.length} Zeilen, Trennzeichen "${parsed.delimiter === '\t' ? 'Tab' : parsed.delimiter}", ${encoding}. Bitte Spalten pruefen.`;
+  } catch (err) {
+    if (msg) msg.textContent = `Fehler: ${err.message}`;
+  }
+  renderAnalyticsMapping();
+}
+
+function renderAnalyticsMapping() {
+  const box = document.getElementById('analyticsMapping');
+  if (!box) return;
+  const p = postReleaseAnalyticsState.pending;
+  if (!p) { box.style.display = 'none'; box.innerHTML = ''; return; }
+  const opt = (sel) => ['<option value="-1">(keine)</option>', ...p.parsed.headers.map((h, i) => `<option value="${i}"${i === sel ? ' selected' : ''}>${escA(h || `Spalte ${i + 1}`)}</option>`)].join('');
+  const fields = ANALYTICS_FIELDS.map(f => `<label style="display:flex;justify-content:space-between;gap:6px;align-items:center;margin-bottom:4px;font-size:10px">
+      <span>${f.label}${f.required ? ' *' : ''}</span>
+      <select id="analyticsMap_${f.key}" style="width:55%;font-size:10px;background:rgba(0,100,150,0.2);color:var(--text);border:1px solid rgba(0,200,255,0.3);border-radius:3px">${opt(p.mapping[f.key])}</select></label>`).join('');
+  const head = p.parsed.headers.map(h => `<th style="padding:2px 4px;text-align:left">${escA(h)}</th>`).join('');
+  const body = p.parsed.rows.slice(0, 5).map(r => `<tr>${p.parsed.headers.map((_, i) => `<td style="padding:2px 4px">${escA(r.cells[i] ?? '')}</td>`).join('')}</tr>`).join('');
+  box.style.display = 'block';
+  box.innerHTML = `${fields}
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:6px 0;font-size:10px">
+      <label>Dezimaltrennzeichen <select id="analyticsDecimal" style="font-size:10px"><option value="auto">automatisch</option><option value=".">Punkt (1,234.50)</option><option value=",">Komma (1.234,50)</option></select></label>
+      <label>Datumsformat x/y/JJJJ <select id="analyticsDateOrder" style="font-size:10px"><option value="auto">automatisch</option><option value="DMY">TT/MM/JJJJ</option><option value="MDY">MM/TT/JJJJ</option></select></label>
+    </div>
+    <div style="overflow-x:auto;max-height:110px;margin-bottom:6px"><table style="border-collapse:collapse;font-size:9px;color:var(--text-secondary)"><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table></div>
+    <button id="analyticsImportBtn" onclick="applyAnalyticsImport()" style="width:100%;padding:7px;background:rgba(0,200,255,0.2);border:1px solid rgba(0,200,255,0.5);color:rgba(0,200,255,1);border-radius:4px;cursor:pointer;font-size:10px;font-weight:600">Importieren</button>`;
+}
+
+function applyAnalyticsImport() {
+  const st = postReleaseAnalyticsState, p = st.pending, msg = document.getElementById('analyticsImportStatus');
+  if (!p) return null;
+  const mapping = {};
+  for (const f of ANALYTICS_FIELDS) { const el = document.getElementById('analyticsMap_' + f.key); mapping[f.key] = el ? Number(el.value) : p.mapping[f.key]; }
+  const opts = { decimal: document.getElementById('analyticsDecimal')?.value || 'auto', dateOrder: document.getElementById('analyticsDateOrder')?.value || 'auto' };
+  try {
+    if (st.imports.some(i => i.sha256 === p.sha256)) throw new Error(`${p.name} ist bereits importiert (gleicher Inhalt); doppeltes Zaehlen verhindert`);
+    const res = importAnalyticsRows(p.parsed, mapping, opts);
+    if (!res.rows.length) throw new Error(`keine gueltige Zeile (${res.rejected.length} abgelehnt${res.rejected[0] ? `, z. B. Zeile ${res.rejected[0].line}: ${res.rejected[0].reason}` : ''})`);
+    const id = `imp_${st.imports.length + 1}`;
+    st.imports.push({ id, name: p.name, sha256: p.sha256, encoding: p.encoding, importedAt: new Date().toISOString(), rowCount: res.rows.length,
+      rejected: res.rejected, warnings: res.warnings, mapping: Object.fromEntries(Object.entries(mapping).map(([k, i]) => [k, i >= 0 ? p.parsed.headers[i] : null])) });
+    st.rows.push(...res.rows.map(r => ({ ...r, importId: id })));
+    st.pending = null;
+    if (msg) msg.textContent = `${p.name}: ${res.rows.length} Zeilen uebernommen` + (res.rejected.length ? `, ${res.rejected.length} abgelehnt` : '') + '.';
+    renderAnalyticsMapping();
+    updatePhase32Dashboard();
+    return res;
+  } catch (err) {
+    if (msg) msg.textContent = `Fehler: ${err.message}`;
+    return null;
+  }
+}
+
+function clearAnalyticsData() {
+  const st = postReleaseAnalyticsState;
+  st.imports = []; st.rows = []; st.pending = null; st.summary = null;
+  const input = document.getElementById('analyticsCsvInput'); if (input) input.value = '';
+  const msg = document.getElementById('analyticsImportStatus'); if (msg) msg.textContent = 'Daten verworfen.';
+  renderAnalyticsMapping();
+  updatePhase32Dashboard();
+}
+
+function exportAnalyticsCSVReport() {
+  const s = postReleaseAnalyticsState.summary;
+  if (!s) return null;
+  const csv = analyticsReportCSV(s);
+  const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' })), a = document.createElement('a');
+  a.href = url; a.download = `analytics-${s.period.from}_${s.period.to}.csv`; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  return csv;
+}
+
+// Monatsbalken, gestapelt nach Plattform; nur aus importierten Daten
+function drawAnalyticsMonthChart(s) {
+  const canvas = document.getElementById('analyticsMonthChart');
+  if (!canvas) return;
+  const dpr = window.devicePixelRatio || 1, w = canvas.clientWidth || 480, h = canvas.clientHeight || 150;
+  canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
+  const g = canvas.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, w, h);
+  if (!s) return;
+  const palette = ['#00c8ff', '#ff33aa', '#ffd000', '#00ff96', '#aa66ff', '#ff8a3d'];
+  const plats = s.byPlatform.map(p => p.key), color = k => palette[Math.min(plats.indexOf(k), palette.length - 1)];
+  const per = new Map(s.byMonth.map(m => [m.key, new Map()]));
+  for (const r of postReleaseAnalyticsState.rows) { const mm = per.get(r.month), k = r.platform.toLowerCase(); mm.set(k, (mm.get(k) || 0) + r.streams); }
+  const max = Math.max(...s.byMonth.map(m => m.streams), 1), padL = 44, padB = 18, padT = 6, n = s.byMonth.length;
+  const bw = (w - padL - 6) / n;
+  g.font = '9px sans-serif'; g.fillStyle = 'rgba(160,180,200,0.8)'; g.strokeStyle = 'rgba(120,140,160,0.3)';
+  for (let i = 0; i <= 4; i++) { const y = padT + (h - padT - padB) * (1 - i / 4); g.beginPath(); g.moveTo(padL, y); g.lineTo(w - 4, y); g.stroke(); g.fillText(fmtNum(Math.round(max * i / 4)), 2, y + 3); }
+  s.byMonth.forEach((m, i) => {
+    let y = h - padB; const x = padL + i * bw + bw * 0.15, bwi = bw * 0.7;
+    for (const k of plats) { const v = per.get(m.key).get(k) || 0; const bh = v / max * (h - padT - padB); g.fillStyle = color(k); g.fillRect(x, y - bh, bwi, bh); y -= bh; }
+    g.fillStyle = 'rgba(160,180,200,0.9)'; if (n <= 12 || i % Math.ceil(n / 12) === 0) g.fillText(m.key, x, h - 5);
+  });
+  const legend = document.getElementById('analyticsChartLegend');
+  if (legend) legend.innerHTML = s.byPlatform.map(p => `<span style="display:inline-flex;align-items:center;gap:3px;margin-right:8px"><span style="width:8px;height:8px;background:${color(p.key)};display:inline-block"></span>${escA(p.label)}</span>`).join('');
+}
+
 function updatePhase32Dashboard() {
-  const panel = document.getElementById('phase32AnalyticsPanel');
-  if (!panel) return;
+  const st = postReleaseAnalyticsState;
+  st.summary = computeReportAnalytics(st.rows);
+  const s = st.summary, empty = document.getElementById('analyticsEmptyState'), data = document.getElementById('analyticsData');
+  if (!empty || !data) return s;
+  empty.style.display = s ? 'none' : 'block';
+  data.style.display = s ? 'block' : 'none';
+  const imp = document.getElementById('analyticsImports');
+  if (imp) imp.innerHTML = st.imports.map(i => `<div style="margin:2px 0">${escA(i.name)} · ${i.rowCount} Zeilen${i.rejected.length ? ` · ${i.rejected.length} abgelehnt (${i.rejected.slice(0, 3).map(r => `Z. ${r.line}: ${escA(r.reason)}`).join('; ')}${i.rejected.length > 3 ? ' …' : ''})` : ''}${i.warnings.map(w => `<div style="color:rgba(255,210,80,1)">Hinweis: ${escA(w)}</div>`).join('')}</div>`).join('');
+  if (!s) { drawAnalyticsMonthChart(null); return s; }
+  const set = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
+  set('analyticsTotalStreams', fmtNum(s.totalStreams));
+  set('analyticsTotalRevenue', fmtMoney(s.revenue));
+  set('analyticsPeriod', s.period.from === s.period.to ? s.period.from : `${s.period.from} bis ${s.period.to}`);
+  set('analyticsRowCount', fmtNum(s.rowCount));
+  const table = (id, arr, limit = 10) => {
+    const el = document.getElementById(id); if (!el) return;
+    el.innerHTML = arr.slice(0, limit).map(g => `<tr><td style="padding:2px 4px">${escA(g.label)}</td><td style="padding:2px 4px;text-align:right">${fmtNum(g.streams)}</td><td style="padding:2px 4px;text-align:right">${fmtNum(g.share)} %</td><td style="padding:2px 4px;text-align:right">${fmtMoney(g.revenue)}</td></tr>`).join('') +
+      (arr.length > limit ? `<tr><td colspan="4" style="padding:2px 4px;color:var(--text-secondary)">${arr.length - limit} weitere</td></tr>` : '');
+  };
+  table('analyticsByPlatform', s.byPlatform); table('analyticsByTrack', s.byTrack); table('analyticsByTerritory', s.byTerritory);
+  const ins = document.getElementById('insightsDisplay');
+  if (ins) ins.innerHTML = deriveReportInsights(s).map(t => `<div style="padding:4px 6px;margin:3px 0;border-left:2px solid rgba(0,200,255,0.8);background:rgba(0,150,200,0.08)">${escA(t)}</div>`).join('');
+  drawAnalyticsMonthChart(s);
+  return s;
+}
 
-  const spotify = postReleaseAnalyticsState.streamingMetrics.spotify;
-  const apple = postReleaseAnalyticsState.streamingMetrics.appleMusic;
-  const youtube = postReleaseAnalyticsState.streamingMetrics.youtube;
-
-  // Calculate totals
-  const latestSpotifyStreams = spotify.streams[spotify.streams.length - 1]?.value || 0;
-  const latestApplePlay = apple.plays[apple.plays.length - 1]?.value || 0;
-  const latestYouTubeViews = youtube.views[youtube.views.length - 1]?.value || 0;
-
-  document.getElementById('spotifyStreamsDisplay').textContent =
-    latestSpotifyStreams.toLocaleString();
-  document.getElementById('appleMusicPlayDisplay').textContent =
-    latestApplePlay.toLocaleString();
-  document.getElementById('youtubeViewsDisplay').textContent =
-    latestYouTubeViews.toLocaleString();
-
-  // Update insights
-  if (postReleaseAnalyticsState.trackedReleases.length > 0) {
-    const trackId = postReleaseAnalyticsState.trackedReleases[0].id;
-    const insights = generateInsights(trackId);
-
-    let insightsHTML = '';
-    insights.slice(0, 3).forEach(insight => {
-      insightsHTML += `<div style="padding:8px;margin:4px 0;background:rgba(${insight.type === 'success' ? '100,255,100' : insight.type === 'info' ? '100,100,255' : '255,100,100'},0.1);border-left:3px solid rgba(${insight.type === 'success' ? '100,255,100' : insight.type === 'info' ? '100,100,255' : '255,100,100'},0.8);font-size:11px">
-        <strong>${insight.type.toUpperCase()}</strong>: ${insight.message}
-      </div>`;
-    });
-
-    document.getElementById('insightsDisplay').innerHTML = insightsHTML || '<div style="padding:8px;color:var(--text-secondary);font-size:11px">No insights yet. Track a release to see recommendations.</div>';
-  }
+function initPhase32Analytics() {
+  updatePhase32Dashboard();
+  console.log('✓ Phase 39 Analytics (CSV-Import) initialized');
 }
 
 // === PHASE 33: COLLABORATION & MULTI-USER WORKSPACES ===
@@ -16407,7 +16467,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const analyticsToggle32Btn = document.createElement('button');
   analyticsToggle32Btn.id = 'phase32AnalyticsToggleBtn';
   analyticsToggle32Btn.textContent = '📊';
-  analyticsToggle32Btn.title = 'Advanced Analytics & Post-Release Tracking (Phase 32)';
+  analyticsToggle32Btn.title = 'Analytics aus Vertriebsberichten (CSV-Import, Phase 39)';
   analyticsToggle32Btn.onclick = () => {
     const panel = document.getElementById('phase32AnalyticsPanel');
     panel.style.display = panel.style.display === 'none' ? 'block' : 'none';
