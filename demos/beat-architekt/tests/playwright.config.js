@@ -14,7 +14,8 @@ module.exports = defineConfig({
   workers: 1,
   retries: 0,
   forbidOnly: !!process.env.CI,
-  reporter: process.env.CI ? [['list'], ['html', { open: 'never' }]] : [['list']],
+  // In CI zusaetzlich JUnit-XML fuer die Job-Zusammenfassung und das Bericht-Artefakt
+  reporter: process.env.CI ? [['list'], ['html', { open: 'never' }], ['junit', { outputFile: 'reports/junit.xml' }]] : [['list']],
   use: {
     baseURL: `http://127.0.0.1:${PORT}`,
     browserName: 'chromium',

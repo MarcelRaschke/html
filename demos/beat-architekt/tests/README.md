@@ -39,3 +39,15 @@ Jeder Test schlaegt zusaetzlich fehl, wenn auf der Seite unerwartete Fehler oder
 - Ein Worker, keine automatischen Wiederholungen: Die Tests messen Zeitverlaeufe; ein roter Test ist ein Befund.
 - Toleranzen stammen aus Normen (EBU 3341: +/-0,1 LU) oder aus dokumentierten Eigenschaften (MP3-Encoderverzoegerung 1105 Samples, Dither hoechstens 1,6 LSB).
 - Neue Phasen bringen ihre Abnahmekriterien als Spec in diesem Verzeichnis mit.
+
+## CI-Artefakte
+
+Der Workflow `.github/workflows/beat-architekt-tests.yml` laedt je Lauf hoch (Actions-Seite des Laufs, Abschnitt "Artifacts"):
+
+| Artefakt | Wann | Inhalt | Aufbewahrung |
+| --- | --- | --- | --- |
+| `beat-architekt-demo-<sha>` | nur bei gruenem Lauf | `index.html`, `assets/`, `docs/`, `BUILD-INFO.txt` (Commit, Lauf, SHA-256 je Datei) | 30 Tage |
+| `beat-architekt-release-paket-beispiel-<sha>` | nur bei gruenem Lauf | Release-Paket (ZIP) aus `09-release-package`, ERN-XML schema-geprueft | 30 Tage |
+| `beat-architekt-testbericht-<run>-<versuch>` | immer | Playwright-HTML-Bericht, `reports/junit.xml`, Testausgaben | 14 Tage |
+
+Die Job-Zusammenfassung zeigt die Testzahlen aus dem JUnit-Bericht und die Namen der Artefakte. Pruefen eines heruntergeladenen Demo-Pakets: im entpackten Ordner `grep -E '^[0-9a-f]{64}' BUILD-INFO.txt | sha256sum -c`.
