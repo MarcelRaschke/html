@@ -3264,11 +3264,14 @@ let releaseSchedulingState = {
 // Phase 31: Performance Optimization & Monitoring
 let performanceState = {
   metrics: {
-    cpuUsage: { value: 0, peak: 0, average: 0, history: [] },
-    memoryUsage: { value: 0, peak: 0, average: 0, history: [] },
-    audioLatency: { value: 0, target: 5, history: [] },
-    bufferUtilization: { input: 0, output: 0, processing: 0 }
+    // Phase 40: Audio-Last in % des Render-Budgets je Quantum, gemessen im AudioWorklet (null = keine Messung)
+    audioLoad: { value: null, peak: 0, average: null, history: [] },
+    memoryUsage: { value: null, peak: 0, history: [] },
+    audioLatency: { value: null },
+    longTasks: { supported: false, count: 0, totalMs: 0, maxMs: 0 }
   },
+  warningThreshold: 70,
+  criticalThreshold: 90,
   moduleStats: {},
   timeline: [],
   configuration: {
@@ -7797,79 +7800,11 @@ function updateGenerationStatus(message) {
 
 // === PHASE 14: PERFORMANCE METER & MONITORING ===
 
+// Messung: updatePerformanceMetrics() und updatePhase14Metrics() im Abschnitt Phase 31 / 40.
+// Die Aktualisierung laeuft im 500-ms-Takt aus initPhase31Performance(); hier nur Start und sofortige Anzeige.
 function initPerformanceMonitoring() {
-  if (!audioCtx) return;
   performanceState.monitoring = true;
-
-  // Start performance update loop
   updatePerformanceMetrics();
-}
-
-function updatePerformanceMetrics() {
-  if (!performanceState.monitoring) return;
-
-  const now = performance.now();
-
-  // Estimate CPU usage based on audio context timing
-  if (audioCtx) {
-    const latency = audioCtx.baseLatency || 0;
-    const bufferLatency = audioCtx.outputLatency || 0;
-    performanceMetrics.audioContextLatency = (latency + bufferLatency) * 1000; // Convert to ms
-
-    // Estimate based on callback execution time
-    performanceMetrics.updateTime = performance.now() - now;
-  }
-
-  // Estimate CPU usage (simplified: based on how long metrics update takes)
-  const estimatedCpuUsage = Math.min(99, (performanceMetrics.updateTime / 5) * 100);
-  performanceMetrics.cpuUsage = Math.round(estimatedCpuUsage);
-
-  // Try to get memory usage if available
-  if (performance.memory) {
-    const usedMemory = performance.memory.usedJSHeapSize;
-    const totalMemory = performance.memory.jsHeapSizeLimit;
-    performanceMetrics.memoryUsage = Math.round((usedMemory / totalMemory) * 100);
-  }
-
-  // Count active voices (rough estimate from polyphony)
-  performanceMetrics.voiceCount = Math.min(performanceMetrics.maxVoices,
-    Math.floor(performanceMetrics.cpuUsage / 10)); // Rough correlation
-
-  // Calculate buffer health (100% = healthy, lower = stressed)
-  const stressLevel = performanceMetrics.cpuUsage;
-  performanceMetrics.bufferHealth = Math.max(0, 100 - stressLevel);
-
-  // Phase 15b: Track memory optimization metrics
-  performanceMetrics.allocationsAvoided = voicePool.nodeCreationsAvoided;
-  performanceMetrics.cacheHitRatio = schedulerCache.cachedBPM > 0 ? 95 : 0; // Track cache effectiveness
-
-  // Phase 15c: Track scheduling precision metrics
-  performanceMetrics.rafDrift = Math.abs(schedulingState.rafDriftMs || 0);
-  performanceMetrics.lookaheadMs = (calculateAdaptiveLookahead() * 1000).toFixed(1);
-  performanceMetrics.scheduledEventsCount = schedulingState.scheduledEvents.size;
-
-  // Phase 15d: Track rendering optimization metrics
-  performanceMetrics.dirtyGridCount = renderState.dirtyGrid.size;
-  performanceMetrics.cacheHitCount = renderState.gridCells.size; // Cells cached for incremental updates
-
-  // Phase 15e: Track synthesis optimization metrics
-  performanceMetrics.paramCacheHits = Object.keys(synthesisCache.instrumentParams).length;
-  performanceMetrics.voicePoolReuse = voicePool.nodeCreationsAvoided; // Reused pooled nodes
-
-  // Add to history
-  performanceHistory.cpuSamples.push(performanceMetrics.cpuUsage);
-  performanceHistory.memorySamples.push(performanceMetrics.memoryUsage);
-
-  if (performanceHistory.cpuSamples.length > performanceHistory.maxSamples) {
-    performanceHistory.cpuSamples.shift();
-    performanceHistory.memorySamples.shift();
-  }
-
-  // Update UI if panel is visible
-  updatePerformanceMeterUI();
-
-  // Schedule next update
-  requestAnimationFrame(updatePerformanceMetrics);
 }
 
 function updatePerformanceMeterUI() {
@@ -7938,7 +7873,7 @@ function updatePerformanceMeterUI() {
 
   const cacheHit = document.getElementById('performanceCacheHit');
   if (cacheHit) {
-    cacheHit.textContent = (performanceMetrics.cacheHitRatio || 0) + '%';
+    cacheHit.textContent = performanceMetrics.cacheHitRatio == null ? '–' : performanceMetrics.cacheHitRatio + '%';
   }
 
   // Phase 15c: Update Scheduling Precision Metrics
@@ -12779,78 +12714,63 @@ function toggleVideoExportVisualizer(analyzer) {
 
 <!-- Phase 31: Performance Optimization & Monitoring -->
 <div id="phase31PerformancePanel" style="position:fixed;bottom:600px;left:20px;width:540px;background:var(--bg-card);border:1px solid rgba(255,200,0,0.3);border-radius:12px;padding:16px;box-shadow:0 20px 60px rgba(0,0,0,0.5);z-index:900;max-height:75vh;overflow-y:auto;display:none">
-  <div style="font-size:13px;font-weight:700;color:rgba(255,200,0,1);margin-bottom:12px">⚙️ Phase 31: Performance Optimization</div>
+  <div style="font-size:13px;font-weight:700;color:rgba(255,200,0,1);margin-bottom:6px">⚙️ Performance (Phase 40: gemessen)</div>
+  <div style="font-size:9px;color:var(--text-secondary);margin-bottom:10px">Audio-Last = Renderzeit je Quantum (128 Samples) im Audio-Thread relativ zum Budget. UI-Last (Long Tasks im Haupt-Thread) wird getrennt gezaehlt.</div>
 
-  <!-- Real-Time Metrics -->
   <div style="margin-bottom:12px;padding:10px;background:rgba(0,255,150,0.08);border-radius:6px;border:1px solid rgba(0,255,150,0.2)">
-    <div style="font-size:11px;font-weight:600;color:rgba(0,255,150,1);margin-bottom:8px">📊 Real-Time Metrics</div>
-    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+    <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px">
       <div style="padding:8px;background:rgba(100,100,100,0.1);border-radius:4px;text-align:center">
-        <div style="font-size:8px;color:var(--text-secondary)">CPU Usage</div>
-        <div style="font-size:16px;font-weight:700;color:rgba(0,255,150,1)" id="cpuUsageDisplay">0%</div>
+        <div style="font-size:8px;color:var(--text-secondary)">Audio-Last</div>
+        <div style="font-size:15px;font-weight:700;color:rgba(0,255,150,1)" id="cpuUsageDisplay">–</div>
       </div>
       <div style="padding:8px;background:rgba(100,100,100,0.1);border-radius:4px;text-align:center">
-        <div style="font-size:8px;color:var(--text-secondary)">Memory</div>
-        <div style="font-size:16px;font-weight:700;color:rgba(100,200,255,1)" id="memoryUsageDisplay">0MB</div>
+        <div style="font-size:8px;color:var(--text-secondary)">Spitze</div>
+        <div style="font-size:15px;font-weight:700;color:rgba(255,150,150,1)" id="peakCpuDisplay">–</div>
       </div>
       <div style="padding:8px;background:rgba(100,100,100,0.1);border-radius:4px;text-align:center">
-        <div style="font-size:8px;color:var(--text-secondary)">Latency</div>
-        <div style="font-size:16px;font-weight:700;color:rgba(255,200,0,1)" id="latencyDisplay">0ms</div>
+        <div style="font-size:8px;color:var(--text-secondary)">Dropouts</div>
+        <div style="font-size:15px;font-weight:700;color:rgba(255,100,100,1)" id="dropoutDisplay">–</div>
       </div>
       <div style="padding:8px;background:rgba(100,100,100,0.1);border-radius:4px;text-align:center">
-        <div style="font-size:8px;color:var(--text-secondary)">Peak CPU</div>
-        <div style="font-size:16px;font-weight:700;color:rgba(255,150,150,1)" id="peakCpuDisplay">0%</div>
+        <div style="font-size:8px;color:var(--text-secondary)">Long Tasks (60 s)</div>
+        <div style="font-size:15px;font-weight:700;color:rgba(255,200,0,1)" id="longTaskDisplay">–</div>
+      </div>
+      <div style="padding:8px;background:rgba(100,100,100,0.1);border-radius:4px;text-align:center">
+        <div style="font-size:8px;color:var(--text-secondary)">JS-Heap</div>
+        <div style="font-size:15px;font-weight:700;color:rgba(100,200,255,1)" id="memoryUsageDisplay">–</div>
+      </div>
+      <div style="padding:8px;background:rgba(100,100,100,0.1);border-radius:4px;text-align:center">
+        <div style="font-size:8px;color:var(--text-secondary)">Ausgabe-Latenz</div>
+        <div style="font-size:15px;font-weight:700;color:rgba(255,200,0,1)" id="latencyDisplay">–</div>
       </div>
     </div>
+    <div id="audioLoadStatus" style="font-size:9px;color:var(--text-secondary);margin-top:6px">startet mit dem ersten Play</div>
   </div>
 
-  <!-- Performance Chart -->
   <div style="margin-bottom:12px;padding:10px;background:rgba(100,200,255,0.08);border-radius:6px;border:1px solid rgba(100,200,255,0.2)">
-    <div style="font-size:11px;font-weight:600;color:rgba(100,200,255,1);margin-bottom:8px">📈 Performance Timeline (60s)</div>
+    <div style="font-size:11px;font-weight:600;color:rgba(100,200,255,1);margin-bottom:8px">Audio-Last, letzte 60 s (gelb: Long Tasks)</div>
     <canvas id="performanceChart" style="width:100%;height:120px;border-radius:4px;background:rgba(100,100,100,0.1)"></canvas>
   </div>
 
-  <!-- Quality Profile -->
   <div style="margin-bottom:12px;padding:10px;background:rgba(170,100,255,0.08);border-radius:6px;border:1px solid rgba(170,100,255,0.2)">
-    <div style="font-size:11px;font-weight:600;color:rgba(200,150,255,1);margin-bottom:8px">⚡ Quality Profile</div>
+    <div style="font-size:11px;font-weight:600;color:rgba(200,150,255,1);margin-bottom:8px">Warnschwelle Audio-Last</div>
     <select id="qualityProfileSelect" onchange="applyQualityProfile(this.value)" style="width:100%;padding:8px;background:rgba(100,100,100,0.2);border:1px solid var(--border);border-radius:4px;color:var(--text-primary);font-size:10px;margin-bottom:8px">
-      <option value="high-quality">High Quality (100% CPU Budget)</option>
-      <option value="balanced" selected>Balanced (70% CPU Budget)</option>
-      <option value="performance">Performance Focused (50% CPU Budget)</option>
+      <option value="high-quality">90 % (wenig Reserve)</option>
+      <option value="balanced" selected>70 %</option>
+      <option value="performance">50 % (viel Reserve)</option>
     </select>
+    <input id="cpuBudgetInput" type="range" min="10" max="100" value="70" style="width:100%;height:4px;cursor:pointer" oninput="performanceState.configuration.cpuBudget = Number(this.value); performanceState.warningThreshold = Number(this.value); document.getElementById('budgetDisplay').textContent = this.value">
+    <div style="font-size:8px;color:var(--text-secondary);margin-top:2px">Schwelle: <span id="budgetDisplay">70</span> %</div>
   </div>
 
-  <!-- Hot Paths Analysis -->
-  <div style="margin-bottom:12px;padding:10px;background:rgba(255,100,100,0.08);border-radius:6px;border:1px solid rgba(255,100,100,0.2)">
-    <div style="font-size:11px;font-weight:600;color:rgba(255,100,100,1);margin-bottom:8px">🔥 Hot Paths (>5% CPU)</div>
-    <div id="hotPathsDisplay" style="font-size:8px;color:var(--text-secondary);max-height:80px;overflow-y:auto;padding:6px;background:rgba(100,100,100,0.1);border-radius:2px">
-      No heavy functions detected.
-    </div>
-  </div>
-
-  <!-- GPU Status -->
   <div style="margin-bottom:12px;padding:10px;background:rgba(100,200,255,0.08);border-radius:6px;border:1px solid rgba(100,200,255,0.2)">
-    <div style="font-size:11px;font-weight:600;color:rgba(100,200,255,1);margin-bottom:8px">🎮 Acceleration Status</div>
-    <div id="gpuStatusDisplay" style="font-size:9px;color:var(--text-secondary)">WebGL: Detecting... | WebGPU: Detecting...</div>
+    <div style="font-size:11px;font-weight:600;color:rgba(100,200,255,1);margin-bottom:8px">Grafik-Beschleunigung</div>
+    <div id="gpuStatusDisplay" style="font-size:9px;color:var(--text-secondary)">wird geprueft</div>
   </div>
 
-  <!-- Configuration -->
-  <div style="margin-bottom:12px;display:grid;grid-template-columns:1fr 1fr;gap:8px">
-    <div>
-      <label style="font-size:9px;color:var(--text-secondary)">CPU Budget (%)</label>
-      <input id="cpuBudgetInput" type="range" min="10" max="100" value="70" style="width:100%;height:4px;border-radius:2px;background:rgba(100,100,100,0.2);cursor:pointer" oninput="performanceState.configuration.cpuBudget = this.value; document.getElementById('budgetDisplay').textContent = this.value + '%'">
-      <div style="font-size:8px;color:var(--text-secondary);margin-top:2px">Budget: <span id="budgetDisplay">70</span>%</div>
-    </div>
-    <div>
-      <label style="font-size:9px;color:var(--text-secondary)">Memory Limit (MB)</label>
-      <input id="memoryLimitInput" type="range" min="256" max="1024" value="512" style="width:100%;height:4px;border-radius:2px;background:rgba(100,100,100,0.2);cursor:pointer" oninput="performanceState.configuration.memoryLimit = this.value; document.getElementById('memLimitDisplay').textContent = this.value">
-      <div style="font-size:8px;color:var(--text-secondary);margin-top:2px">Limit: <span id="memLimitDisplay">512</span>MB</div>
-    </div>
-  </div>
-
-  <!-- Action Buttons -->
-  <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
-    <button onclick="updatePerformanceMetrics(); drawPerformanceDashboard()" style="padding:8px;background:rgba(0,255,150,0.2);border:1px solid rgba(0,255,150,0.5);color:rgba(0,255,150,1);border-radius:4px;cursor:pointer;font-size:10px;font-weight:600">🔄 Refresh</button>
+  <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px">
+    <button onclick="resetAudioDropouts(); performanceState.metrics.audioLoad.peak = 0; updatePerformanceMetrics(); updatePhase31Dashboard(); drawPerformanceDashboard()" style="padding:8px;background:rgba(255,200,0,0.15);border:1px solid rgba(255,200,0,0.5);color:rgba(255,200,0,1);border-radius:4px;cursor:pointer;font-size:10px;font-weight:600">Zaehler zuruecksetzen</button>
+    <button onclick="updatePerformanceMetrics(); updatePhase31Dashboard(); drawPerformanceDashboard()" style="padding:8px;background:rgba(0,255,150,0.2);border:1px solid rgba(0,255,150,0.5);color:rgba(0,255,150,1);border-radius:4px;cursor:pointer;font-size:10px;font-weight:600">🔄 Refresh</button>
     <button onclick="document.getElementById('phase31PerformancePanel').style.display='none'" style="padding:8px;background:rgba(100,120,140,0.1);border:1px solid var(--border);color:var(--text-secondary);border-radius:4px;cursor:pointer;font-size:10px;font-weight:600">✕ Close</button>
   </div>
 </div>
@@ -15091,258 +15011,261 @@ function updateWorkflowUI() {
   workflowDisplay.innerHTML = html;
 }
 
-// === PHASE 31: PERFORMANCE OPTIMIZATION & MONITORING ===
-
-// Profile CPU/memory for a specific function
-function profileFunction(functionName, fn, iterations = 100) {
-  const startMem = performance.memory?.usedJSHeapSize || 0;
-  const startTime = performance.now();
-
-  for (let i = 0; i < iterations; i++) {
-    fn();
+// Prozessor ohne Ausgang: Chromium rendert ihn nach dem Ziel-Graphen ("automatic pull"); sein process() ist der
+// letzte Schritt eines Quantums. Ein Geraete-Callback rendert mehrere Quanten direkt hintereinander (bei Puffern,
+// die kein Vielfaches von 128 sind, abwechselnd z. B. 3 und 4), danach ruht der Audio-Thread. Der Abstand zweier
+// Aufrufe innerhalb eines Callbacks ist die Renderzeit eines ganzen Quantums; Abstaende ueber 1,5 Quanten sind
+// Callback-Grenzen und zaehlen nicht. Date.now() hat nur 1 ms Aufloesung; gemittelt ueber viele Quanten ist der
+// Schaetzer erwartungstreu. Grenzen: Rendert das Geraet je Callback nur ein Quantum, fehlt die Information
+// ("nicht messbar"). Oberhalb von etwa 50 bis 80 % Last (je nach Quanten je Callback) verschwimmen die Grenzen
+// und der Wert steigt Richtung 100 %: die Anzeige ueberschaetzt dann, sie unterschaetzt nicht.
+const AUDIO_LOAD_PROBE_WORKLET = `
+class AudioLoadProbe extends AudioWorkletProcessor {
+  constructor(options) {
+    super();
+    const o = (options && options.processorOptions) || {};
+    this.quantumMs = 128 / sampleRate * 1000;
+    this.reportMs = o.reportMs || 250;
+    this.last = 0; this.windowStart = 0; this.structureSeen = false;
+    this.sum = 0; this.n = 0; this.small = 0; this.bursts = 0; this.quanta = 0; this.maxD = 0;
+    this.lagHist = []; this.lagMin = Infinity; this.dropouts = 0; this.lostMs = 0; this.base = null;
+    this.port.onmessage = e => { if (e.data && e.data.reset) { this.dropouts = 0; this.lostMs = 0; this.base = null; this.lagHist = []; this.lagMin = Infinity; } };
   }
-
-  const endTime = performance.now();
-  const endMem = performance.memory?.usedJSHeapSize || 0;
-
-  const result = {
-    functionName,
-    avgTime: (endTime - startTime) / iterations,
-    totalTime: endTime - startTime,
-    memDelta: (endMem - startMem) / (1024 * 1024),
-    cpuPercent: ((endTime - startTime) / 16.67) * 100
-  };
-
-  if (!performanceState.moduleStats[functionName]) {
-    performanceState.moduleStats[functionName] = [];
-  }
-  performanceState.moduleStats[functionName].push(result);
-
-  return result;
-}
-
-// Analyze hot paths (functions consuming >5% CPU)
-function analyzeHotPaths() {
-  const hotPaths = [];
-
-  Object.entries(performanceState.moduleStats).forEach(([name, stats]) => {
-    if (stats.length > 0) {
-      const latest = stats[stats.length - 1];
-      if (latest.cpuPercent > 5) {
-        hotPaths.push({
-          name,
-          cpuPercent: latest.cpuPercent,
-          avgTime: latest.avgTime,
-          memDelta: latest.memDelta
-        });
-      }
+  process() {
+    const now = Date.now();
+    if (this.last) {
+      const d = now - this.last;
+      this.quanta++;
+      if (d <= this.quantumMs * 1.5) { this.sum += d; this.n++; if (d <= this.quantumMs * 0.5) this.small++; } else this.bursts++;
+      if (d > this.maxD) this.maxD = d;
+    } else this.windowStart = now;
+    this.last = now;
+    // Dropouts: Audio-Uhr faellt gegenueber der Wanduhr zurueck
+    const lag = now - currentFrame / sampleRate * 1000;
+    if (lag < this.lagMin) this.lagMin = lag;
+    if (this.base !== null) {
+      const periodMs = this.quanta && this.bursts ? (this.quanta / this.bursts) * this.quantumMs : 4 * this.quantumMs;
+      const threshold = Math.max(20, 3 * periodMs);
+      // lagMin mit zuruecksetzen, sonst zieht das laufende Fenster die Basislinie auf den Wert vor dem Haenger zurueck
+      if (lag - this.base > threshold) { this.dropouts++; this.lostMs += lag - this.base; this.base = lag; this.lagHist = []; this.lagMin = lag; }
     }
-  });
+    if (now - this.windowStart >= this.reportMs) {
+      // Callback-Struktur erkannt: viele Quanten folgen ohne Pause aufeinander und es gibt Pausen dazwischen
+      if (this.bursts > 0 && this.small >= 0.3 * this.quanta) this.structureSeen = true;
+      this.lagHist.push(this.lagMin); if (this.lagHist.length > 20) this.lagHist.shift();
+      this.base = Math.min(...this.lagHist);
+      const ok = this.structureSeen && this.n > 0;
+      this.port.postMessage({ renderMs: ok ? this.sum / this.n : null, samples: ok ? this.n : 0, quanta: this.quanta, bursts: this.bursts,
+        callbackQuanta: this.bursts ? this.quanta / this.bursts : null, structureSeen: this.structureSeen,
+        maxGapMs: this.maxD, quantumMs: this.quantumMs, dropouts: this.dropouts, lostMs: this.lostMs, t: now });
+      this.sum = 0; this.n = 0; this.small = 0; this.bursts = 0; this.quanta = 0; this.maxD = 0; this.lagMin = Infinity; this.windowStart = now;
+    }
+    return true;
+  }
+}
+registerProcessor('audio-load-probe', AudioLoadProbe);
+`;
 
-  return hotPaths.sort((a, b) => b.cpuPercent - a.cpuPercent);
+// === PHASE 31 / 40: PERFORMANCE GEMESSEN STATT GESCHAETZT ===
+// Audio-Last: Renderzeit je Render-Quantum (128 Samples) relativ zum Budget (128 / Abtastrate),
+// gemessen im Audio-Thread. UI-Last (Long Tasks) wird getrennt gezaehlt und fliesst nicht in die Audio-Last ein.
+
+let audioLoadState = {
+  status: 'aus',            // aus | startet | aktiv | pausiert | nicht messbar | nicht verfuegbar
+  ctx: null, node: null, error: null,
+  quantumMs: null, renderMs: null, loadPct: null, callbackQuanta: null,
+  dropouts: 0, lostMs: 0, lastReport: 0, reports: []
+};
+let longTaskState = { supported: false, observer: null, entries: [] };
+let gpuInfoCache = null;
+
+async function ensureAudioLoadProbe(ctx = (typeof audioCtx !== 'undefined' ? audioCtx : null)) {
+  const st = audioLoadState;
+  if (!ctx) return st;
+  if (st.ctx === ctx && (st.node || st.status === 'startet' || st.status === 'nicht verfuegbar')) return st;
+  if (st.node) { try { st.node.port.onmessage = null; st.node.disconnect(); } catch (e) {} }
+  Object.assign(st, { ctx, node: null, error: null, renderMs: null, loadPct: null, callbackQuanta: null, dropouts: 0, lostMs: 0, reports: [], lastReport: 0 });
+  if (!ctx.audioWorklet || typeof AudioWorkletNode === 'undefined') { st.status = 'nicht verfuegbar'; st.error = 'AudioWorklet fehlt in diesem Browser'; return st; }
+  st.status = 'startet';
+  try {
+    const url = URL.createObjectURL(new Blob([AUDIO_LOAD_PROBE_WORKLET], { type: 'application/javascript' }));
+    try { await ctx.audioWorklet.addModule(url); } finally { URL.revokeObjectURL(url); }
+    if (st.ctx !== ctx) return st;
+    // Kein Ausgang: Chromium rendert den Knoten nach dem Ziel-Graphen; ohne Verbindung, ohne Einfluss aufs Signal
+    st.node = new AudioWorkletNode(ctx, 'audio-load-probe', { numberOfInputs: 1, numberOfOutputs: 0 });
+    st.node.port.onmessage = e => onAudioLoadReport(e.data);
+    st.status = 'aktiv';
+  } catch (err) {
+    st.status = 'nicht verfuegbar'; st.error = err.message;
+  }
+  return st;
 }
 
-// Measure audio latency (end-to-end processing)
-function measureAudioLatency() {
-  if (!audioCtx || !playbackState.playing) return 0;
-
-  const latency = audioCtx.outputLatency * 1000 + (audioCtx.baseLatency * 1000 || 0);
-
-  performanceState.metrics.audioLatency.value = latency;
-  performanceState.metrics.audioLatency.history.push({
-    value: latency,
-    timestamp: Date.now()
-  });
-
-  // Keep only last 60 seconds
-  const cutoff = Date.now() - 60000;
-  performanceState.metrics.audioLatency.history = performanceState.metrics.audioLatency.history.filter(h => h.timestamp > cutoff);
-
-  return latency;
+function onAudioLoadReport(r) {
+  const st = audioLoadState;
+  st.quantumMs = r.quantumMs; st.lastReport = performance.now();
+  st.dropouts = r.dropouts; st.lostMs = r.lostMs;
+  st.callbackQuanta = r.callbackQuanta;
+  st.reports.push({ t: st.lastReport, renderMs: r.renderMs, samples: r.samples });
+  if (st.reports.length > 8) st.reports.shift();
+  // Mittel ueber die letzten 4 Fenster (ca. 1 s), gewichtet mit der Zahl der Messwerte
+  const recent = st.reports.slice(-4).filter(x => x.renderMs != null && x.samples > 0);
+  const n = recent.reduce((s, x) => s + x.samples, 0);
+  if (n > 0) {
+    st.renderMs = recent.reduce((s, x) => s + x.renderMs * x.samples, 0) / n;
+    st.loadPct = st.renderMs / st.quantumMs * 100;
+    st.status = 'aktiv';
+  } else {
+    // Ohne erkannte Callback-Struktur (Geraet rendert je Callback nur ein Quantum) nicht messbar;
+    // die ersten Fenster nach dem Start dienen der Erkennung
+    st.renderMs = null; st.loadPct = null;
+    st.status = r.structureSeen ? 'aktiv' : (st.reports.length >= 8 ? 'nicht messbar' : 'startet');
+  }
 }
 
-// Update performance metrics (CPU, memory, latency)
+function resetAudioDropouts() { if (audioLoadState.node) audioLoadState.node.port.postMessage({ reset: true }); audioLoadState.dropouts = 0; audioLoadState.lostMs = 0; }
+
+function initLongTaskObserver() {
+  const st = longTaskState;
+  if (st.observer || typeof PerformanceObserver === 'undefined') return st;
+  st.supported = (PerformanceObserver.supportedEntryTypes || []).includes('longtask');
+  if (!st.supported) return st;
+  st.observer = new PerformanceObserver(list => {
+    for (const e of list.getEntries()) st.entries.push({ t: e.startTime + e.duration, duration: e.duration });
+  });
+  st.observer.observe({ type: 'longtask', buffered: true });
+  return st;
+}
+
+function longTaskStats(windowMs = 60000) {
+  const st = longTaskState, now = performance.now();
+  st.entries = st.entries.filter(e => now - e.t <= windowMs);
+  return { supported: st.supported, count: st.entries.length, totalMs: st.entries.reduce((s, e) => s + e.duration, 0),
+    maxMs: st.entries.reduce((m, e) => Math.max(m, e.duration), 0) };
+}
+
+// Einzige Mess-Funktion (fuehrt die frueheren Fassungen aus Phase 14 und Phase 31 zusammen)
 function updatePerformanceMetrics() {
-  // CPU usage (simplified - based on frame timing)
-  const now = performance.now();
-  if (performanceState.lastMeasure) {
-    const frameTime = now - performanceState.lastMeasure;
-    const cpuUsage = Math.min(100, (frameTime / 16.67) * 100); // 16.67ms = 60 FPS
-
-    performanceState.metrics.cpuUsage.value = cpuUsage;
-    performanceState.metrics.cpuUsage.peak = Math.max(performanceState.metrics.cpuUsage.peak, cpuUsage);
-    performanceState.metrics.cpuUsage.history.push({ value: cpuUsage, timestamp: now });
-
-    if (performanceState.metrics.cpuUsage.history.length > 1800) { // 30 seconds at 60 FPS
-      performanceState.metrics.cpuUsage.history.shift();
-    }
+  const now = performance.now(), m = performanceState.metrics;
+  if (typeof audioCtx !== 'undefined' && audioCtx) ensureAudioLoadProbe(audioCtx);
+  const al = audioLoadState;
+  if (al.status === 'aktiv' && now - al.lastReport > 1500) al.status = 'pausiert';
+  const load = al.status === 'aktiv' ? al.loadPct : null;
+  m.audioLoad.value = load;
+  if (load != null) {
+    m.audioLoad.peak = Math.max(m.audioLoad.peak, load);
+    m.audioLoad.history.push({ value: load, timestamp: now });
   }
-  performanceState.lastMeasure = now;
+  m.audioLoad.history = m.audioLoad.history.filter(h => now - h.timestamp <= 60000);
+  m.audioLoad.average = m.audioLoad.history.length ? m.audioLoad.history.reduce((s, h) => s + h.value, 0) / m.audioLoad.history.length : null;
 
-  // Memory usage
   if (performance.memory) {
-    const memMB = performance.memory.usedJSHeapSize / (1024 * 1024);
-    performanceState.metrics.memoryUsage.value = memMB;
-    performanceState.metrics.memoryUsage.peak = Math.max(performanceState.metrics.memoryUsage.peak, memMB);
-    performanceState.metrics.memoryUsage.history.push({ value: memMB, timestamp: now });
+    const mb = performance.memory.usedJSHeapSize / 1048576;
+    m.memoryUsage.value = mb; m.memoryUsage.peak = Math.max(m.memoryUsage.peak, mb);
+    m.memoryUsage.history.push({ value: mb, timestamp: now });
+    m.memoryUsage.history = m.memoryUsage.history.filter(h => now - h.timestamp <= 60000);
+  } else m.memoryUsage.value = null;
 
-    if (performanceState.metrics.memoryUsage.history.length > 60) { // 60 seconds
-      performanceState.metrics.memoryUsage.history.shift();
-    }
-  }
-
-  // Audio latency
-  measureAudioLatency();
-
-  // Calculate averages
-  if (performanceState.metrics.cpuUsage.history.length > 0) {
-    const avg = performanceState.metrics.cpuUsage.history.reduce((sum, h) => sum + h.value, 0) / performanceState.metrics.cpuUsage.history.length;
-    performanceState.metrics.cpuUsage.average = avg;
-  }
-
-  if (performanceState.metrics.memoryUsage.history.length > 0) {
-    const avg = performanceState.metrics.memoryUsage.history.reduce((sum, h) => sum + h.value, 0) / performanceState.metrics.memoryUsage.history.length;
-    performanceState.metrics.memoryUsage.average = avg;
-  }
+  m.audioLatency.value = typeof audioCtx !== 'undefined' && audioCtx ? ((audioCtx.baseLatency || 0) + (audioCtx.outputLatency || 0)) * 1000 : null;
+  m.longTasks = longTaskStats();
+  updatePhase14Metrics(load);
+  return { audioLoad: load, status: al.status, renderMs: al.renderMs, quantumMs: al.quantumMs, dropouts: al.dropouts, longTasks: m.longTasks };
 }
 
-// Draw performance monitoring dashboard
+// Werte fuer die Performance-Anzeige aus Phase 14/15 (nur gemessene oder gezaehlte Groessen)
+function updatePhase14Metrics(load) {
+  performanceMetrics.cpuUsage = load == null ? 0 : Math.round(load);
+  performanceMetrics.bufferHealth = load == null ? 100 : Math.max(0, 100 - load);
+  performanceMetrics.audioContextLatency = performanceState.metrics.audioLatency.value || 0;
+  if (performance.memory) performanceMetrics.memoryUsage = Math.round(performance.memory.usedJSHeapSize / performance.memory.jsHeapSizeLimit * 100);
+  if (typeof voicePool !== 'undefined') {
+    performanceMetrics.voiceCount = Math.min(voicePool.activeVoices, voicePool.maxVoices);
+    performanceMetrics.allocationsAvoided = voicePool.nodeCreationsAvoided;
+    performanceMetrics.voicePoolReuse = voicePool.nodeCreationsAvoided;
+  }
+  performanceMetrics.cacheHitRatio = null; // keine Messung vorhanden; frueher fest 95 %
+  if (typeof schedulingState !== 'undefined') {
+    performanceMetrics.rafDrift = Math.abs(schedulingState.rafDriftMs || 0);
+    performanceMetrics.lookaheadMs = (calculateAdaptiveLookahead() * 1000).toFixed(1);
+    performanceMetrics.scheduledEventsCount = schedulingState.scheduledEvents.size;
+  }
+  if (typeof renderState !== 'undefined') { performanceMetrics.dirtyGridCount = renderState.dirtyGrid.size; performanceMetrics.cacheHitCount = renderState.gridCells.size; }
+  if (typeof synthesisCache !== 'undefined') performanceMetrics.paramCacheHits = Object.keys(synthesisCache.instrumentParams).length;
+  performanceHistory.cpuSamples.push(performanceMetrics.cpuUsage);
+  performanceHistory.memorySamples.push(performanceMetrics.memoryUsage);
+  if (performanceHistory.cpuSamples.length > performanceHistory.maxSamples) { performanceHistory.cpuSamples.shift(); performanceHistory.memorySamples.shift(); }
+  if (typeof updatePerformanceMeterUI === 'function') updatePerformanceMeterUI();
+}
+
+// Verlauf der Audio-Last (60 s) mit Warnschwelle; Long Tasks als Markierungen am unteren Rand
 function drawPerformanceDashboard() {
   const canvas = document.getElementById('performanceChart');
   if (!canvas) return;
-
-  const ctx = canvas.getContext('2d');
-  const width = canvas.width;
-  const height = canvas.height;
-
-  // Clear canvas
-  ctx.fillStyle = 'rgba(15, 21, 32, 1)';
-  ctx.fillRect(0, 0, width, height);
-
-  // Draw CPU history (green)
-  ctx.strokeStyle = 'rgba(0, 255, 150, 0.8)';
-  ctx.lineWidth = 2;
-  ctx.beginPath();
-
-  const cpuHistory = performanceState.metrics.cpuUsage.history;
-  if (cpuHistory.length > 0) {
-    const maxCPU = Math.max(100, Math.max(...cpuHistory.map(h => h.value)));
-    cpuHistory.forEach((point, i) => {
-      const x = (i / Math.max(1, cpuHistory.length - 1)) * width;
-      const y = height - (point.value / maxCPU) * (height * 0.6);
-      if (i === 0) ctx.moveTo(x, y);
-      else ctx.lineTo(x, y);
-    });
-  }
-  ctx.stroke();
-
-  // Draw memory history (cyan)
-  ctx.strokeStyle = 'rgba(100, 200, 255, 0.8)';
-  ctx.beginPath();
-
-  const memHistory = performanceState.metrics.memoryUsage.history;
-  if (memHistory.length > 0) {
-    const maxMem = Math.max(512, Math.max(...memHistory.map(h => h.value)));
-    memHistory.forEach((point, i) => {
-      const x = (i / Math.max(1, memHistory.length - 1)) * width;
-      const y = height - (point.value / maxMem) * (height * 0.6);
-      if (i === 0) ctx.moveTo(x, y);
-      else ctx.lineTo(x, y);
-    });
-  }
-  ctx.stroke();
-
-  // Draw budget line
-  ctx.strokeStyle = 'rgba(255, 100, 100, 0.5)';
-  ctx.setLineDash([5, 5]);
-  const budgetY = height - (performanceState.configuration.cpuBudget / 100) * (height * 0.6);
-  ctx.beginPath();
-  ctx.moveTo(0, budgetY);
-  ctx.lineTo(width, budgetY);
-  ctx.stroke();
-  ctx.setLineDash([]);
+  const dpr = window.devicePixelRatio || 1, w = canvas.clientWidth || 500, h = canvas.clientHeight || 120;
+  canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
+  const g = canvas.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  g.fillStyle = 'rgba(15,21,32,1)'; g.fillRect(0, 0, w, h);
+  const now = performance.now(), x = t => w - (now - t) / 60000 * w;
+  const hist = performanceState.metrics.audioLoad.history;
+  const top = Math.max(100, ...hist.map(p => p.value)), y = v => h - 8 - v / top * (h - 16);
+  g.strokeStyle = 'rgba(255,100,100,0.5)'; g.setLineDash([5, 5]); g.beginPath(); g.moveTo(0, y(performanceState.configuration.cpuBudget)); g.lineTo(w, y(performanceState.configuration.cpuBudget)); g.stroke(); g.setLineDash([]);
+  g.strokeStyle = 'rgba(0,255,150,0.9)'; g.lineWidth = 2; g.beginPath();
+  hist.forEach((p, i) => { if (i === 0) g.moveTo(x(p.timestamp), y(p.value)); else g.lineTo(x(p.timestamp), y(p.value)); });
+  g.stroke();
+  g.fillStyle = 'rgba(255,200,0,0.9)';
+  for (const e of longTaskState.entries) g.fillRect(x(e.t), h - 6, Math.max(2, e.duration / 60000 * w), 6);
 }
 
-// Apply quality profile (high-quality, balanced, performance-focused)
+// Warnschwelle fuer die Audio-Last
 function applyQualityProfile(profile) {
   performanceState.configuration.qualityMode = profile;
-
-  const profiles = {
-    'high-quality': { cpuBudget: 100, enabled: true },
-    'balanced': { cpuBudget: 70, enabled: true },
-    'performance': { cpuBudget: 50, enabled: true }
-  };
-
-  const config = profiles[profile];
-  if (config) {
-    performanceState.configuration.cpuBudget = config.cpuBudget;
-  }
-
-  // Notify UI
-  const profileBtn = document.getElementById('qualityProfileSelect');
-  if (profileBtn) {
-    profileBtn.value = profile;
-  }
+  const budgets = { 'high-quality': 90, 'balanced': 70, 'performance': 50 };
+  if (budgets[profile]) performanceState.configuration.cpuBudget = budgets[profile];
+  performanceState.warningThreshold = performanceState.configuration.cpuBudget;
+  const sel = document.getElementById('qualityProfileSelect'); if (sel) sel.value = profile;
+  const b = document.getElementById('budgetDisplay'); if (b) b.textContent = performanceState.configuration.cpuBudget;
+  const r = document.getElementById('cpuBudgetInput'); if (r) r.value = performanceState.configuration.cpuBudget;
 }
 
-// Detect GPU acceleration availability
+// Einmal pruefen statt bei jeder Aktualisierung einen neuen WebGL-Kontext anzulegen
 function detectGPUAcceleration() {
+  if (gpuInfoCache) return gpuInfoCache;
   const canvas = document.createElement('canvas');
   const gl = canvas.getContext('webgl') || canvas.getContext('experimental-webgl');
-  const webgpu = navigator.gpu !== undefined;
-
-  performanceState.configuration.enableGPU = (gl !== null) || webgpu;
-
-  return {
-    webgl: gl !== null,
-    webgpu: webgpu,
-    vendor: gl?.getParameter(gl.VENDOR) || 'N/A'
-  };
+  gpuInfoCache = { webgl: !!gl, webgpu: typeof navigator !== 'undefined' && navigator.gpu !== undefined, vendor: gl ? gl.getParameter(gl.VENDOR) : 'N/A' };
+  const lose = gl && gl.getExtension('WEBGL_lose_context'); if (lose) lose.loseContext();
+  performanceState.configuration.enableGPU = gpuInfoCache.webgl || gpuInfoCache.webgpu;
+  return gpuInfoCache;
 }
 
-// Initialize Phase 31 monitoring loop
 function initPhase31Performance() {
   performanceState.startTime = performance.now();
-
-  // Start monitoring loop (every 500ms)
+  initLongTaskObserver();
+  detectGPUAcceleration();
   setInterval(() => {
     updatePerformanceMetrics();
-    drawPerformanceDashboard();
-    updatePhase31Dashboard();
+    const panel = document.getElementById('phase31PerformancePanel');
+    if (panel && panel.style.display !== 'none') { drawPerformanceDashboard(); updatePhase31Dashboard(); }
   }, 500);
-
-  // Detect GPU on startup
-  detectGPUAcceleration();
-
-  console.log('✓ Phase 31 Performance Monitoring initialized');
+  console.log('✓ Phase 40 Performance-Messung initialized');
 }
 
-// Update Phase 31 dashboard UI
 function updatePhase31Dashboard() {
-  // Update metrics display
-  document.getElementById('cpuUsageDisplay').textContent = performanceState.metrics.cpuUsage.value.toFixed(1) + '%';
-  document.getElementById('memoryUsageDisplay').textContent = performanceState.metrics.memoryUsage.value.toFixed(0) + 'MB';
-  document.getElementById('latencyDisplay').textContent = performanceState.metrics.audioLatency.value.toFixed(1) + 'ms';
-  document.getElementById('peakCpuDisplay').textContent = performanceState.metrics.cpuUsage.peak.toFixed(1) + '%';
-
-  // Update hot paths
-  const hotPaths = analyzeHotPaths();
-  let hotPathsHTML = '';
-  if (hotPaths.length > 0) {
-    hotPaths.slice(0, 5).forEach(path => {
-      hotPathsHTML += `<div style="padding:3px;margin-bottom:2px;background:rgba(100,100,100,0.1);border-left:2px solid rgba(255,100,100,1)">
-        <strong>${path.name}</strong>: ${path.cpuPercent.toFixed(1)}% CPU, ${path.avgTime.toFixed(2)}ms
-      </div>`;
-    });
-  } else {
-    hotPathsHTML = 'All functions within normal range.';
-  }
-  document.getElementById('hotPathsDisplay').innerHTML = hotPathsHTML;
-
-  // Update GPU status
-  const gpuInfo = detectGPUAcceleration();
-  document.getElementById('gpuStatusDisplay').textContent =
-    `WebGL: ${gpuInfo.webgl ? 'Available' : 'Not available'} | WebGPU: ${gpuInfo.webgpu ? 'Available' : 'Not available'} | Vendor: ${gpuInfo.vendor}`;
+  const m = performanceState.metrics, al = audioLoadState, set = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
+  const load = m.audioLoad.value;
+  set('cpuUsageDisplay', load == null ? '–' : load.toFixed(1) + '%');
+  set('audioLoadStatus', al.status === 'aktiv' ? `${al.renderMs.toFixed(2)} von ${al.quantumMs.toFixed(2)} ms je Quantum` :
+    al.status === 'nicht messbar' ? 'Geraet rendert je Callback nur 1 Quantum: mit 1-ms-Uhr im Worklet nicht messbar' :
+    al.status === 'pausiert' ? 'Audio pausiert, keine Messung' : al.status === 'nicht verfuegbar' ? `nicht verfuegbar (${al.error || 'AudioWorklet fehlt'})` :
+    al.status === 'aus' ? 'startet mit dem ersten Play' : 'startet ...');
+  set('peakCpuDisplay', m.audioLoad.peak > 0 ? m.audioLoad.peak.toFixed(1) + '%' : '–');
+  set('dropoutDisplay', al.status === 'aus' ? '–' : `${al.dropouts}` + (al.lostMs > 0 ? ` (${Math.round(al.lostMs)} ms)` : ''));
+  const lt = m.longTasks || longTaskStats();
+  set('longTaskDisplay', lt.supported ? `${lt.count}` + (lt.count ? ` (${Math.round(lt.totalMs)} ms, max ${Math.round(lt.maxMs)})` : '') : 'nicht unterstuetzt');
+  set('memoryUsageDisplay', m.memoryUsage.value == null ? 'nicht verfuegbar' : m.memoryUsage.value.toFixed(0) + ' MB');
+  set('latencyDisplay', m.audioLatency.value == null ? '–' : m.audioLatency.value.toFixed(1) + ' ms');
+  const gpu = detectGPUAcceleration();
+  set('gpuStatusDisplay', `WebGL: ${gpu.webgl ? 'vorhanden' : 'nicht vorhanden'} | WebGPU: ${gpu.webgpu ? 'vorhanden' : 'nicht vorhanden'} | Hersteller: ${gpu.vendor}`);
 }
 
 // === PHASE 32 / 39: ANALYTICS AUS IMPORTIERTEN VERTRIEBSBERICHTEN ===
@@ -16430,7 +16353,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const performanceToggleBtn = document.createElement('button');
   performanceToggleBtn.id = 'phase31PerformanceToggleBtn';
   performanceToggleBtn.textContent = '⚙️';
-  performanceToggleBtn.title = 'Performance Optimization & Monitoring (Phase 31)';
+  performanceToggleBtn.title = 'Performance: Audio-Last, Dropouts, Long Tasks (Phase 40)';
   performanceToggleBtn.onclick = () => {
     const panel = document.getElementById('phase31PerformancePanel');
     panel.style.display = panel.style.display === 'none' ? 'block' : 'none';
