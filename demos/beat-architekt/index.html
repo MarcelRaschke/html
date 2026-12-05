@@ -618,6 +618,7 @@ body::before {
   .feature-grid { grid-template-columns: 1fr; }
   .ba-grid { min-width: 600px; }
 }
+  #beatGrid.collab-readonly .ba-cell { cursor: not-allowed; }
 </style>
 <!-- === PHASE 7: CLOUD SYNC (Firebase) === -->
 <script defer src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
@@ -12823,7 +12824,7 @@ function toggleVideoExportVisualizer(analyzer) {
 
 <!-- Phase 33: Collaboration Panel -->
 <div id="collaborationPanel" style="position:fixed;bottom:440px;right:20px;width:420px;background:var(--bg-card);border:1px solid rgba(200,100,255,0.3);border-radius:12px;padding:16px;box-shadow:0 20px 60px rgba(0,0,0,0.5);z-index:900;max-height:calc(100vh - 460px);overflow-y:auto;display:none">
-  <div style="font-size:13px;font-weight:700;color:rgba(200,100,255,1);margin-bottom:12px">👥 Phase 33: Collaboration & Multi-User Workspaces</div>
+  <div style="font-size:13px;font-weight:700;color:rgba(200,100,255,1);margin-bottom:12px">👥 Kollaboration (Phase 33 / 41)</div>
 
   <!-- Workspace Selector -->
   <div style="margin-bottom:16px;padding:12px;background:rgba(200,100,255,0.1);border-radius:8px">
@@ -12836,13 +12837,21 @@ function toggleVideoExportVisualizer(analyzer) {
     </div>
   </div>
 
-  <!-- User Presence -->
+  <!-- Phase 41: Live-Raum ueber Tabs -->
   <div style="margin-bottom:16px;padding:12px;background:rgba(200,100,255,0.1);border-radius:8px">
-    <div style="font-size:11px;font-weight:600;color:var(--text-secondary);text-transform:uppercase;margin-bottom:8px">👥 User Presence</div>
-    <div id="presenceList" style="font-size:10px;color:var(--text-secondary);max-height:120px;overflow-y:auto">
-      <div style="color:rgba(100,200,100,1)">● You (online)</div>
+    <div style="font-size:11px;font-weight:600;color:var(--text-secondary);text-transform:uppercase;margin-bottom:6px">Live-Raum (Phase 41, Tabs dieses Browsers)</div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:6px">
+      <input id="collabName" placeholder="Dein Name" maxlength="40" value="" style="padding:6px;background:var(--bg-input);border:1px solid var(--border);color:var(--text);border-radius:4px;font-size:10px" oninput="collabRoom.name = this.value.trim() || 'Gast'">
+      <button id="collabCreateBtn" onclick="collabCreateRoom(document.getElementById('collabName').value.trim() || 'Gast')" style="padding:6px;border-radius:4px;cursor:pointer;font-size:10px;font-weight:600;background:rgba(200,100,255,0.2);border:1px solid rgba(200,100,255,0.5);color:rgba(200,100,255,1)">Raum erstellen</button>
+      <input id="collabRoomInput" placeholder="BA-XXXX-XXXX-XXXX" maxlength="17" style="padding:6px;background:var(--bg-input);border:1px solid var(--border);color:var(--text);border-radius:4px;font-size:10px;font-family:monospace">
+      <button id="collabJoinBtn" onclick="try { collabJoinRoom(document.getElementById('collabRoomInput').value, document.getElementById('collabName').value.trim() || 'Gast'); } catch (e) { collabSetNotice(e.message); }" style="padding:6px;border-radius:4px;cursor:pointer;font-size:10px;font-weight:600;background:rgba(100,200,100,0.2);border:1px solid rgba(100,200,100,0.5);color:rgba(100,200,100,1)">Beitreten</button>
     </div>
-    <button onclick="joinSession('current_user', 'You')" style="width:100%;margin-top:8px;padding:6px;background:rgba(100,200,100,0.2);border:1px solid rgba(100,200,100,0.5);color:rgba(100,200,100,1);border-radius:4px;cursor:pointer;font-size:10px;font-weight:600">Join Collaboration Session</button>
+    <div style="font-size:10px;margin-bottom:4px">Raumcode: <span id="collabRoomCode" style="font-family:monospace;user-select:all">–</span>
+      <button onclick="collabLeaveRoom()" style="float:right;padding:6px;border-radius:4px;cursor:pointer;font-size:10px;font-weight:600;background:rgba(255,100,100,0.12);border:1px solid rgba(255,100,100,0.4);color:rgba(255,130,130,1)">Verlassen</button></div>
+    <div id="collabStatus" style="font-size:9px;color:var(--text-secondary);margin-bottom:4px">Kein Raum</div>
+    <div id="collabNotice" style="font-size:9px;color:rgba(255,210,80,1);margin-bottom:4px"></div>
+    <div id="presenceList" style="font-size:10px;color:var(--text-secondary);max-height:120px;overflow-y:auto"><div>Nicht verbunden</div></div>
+    <div style="font-size:8px;color:var(--text-secondary);margin-top:6px">Neue Teilnehmer sind Viewer, bis Besitzer oder Admin eine Rolle vergibt. Uebertragung nur zwischen Tabs desselben Browsers; Geraete-uebergreifend folgt in Stufe 2.</div>
   </div>
 
   <!-- Version Control -->
@@ -12863,7 +12872,7 @@ function toggleVideoExportVisualizer(analyzer) {
   <div style="margin-bottom:16px;padding:12px;background:rgba(200,100,255,0.1);border-radius:8px">
     <div style="font-size:11px;font-weight:600;color:var(--text-secondary);text-transform:uppercase;margin-bottom:8px">💬 Comments</div>
     <textarea id="commentInput" placeholder="Add a comment..." style="width:100%;padding:6px;background:var(--bg-input);border:1px solid var(--border);color:var(--text);border-radius:4px;font-size:10px;resize:vertical;height:60px"></textarea>
-    <button onclick="addComment('current_track', document.getElementById('commentInput').value, 'You'); document.getElementById('commentInput').value='';" style="width:100%;margin-top:8px;padding:6px;background:rgba(100,150,255,0.2);border:1px solid rgba(100,150,255,0.5);color:rgba(100,150,255,1);border-radius:4px;cursor:pointer;font-size:10px;font-weight:600">📝 Add Comment</button>
+    <button id="collabCommentBtn" onclick="collabAddComment(document.getElementById('commentInput').value); document.getElementById('commentInput').value='';" style="width:100%;margin-top:8px;padding:6px;background:rgba(100,150,255,0.2);border:1px solid rgba(100,150,255,0.5);color:rgba(100,150,255,1);border-radius:4px;cursor:pointer;font-size:10px;font-weight:600">📝 Add Comment</button>
     <div id="commentsList" style="font-size:9px;color:var(--text-secondary);margin-top:8px;max-height:100px;overflow-y:auto">
       No comments yet
     </div>
@@ -15962,6 +15971,395 @@ function initPhase33Collaboration() {
   console.log('✓ Phase 33 Collaboration initialized');
 }
 
+// === PHASE 41: KOLLABORATION UEBER TABS (STUFE 1: BROADCASTCHANNEL) ===
+// Gemeinsames Dokument aus Registern (Schluessel -> Wert). Jedes Feld jedes Steps ist ein eigenes Register,
+// dazu Tempo, Laenge, Swing, Raum-Besitzer, Mitglieder-Rollen und Kommentare. Konflikte loest
+// "letzter Schreiber gewinnt" nach Lamport-Uhr, bei Gleichstand nach Client-ID: alle Instanzen, die dieselben
+// Operationen gesehen haben, haben denselben Zustand, egal in welcher Reihenfolge sie eintrafen.
+// Gleichzeitige Aenderungen an verschiedenen Feldern desselben Steps bleiben beide erhalten.
+// Rollen aus Phase 33 gelten fuer jede empfangene Operation, nicht nur fuer die eigene Oberflaeche.
+// Stufe 2 (Yjs-Dokument ueber WebSocket-Relay hinter Reverse Proxy mit Anmeldung) ersetzt nur den Transport.
+
+const COLLAB_FIELDS = { a: 'active', v: 'velocity', p: 'pan' };
+const COLLAB_DEFAULT_STEP = { active: false, velocity: 1.0, pan: 0 };
+const COLLAB_PRESENCE_TIMEOUT_MS = 5000;
+
+// --- Dokument (rein, ohne DOM; auch fuer Stufe 2 wiederverwendbar) ---
+function collabCreateDoc() { return { regs: new Map(), pending: [] }; }
+
+// Gewinnt Operation a gegen Register b?
+function collabBeats(a, b) { return !b || a.l > b.l || (a.l === b.l && a.c > b.c); }
+
+function collabRoleOf(doc, clientId) {
+  const owner = doc.regs.get('room:owner');
+  if (owner && owner.v === clientId) return 'owner';
+  const m = doc.regs.get('member:' + clientId);
+  return m && m.v && m.v.role ? m.v.role : 'viewer';
+}
+
+function collabCan(doc, clientId, permission) {
+  const role = collabRoleOf(doc, clientId);
+  const perms = (typeof collaborationState !== 'undefined' && collaborationState.roles[role]) || [];
+  return perms.includes(permission);
+}
+
+// Darf der Absender diese Operation schreiben? Rueckgabe: true, false oder 'later' (Rolle evtl. noch unterwegs)
+function collabAuthorize(doc, op) {
+  const k = op.k;
+  if (k === 'room:owner') return !doc.regs.has('room:owner') && op.v === op.c ? true : false;
+  if (k.startsWith('member:')) {
+    const owner = doc.regs.get('room:owner');
+    if (!owner) return 'later';
+    if (op.c !== owner.v) return collabCan(doc, op.c, 'admin') ? true : false;
+    return op.v && ['owner', 'admin', 'editor', 'viewer'].includes(op.v.role) && op.k !== 'member:' + owner.v;
+  }
+  if (k.startsWith('s:') || k.startsWith('m:')) return collabCan(doc, op.c, 'edit') ? true : 'later';
+  if (k.startsWith('c:')) {
+    if (!collabCan(doc, op.c, 'comment')) return 'later';
+    const prev = doc.regs.get(k);
+    if (!op.v || typeof op.v.text !== 'string' || op.v.text.length > 2000) return false;
+    // eigener Kommentar, oder Erledigt-Markierung durch Besitzer/Admin
+    if (op.v.author === op.c && (!prev || prev.v.author === op.c)) return true;
+    return !!prev && collabCan(doc, op.c, 'admin') && prev.v.text === op.v.text && prev.v.author === op.v.author;
+  }
+  return false;
+}
+
+// Operationen einmischen; Rueckgabe: Schluessel, deren Wert sich geaendert hat. Abgelehnte Operationen mit
+// 'later' bleiben vorgemerkt und werden nach jeder Rollenaenderung neu geprueft.
+function collabMerge(doc, ops) {
+  const changed = new Set(), rejected = [];
+  const order = op => (op.k === 'room:owner' ? 0 : op.k.startsWith('member:') ? 1 : 2);
+  let queue = [...ops].sort((a, b) => order(a) - order(b));
+  for (let pass = 0; pass < 4 && queue.length; pass++) {
+    const retry = []; let rolesChanged = false;
+    for (const op of queue) {
+      if (!op || typeof op.k !== 'string' || typeof op.l !== 'number' || typeof op.c !== 'string') { rejected.push({ op, reason: 'ungueltig' }); continue; }
+      const auth = collabAuthorize(doc, op);
+      if (auth === false) { rejected.push({ op, reason: 'keine Berechtigung' }); continue; }
+      if (auth === 'later') { retry.push(op); continue; }
+      const cur = doc.regs.get(op.k);
+      if (collabBeats(op, cur)) {
+        doc.regs.set(op.k, { v: op.v, l: op.l, c: op.c });
+        changed.add(op.k);
+        if (op.k === 'room:owner' || op.k.startsWith('member:')) rolesChanged = true;
+      }
+    }
+    queue = retry;
+    if (!rolesChanged) break;
+  }
+  // was jetzt noch nicht erlaubt ist, bleibt vorgemerkt (z. B. Bearbeitung vor dem Eintreffen der Rollenvergabe)
+  doc.pending.push(...queue);
+  if (doc.pending.length > 5000) doc.pending.splice(0, doc.pending.length - 5000);
+  return { changed, rejected, pending: queue.length };
+}
+
+// Vorgemerkte Operationen erneut pruefen (nach Rollenaenderungen)
+function collabRetryPending(doc) {
+  if (!doc.pending.length) return { changed: new Set(), rejected: [], pending: 0 };
+  const ops = doc.pending; doc.pending = [];
+  return collabMerge(doc, ops);
+}
+
+function collabDocOps(doc) { return [...doc.regs.entries()].map(([k, r]) => ({ k, v: r.v, l: r.l, c: r.c })); }
+
+// --- Zustand der Instanz ---
+let collabRoom = {
+  active: false, roomId: null, clientId: null, nonce: null, name: 'Gast', channel: null,
+  doc: collabCreateDoc(), lamport: 0, synced: false, peers: new Map(), log: [], notice: '',
+  tickTimer: null, presenceTimer: null, cursor: null, applying: false
+};
+
+function collabNewId() { return (crypto.randomUUID ? crypto.randomUUID() : Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, '0')).join('')); }
+function collabNewRoomId() { const b = crypto.getRandomValues(new Uint8Array(6)); const h = Array.from(b, x => x.toString(16).padStart(2, '0')).join('').toUpperCase(); return `BA-${h.slice(0, 4)}-${h.slice(4, 8)}-${h.slice(8)}`; }
+function collabMyRole() { return collabRoom.active ? collabRoleOf(collabRoom.doc, collabRoom.clientId) : null; }
+function collabLog(text) { collabRoom.log.push({ t: Date.now(), text }); if (collabRoom.log.length > 50) collabRoom.log.shift(); }
+
+function collabSend(msg) { if (collabRoom.channel) collabRoom.channel.postMessage({ ...msg, room: collabRoom.roomId, from: collabRoom.clientId, nonce: collabRoom.nonce }); }
+
+function collabLocalOps(entries) {
+  const ops = entries.map(([k, v]) => ({ k, v, l: ++collabRoom.lamport, c: collabRoom.clientId }));
+  const res = collabMerge(collabRoom.doc, ops);
+  if (res.changed.size) collabSend({ t: 'ops', ops: ops.filter(o => res.changed.has(o.k)) });
+  return res;
+}
+
+// --- Abgleich Grid <-> Dokument ---
+const collabStepKey = (track, i, f) => `s:${track}:${i}:${f}`;
+
+function collabDocStep(track, i) {
+  const out = { ...COLLAB_DEFAULT_STEP };
+  for (const [f, name] of Object.entries(COLLAB_FIELDS)) { const r = collabRoom.doc.regs.get(collabStepKey(track, i, f)); if (r) out[name] = r.v; }
+  return out;
+}
+
+// Lokale Aenderungen finden (egal ueber welchen Weg: Klick, Menue, Undo, Pattern laden, Generator)
+function collabDiffLocal() {
+  const entries = [], regs = collabRoom.doc.regs;
+  for (const t of TRACKS) for (let i = 0; i < STEPS; i++) {
+    const cell = grid[t.key] && grid[t.key][i]; if (!cell) continue;
+    const doc = collabDocStep(t.key, i);
+    for (const [f, name] of Object.entries(COLLAB_FIELDS)) {
+      const val = name === 'active' ? !!cell[name] : Number(cell[name] ?? COLLAB_DEFAULT_STEP[name]);
+      if (val !== doc[name]) entries.push([collabStepKey(t.key, i, f), val]);
+    }
+  }
+  const meta = { 'm:bpm': Number(bpm), 'm:steps': Number(STEPS), 'm:swing': Number(swingAmount) };
+  for (const [k, v] of Object.entries(meta)) { const r = regs.get(k); if (!r || r.v !== v) entries.push([k, v]); }
+  return entries;
+}
+
+// Dokument in die App uebernehmen (nur Grid, Tempo, Laenge, Swing; keine Undo-Eintraege)
+function collabApplyDocToApp() {
+  const regs = collabRoom.doc.regs;
+  collabRoom.applying = true;
+  try {
+    const steps = regs.get('m:steps');
+    if (steps && steps.v !== STEPS && steps.v >= STEPS_MIN && steps.v <= STEPS_MAX) { STEPS = steps.v; stepLength = steps.v; initGrid(); const sel = document.getElementById('stepLengthSelect'); if (sel) sel.value = STEPS; renderState.gridCells.clear(); }
+    let full = false;
+    for (const t of TRACKS) {
+      if (!grid[t.key] || grid[t.key].length !== STEPS) { grid[t.key] = Array.from({ length: STEPS }, () => ({ ...COLLAB_DEFAULT_STEP })); full = true; }
+      for (let i = 0; i < STEPS; i++) {
+        const d = collabDocStep(t.key, i), c = grid[t.key][i];
+        if (c.active !== d.active || c.velocity !== d.velocity || c.pan !== d.pan) { Object.assign(c, d); if (!full) markGridDirty(t.key, i); }
+      }
+    }
+    if (full || renderState.gridCells.size === 0) renderGrid(true);
+    const b = regs.get('m:bpm');
+    if (b && b.v !== bpm) { bpm = b.v; const s = document.getElementById('bpmSlider'), d = document.getElementById('bpmDisplay'); if (s) s.value = bpm; if (d) d.textContent = bpm; if (typeof updateSchedulerCache === 'function') updateSchedulerCache(); }
+    const sw = regs.get('m:swing');
+    if (sw && sw.v !== swingAmount) { swingAmount = sw.v; const s = document.getElementById('swingSlider'), d = document.getElementById('swingDisplay'); if (s) s.value = swingAmount; if (d) d.textContent = swingAmount + '%'; }
+  } finally { collabRoom.applying = false; }
+}
+
+// Taktgeber: lokale Aenderungen senden; als Viewer zuruecksetzen statt senden
+function collabTick() {
+  if (!collabRoom.active || !collabRoom.synced) return;
+  const entries = collabDiffLocal();
+  if (!entries.length) return;
+  if (!collabCan(collabRoom.doc, collabRoom.clientId, 'edit')) {
+    collabApplyDocToApp();
+    collabSetNotice(`Nur Lesen: Rolle ${collabRoleLabel(collabMyRole())} darf das Pattern nicht aendern`);
+    return;
+  }
+  collabLocalOps(entries);
+  collabRenderPanel();
+}
+
+function collabSetNotice(text) { collabRoom.notice = text; collabLog(text); collabRenderPanel(); }
+const collabRoleLabel = r => ({ owner: 'Besitzer', admin: 'Admin', editor: 'Bearbeiter', viewer: 'Viewer' }[r] || r);
+
+// --- Empfang ---
+function collabOnMessage(e) {
+  const m = e.data, R = collabRoom;
+  if (!R.active || !m || m.room !== R.roomId || typeof m.from !== 'string') return;
+  if (m.from === R.clientId) {
+    // derselbe Client in zwei Tabs (dupliziertes Tab mit kopiertem sessionStorage): der spaetere wechselt die ID
+    if (m.nonce !== R.nonce && m.t === 'hello' && R.nonce > m.nonce) { R.clientId = collabNewId(); collabLog('Client-ID gewechselt (doppeltes Tab)'); collabSend({ t: 'hello', name: R.name }); }
+    return;
+  }
+  if (Array.isArray(m.ops)) for (const op of m.ops) if (op && typeof op.l === 'number') R.lamport = Math.max(R.lamport, op.l);
+  if (m.t === 'hello') {
+    collabTouchPeer(m.from, m.name, null);
+    // nur wer den Raumzustand hat, antwortet; ein frisch geladener, leerer Tab gaebe sonst ein leeres Pattern weiter
+    if (R.synced) collabSend({ t: 'state', to: m.from, ops: collabDocOps(R.doc) });
+    collabSendPresence();
+  } else if (m.t === 'state' || m.t === 'ops') {
+    if (m.t === 'state' && m.to !== R.clientId) return;
+    // eigene, noch nicht gesendete Aenderungen zuerst festhalten; sonst ueberschriebe die Uebernahme sie
+    if (R.synced) collabTick();
+    collabIngest(m.ops || []);
+    if (m.t === 'state' && !R.synced) { R.synced = true; collabApplyDocToApp(); collabLog('Raumzustand uebernommen'); }
+  } else if (m.t === 'presence') {
+    collabTouchPeer(m.from, m.name, m.cursor);
+  } else if (m.t === 'bye') {
+    R.peers.delete(m.from); collabRenderCursors();
+  }
+  collabRenderPanel();
+}
+
+function collabIngest(ops) {
+  const R = collabRoom;
+  const res = collabMerge(R.doc, ops);
+  if (res.rejected.length) collabLog(`${res.rejected.length} Operation(en) abgelehnt: ${res.rejected[0].reason}`);
+  if ([...res.changed].some(k => k === 'room:owner' || k.startsWith('member:'))) {
+    const again = collabRetryPending(R.doc);
+    again.changed.forEach(k => res.changed.add(k));
+  }
+  if (R.synced && [...res.changed].some(k => k.startsWith('s:') || k.startsWith('m:'))) collabApplyDocToApp();
+  return res;
+}
+
+function collabTouchPeer(id, name, cursor) {
+  const p = collabRoom.peers.get(id) || {};
+  collabRoom.peers.set(id, { ...p, name: String(name || 'Gast').slice(0, 40), cursor: cursor || null, seen: Date.now() });
+  collabRenderCursors();
+}
+
+function collabSendPresence() { collabSend({ t: 'presence', name: collabRoom.name, cursor: collabRoom.cursor }); }
+
+function collabPresenceTick() {
+  if (!collabRoom.active) return;
+  collabSendPresence();
+  const now = Date.now();
+  let gone = false;
+  for (const [id, p] of collabRoom.peers) if (now - p.seen > COLLAB_PRESENCE_TIMEOUT_MS) { collabRoom.peers.delete(id); gone = true; }
+  if (gone) collabRenderCursors();
+  collabRenderPanel();
+}
+
+// --- Raum oeffnen, beitreten, verlassen ---
+function collabOpenChannel(roomId) {
+  const R = collabRoom;
+  if (typeof BroadcastChannel === 'undefined') throw new Error('BroadcastChannel fehlt in diesem Browser');
+  R.roomId = roomId; R.active = true; R.doc = collabCreateDoc(); R.peers = new Map(); R.notice = ''; R.lamport = 0;
+  R.nonce = Date.now() + Math.random();
+  let ids = {}; try { ids = JSON.parse(sessionStorage.getItem('baCollabIds') || '{}'); } catch (e) {}
+  R.clientId = ids[roomId] || collabNewId();
+  try { ids[roomId] = R.clientId; sessionStorage.setItem('baCollabIds', JSON.stringify(ids)); } catch (e) {}
+  R.channel = new BroadcastChannel('beat-architekt-collab:' + roomId);
+  R.channel.onmessage = collabOnMessage;
+  clearInterval(R.tickTimer); clearInterval(R.presenceTimer);
+  R.tickTimer = setInterval(collabTick, 60);
+  R.presenceTimer = setInterval(collabPresenceTick, 1000);
+  try { history.replaceState(null, '', '#raum=' + roomId); } catch (e) {}
+}
+
+function collabCreateRoom(name) {
+  collabLeaveRoom();
+  if (name) collabRoom.name = String(name).slice(0, 40);
+  collabOpenChannel(collabNewRoomId());
+  const R = collabRoom;
+  R.synced = true;
+  collabLocalOps([['room:owner', R.clientId]]);
+  collabLocalOps(collabDiffLocal());
+  collabLog(`Raum ${R.roomId} erstellt`);
+  collabSendPresence();
+  collabRenderPanel();
+  return R.roomId;
+}
+
+function collabJoinRoom(roomId, name) {
+  const id = String(roomId || '').trim().toUpperCase();
+  if (!/^BA-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}$/.test(id)) throw new Error('Raumcode hat das Format BA-XXXX-XXXX-XXXX');
+  collabLeaveRoom();
+  if (name) collabRoom.name = String(name).slice(0, 40);
+  collabOpenChannel(id);
+  collabRoom.synced = false;
+  collabSend({ t: 'hello', name: collabRoom.name });
+  collabLog(`Raum ${id} beigetreten, warte auf Zustand`);
+  setTimeout(() => { if (collabRoom.active && collabRoom.roomId === id && !collabRoom.synced) collabSetNotice('Niemand im Raum antwortet; Pattern bleibt lokal, bis ein Teilnehmer erscheint'); }, 1500);
+  collabRenderPanel();
+  return id;
+}
+
+function collabLeaveRoom(keepAddress = false) {
+  const R = collabRoom;
+  if (!R.active) return;
+  collabSend({ t: 'bye' });
+  clearInterval(R.tickTimer); clearInterval(R.presenceTimer);
+  try { R.channel.close(); } catch (e) {}
+  Object.assign(R, { active: false, channel: null, roomId: null, synced: false, peers: new Map(), notice: '' });
+  if (!keepAddress) try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {}
+  collabRenderCursors();
+  collabRenderPanel();
+}
+
+// Rolle vergeben (nur Besitzer/Admin; Pruefung beim Empfang in jeder Instanz)
+function collabSetRole(clientId, role) {
+  if (!collabRoom.active) return false;
+  if (!collabCan(collabRoom.doc, collabRoom.clientId, 'admin')) { collabSetNotice('Nur Besitzer oder Admin vergeben Rollen'); return false; }
+  const name = (collabRoom.peers.get(clientId) || {}).name || 'Gast';
+  const res = collabLocalOps([['member:' + clientId, { role, name }]]);
+  if (res.changed.size) { collabIngest([]); collabLog(`${name}: Rolle ${collabRoleLabel(role)}`); }
+  collabRenderPanel();
+  return res.changed.size > 0;
+}
+
+// Kommentare: im Raum ueber das Dokument, sonst lokal wie in Phase 33
+function collabAddComment(text, elementId = 'pattern') {
+  const t = String(text || '').trim();
+  if (!t) return null;
+  if (!collabRoom.active) return addComment(elementId, t, 'You');
+  if (!collabCan(collabRoom.doc, collabRoom.clientId, 'comment')) { collabSetNotice('Diese Rolle darf nicht kommentieren'); return null; }
+  const id = collabNewId().slice(0, 12);
+  collabLocalOps([['c:' + id, { id, text: t.slice(0, 2000), elementId, author: collabRoom.clientId, name: collabRoom.name, ts: Date.now(), resolved: false }]]);
+  collabRenderPanel();
+  return id;
+}
+
+function collabResolveComment(id) {
+  const r = collabRoom.doc.regs.get('c:' + id);
+  if (!r) return false;
+  return collabLocalOps([['c:' + id, { ...r.v, resolved: true }]]).changed.size > 0;
+}
+
+function collabComments() {
+  return [...collabRoom.doc.regs.entries()].filter(([k]) => k.startsWith('c:')).map(([, r]) => r.v).sort((a, b) => a.ts - b.ts || a.id.localeCompare(b.id));
+}
+
+// --- Darstellung ---
+const collabEsc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const COLLAB_COLORS = ['#ff33aa', '#00e5ff', '#ffd000', '#00ff96', '#aa66ff', '#ff8a3d'];
+const collabColor = id => COLLAB_COLORS[[...String(id)].reduce((s, ch) => (s * 31 + ch.charCodeAt(0)) >>> 0, 7) % COLLAB_COLORS.length];
+
+function collabRenderCursors() {
+  document.querySelectorAll('.ba-cell.collab-remote').forEach(el => { el.classList.remove('collab-remote'); el.style.outline = ''; el.title = ''; });
+  const bg = document.getElementById('beatGrid');
+  if (bg) bg.classList.toggle('collab-readonly', collabRoom.active && collabRoom.synced && !collabCan(collabRoom.doc, collabRoom.clientId, 'edit'));
+  if (!collabRoom.active) return;
+  for (const [id, p] of collabRoom.peers) {
+    if (!p.cursor) continue;
+    const el = document.querySelector(`.ba-cell[data-track="${CSS.escape(p.cursor.track)}"][data-step="${Number(p.cursor.step)}"]`);
+    if (el) { el.classList.add('collab-remote'); el.style.outline = `2px solid ${collabColor(id)}`; el.title = p.name; }
+  }
+}
+
+function collabRenderPanel() {
+  const R = collabRoom, status = document.getElementById('collabStatus');
+  if (!status) return;
+  const role = collabMyRole();
+  status.textContent = !R.active ? 'Kein Raum' :
+    `Raum ${R.roomId} · ${R.name} · Rolle ${collabRoleLabel(role)} · ${R.peers.size + 1} im Raum · ${R.synced ? 'synchron' : 'warte auf Zustand'}`;
+  const roomEl = document.getElementById('collabRoomCode'); if (roomEl) roomEl.textContent = R.active ? R.roomId : '–';
+  const notice = document.getElementById('collabNotice'); if (notice) notice.textContent = R.notice || '';
+  const canAdmin = R.active && collabCan(R.doc, R.clientId, 'admin');
+  const list = document.getElementById('presenceList');
+  if (list) {
+    const rows = R.active ? [`<div style="color:${collabColor(R.clientId)}">● ${collabEsc(R.name)} (du, ${collabRoleLabel(role)})</div>`] : ['<div>Nicht verbunden</div>'];
+    for (const [id, p] of R.peers) {
+      const r = collabRoleOf(R.doc, id);
+      const sel = canAdmin && r !== 'owner'
+        ? ` <select data-collab-role="${collabEsc(id)}" onchange="collabSetRole(this.dataset.collabRole, this.value)" style="font-size:9px">${['viewer', 'editor', 'admin'].map(x => `<option value="${x}"${x === r ? ' selected' : ''}>${collabRoleLabel(x)}</option>`).join('')}</select>`
+        : ` (${collabRoleLabel(r)})`;
+      rows.push(`<div style="color:${collabColor(id)};margin-top:2px">● ${collabEsc(p.name)}${sel}${p.cursor ? ` · ${collabEsc(p.cursor.track)} ${Number(p.cursor.step) + 1}` : ''}</div>`);
+    }
+    list.innerHTML = rows.join('');
+  }
+  const cl = document.getElementById('commentsList');
+  if (cl && R.active) {
+    const cs = collabComments();
+    cl.innerHTML = cs.length ? cs.map(c => `<div style="margin:3px 0;${c.resolved ? 'opacity:0.5;text-decoration:line-through' : ''}"><span style="color:${collabColor(c.author)}">${collabEsc(c.name)}</span>: ${collabEsc(c.text)}${!c.resolved && (c.author === R.clientId || canAdmin) ? ` <a href="#" onclick="collabResolveComment('${collabEsc(c.id)}');return false" style="font-size:8px">erledigt</a>` : ''}</div>`).join('') : 'Noch keine Kommentare';
+  }
+  collabRenderCursors();
+}
+
+function initPhase41Collaboration() {
+  const bg = document.getElementById('beatGrid');
+  if (bg) {
+    bg.addEventListener('mouseover', e => {
+      const c = e.target.closest && e.target.closest('.ba-cell');
+      if (!c || !collabRoom.active) return;
+      collabRoom.cursor = { track: c.dataset.track, step: Number(c.dataset.step) };
+      collabSendPresence();
+    });
+  }
+  window.addEventListener('pagehide', () => collabLeaveRoom(true));
+  const m = /#raum=(BA-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4})/i.exec(location.hash);
+  if (m) { try { collabJoinRoom(m[1]); } catch (e) { console.warn('Raum aus Adresse:', e.message); } }
+  collabRenderPanel();
+}
+
 // === PHASE 34: SETLIST INTELLIGENCE & REKORDBOX BRIDGE ===
 
 let setlistState = {
@@ -16234,6 +16632,7 @@ document.addEventListener('DOMContentLoaded', () => {
   initPhase31Performance();
   initPhase32Analytics();
   initPhase33Collaboration();
+  initPhase41Collaboration();
   initPhase34Setlist();
 
   // Distribution toggle button (Phase 30.3)
@@ -16426,7 +16825,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const collaborationToggleBtn = document.createElement('button');
   collaborationToggleBtn.id = 'phase33CollaborationToggleBtn';
   collaborationToggleBtn.textContent = '👥';
-  collaborationToggleBtn.title = 'Collaboration & Multi-User Workspaces (Phase 33)';
+  collaborationToggleBtn.title = 'Kollaboration: Live-Raum ueber Tabs (Phase 41)';
   collaborationToggleBtn.style.cssText = `
     position: fixed;
     bottom: 380px;
