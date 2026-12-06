@@ -33,6 +33,7 @@ Der Testserver (`serve.js`) liefert das Demo-Verzeichnis auf `http://127.0.0.1:8
 | `09-release-package` | ISRC, UPC/EAN-Pruefziffer, Cover (Groesse, Seitenverhaeltnis, Farbmodell), Pruefliste, ZIP mit CRC-32, SHA-256, ERN-4.3-Schema-Pruefung mit xmllint, Lautheit mit ffmpeg nachgemessen, Resampling 44,1 auf 48 kHz |
 | `10-analytics` | kein `Math.random` im Analytics-Code, leerer Zustand ohne Import, Beispiel-CSV mit unabhaengig berechneten Kennzahlen, deutsches CSV-Format, abgelehnte Zeilen, Duplikat-Schutz, Bericht-Export |
 | `11-performance` | eine `updatePerformanceMetrics`, kuenstliche Worklet-Last gegen Referenz im Haupt-Thread, UI-Last ohne Einfluss auf die Audio-Last, Long Tasks, Dropout-Zaehler, Sondenlogik mit simulierter Uhr (FIFO-Modell, 1/2/4/8 Quanten je Callback) |
+| `14-visuals-bridge` | OSC-Kodierung gegen eigenen Decoder, Token- und Origin-Pruefung der Bridge, Browser bis OSC-Empfaenger: Kick-Onsets, Beat-Ticks, Baender, Lautheit, Ausgabe-Latenz, Latenz unter 20 ms auch bei blockiertem Haupt-Thread, falsches Token |
 
 Jeder Test schlaegt zusaetzlich fehl, wenn auf der Seite unerwartete Fehler oder Konsolenfehler auftreten (Fixture `app` in `helpers.js`). Erwartete Fehler meldet ein Test ausdruecklich mit `app.allowErrors(/.../)`.
 
