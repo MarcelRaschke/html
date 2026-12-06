@@ -1,6 +1,6 @@
 # Beat Architekt: Abnahmetests
 
-Browser-Tests (Playwright, Chromium) fuer die Demo unter `demos/beat-architekt/`. Sie pruefen gemessene Werte, nicht nur, ob Funktionen existieren: Lautheit gegen EBU Tech 3341, True Peak, Limiter, Recorder, Crossfade, KI-Mix jede exportierte Datei mit ffprobe/ffmpeg und das Release-Paket mit xmllint gegen das DDEX-ERN-4.3-Schema.
+Browser-Tests (Playwright, Chromium) fuer die Demo unter `demos/beat-architekt/`. Sie pruefen gemessene Werte, nicht nur, ob Funktionen existieren: Lautheit gegen EBU Tech 3341, True Peak, Limiter, Recorder, Crossfade, KI-Mix jede exportierte Datei mit ffprobe/ffmpeg und das Release-Paket mit xmllint gegen das DDEX-ERN-4.3-Schema sowie Datenschutz, KI-Kennzeichnung und Barrierefreiheit mit axe-core.
 
 ## Ausfuehren
 
@@ -36,6 +36,7 @@ Der Testserver (`serve.js`) liefert das Demo-Verzeichnis auf `http://127.0.0.1:8
 | `10-analytics` | kein `Math.random` im Analytics-Code, leerer Zustand ohne Import, Beispiel-CSV mit unabhaengig berechneten Kennzahlen, deutsches CSV-Format, abgelehnte Zeilen, Duplikat-Schutz, Bericht-Export |
 | `11-performance` | eine `updatePerformanceMetrics`, kuenstliche Worklet-Last gegen Referenz im Haupt-Thread, UI-Last ohne Einfluss auf die Audio-Last, Long Tasks, Dropout-Zaehler, Sondenlogik mit simulierter Uhr (FIFO-Modell, 1/2/4/8 Quanten je Callback) |
 | `15-ipfs-delivery` | CID des Pakets und jeder Datei gleich der von Kubo (dag-pb-Baum), Veroeffentlichen ueber den Auslieferungs-Proxy, Rueckweg ueber das Gateway mit gleicher SHA-256, Range, Pin, Manifest ohne Zugangsdaten; erkannte Abweichungen (andere CID, kein Pin, gekipptes Bit, falsches Passwort/Token, http ohne TLS); Proxy: nur freigegebene Wege, erzwungene Parameter, CORS, Groessenlimit, Sperre nach Fehlversuchen, Startpruefung der Konfiguration; Portscan von der externen Adresse (Kubo-API geschlossen, Proxy offen) |
+| `16-compliance-a11y` | Datenverzeichnis vollstaendig (statisch und Laufzeit), JSON-Datenexport mit Schwaerzung und Opt-in, zweistufige Loeschung inkl. IndexedDB und Loeschnachweis, KI-Kennzeichnung in Grid, Bibliothek, JSON, MIDI, Rekordbox-XML, Remix, Mix-Snapshot und M3U8, axe-core auf Seite und allen Panels, Tastaturbedienung mit Fokus-Rueckgabe, verdeckte Toggles |
 
 Jeder Test schlaegt zusaetzlich fehl, wenn auf der Seite unerwartete Fehler oder Konsolenfehler auftreten (Fixture `app` in `helpers.js`). Erwartete Fehler meldet ein Test ausdruecklich mit `app.allowErrors(/.../)`.
 
