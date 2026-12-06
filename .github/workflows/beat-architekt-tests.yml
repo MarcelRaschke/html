@@ -1,6 +1,7 @@
 name: Beat Architekt Tests
 
-# Phase 36: Browser-Abnahmetests der Beat-Architekt-Demo (Playwright + Chromium, ffmpeg fuer die Format-Pruefung, xmllint fuer DDEX ERN 4.3).
+# Phase 36: Browser-Abnahmetests der Beat-Architekt-Demo (Playwright + Chromium, ffmpeg fuer die Format-Pruefung, xmllint fuer DDEX ERN 4.3,
+# Kubo fuer die IPFS-Auslieferung). Phase 44: zusaetzlich der IPFS-Knoten aus deploy/ipfs mit Docker Compose und Portscan.
 # Laeuft nur, wenn sich die Demo, ihre Tests oder dieser Workflow aendern.
 on:
   pull_request:
@@ -48,6 +49,13 @@ jobs:
 
       - name: Chromium installieren
         run: npx playwright install --with-deps chromium
+
+      # Kubo fuer 15-ipfs-delivery; der Test laedt und prueft (SHA-512) selbst, der Cache spart nur den Download
+      - name: Kubo-Cache
+        uses: actions/cache@v4
+        with:
+          path: demos/beat-architekt/tests/.cache
+          key: kubo-${{ runner.os }}-${{ hashFiles('demos/beat-architekt/tests/kubo.js') }}
 
       - name: Tests
         run: npx playwright test
@@ -132,3 +140,85 @@ jobs:
             fi
             echo "- \`beat-architekt-testbericht-${{ github.run_id }}-${{ github.run_attempt }}\`: Playwright-HTML-Bericht, JUnit-XML, Testausgaben"
           } >> "$GITHUB_STEP_SUMMARY"
+
+  # Phase 44, Abnahme am echten Aufbau: Compose-Stack starten, von der Host-Adresse scannen (5001 und 8080 geschlossen,
+  # nur der Proxy offen), ein Paket ueber den Proxy veroeffentlichen und ueber das Gateway mit stimmender SHA-256 zuruecklesen.
+  ipfs-deploy:
+    name: IPFS-Knoten (Docker Compose, Portscan)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: demos/beat-architekt/deploy/ipfs
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Geheimnisse und Testzertifikat anlegen (nur fuer diesen Lauf)
+        run: |
+          set -euo pipefail
+          umask 077
+          openssl rand -hex 32 > secrets/kubo_api_secret
+          openssl rand -base64 30 | tr -d '\n' > secrets/publish_password
+          openssl rand -hex 32 > secrets/gateway_token
+          openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes -days 1 -subj "/CN=localhost" \
+            -addext "subjectAltName=DNS:localhost,IP:127.0.0.1" -keyout certs/privkey.pem -out certs/fullchain.pem 2>/dev/null
+          # Die Container laufen als uid 1000; der Runner-Benutzer ist ein anderer. Lesbar machen, nur in diesem Wegwerf-Lauf.
+          chmod 0444 secrets/* certs/*
+          printf 'PUBLISH_USER=ci_lieferung_%s\nPROXY_PUBLISH=8443\nALLOWED_ORIGINS=\n' "$(openssl rand -hex 4)" > .env
+
+      - name: Compose-Datei pruefen
+        run: |
+          docker compose config --quiet
+          # Kubo darf keine Ports veroeffentlichen
+          test "$(docker compose config --format json | jq '.services.ipfs.ports // [] | length')" = 0
+
+      - name: Stack starten
+        run: docker compose up -d --wait --wait-timeout 240
+
+      - name: Portscan von der Host-Adresse
+        run: |
+          set -euo pipefail
+          ip=$(hostname -I | awk '{print $1}')
+          echo "Host-Adresse: $ip"
+          node check-ports.cjs --host "$ip" --host 127.0.0.1 --closed 5001,8080,4001 --open 8443
+          # Gegenprobe: der Scan erkennt einen offenen Port
+          if node check-ports.cjs --host "$ip" --closed 8443; then echo "Gegenprobe fehlgeschlagen"; exit 1; fi
+          if command -v nmap >/dev/null; then nmap -Pn -p 5001,8080,8443 "$ip" | tee -a "$GITHUB_STEP_SUMMARY"; fi
+
+      - name: Veroeffentlichen, Pin pruefen, ueber das Gateway zuruecklesen
+        run: |
+          set -euo pipefail
+          url=https://localhost:8443
+          user=$(sed -n 's/^PUBLISH_USER=//p' .env)
+          auth="$user:$(cat secrets/publish_password)"
+          token=$(cat secrets/gateway_token)
+          tls=(--cacert certs/fullchain.pem)
+          head -c 3000000 /dev/urandom > "$RUNNER_TEMP/paket.zip"
+          # Ohne Anmeldung: 401; nicht freigegebene API-Wege: 404
+          test "$(curl -s -o /dev/null -w '%{http_code}' "${tls[@]}" -F "file=@$RUNNER_TEMP/paket.zip" $url/api/v0/add)" = 401
+          test "$(curl -s -o /dev/null -w '%{http_code}' "${tls[@]}" -u "$auth" -X POST $url/api/v0/config/show)" = 404
+          cid=$(curl -fsS "${tls[@]}" -u "$auth" -F "file=@$RUNNER_TEMP/paket.zip" $url/api/v0/add | jq -r .Hash)
+          echo "CID: $cid"
+          test "$(curl -fsS "${tls[@]}" -u "$auth" -X POST "$url/api/v0/pin/ls?arg=$cid" | jq -r ".Keys[\"$cid\"].Type")" = recursive
+          test "$(curl -s -o /dev/null -w '%{http_code}' "${tls[@]}" $url/ipfs/$cid)" = 401
+          curl -fsS "${tls[@]}" -H "Authorization: Bearer $token" "$url/ipfs/$cid" -o "$RUNNER_TEMP/zurueck.zip"
+          a=$(sha256sum < "$RUNNER_TEMP/paket.zip" | cut -d' ' -f1); b=$(sha256sum < "$RUNNER_TEMP/zurueck.zip" | cut -d' ' -f1)
+          echo "SHA-256 hochgeladen: $a"; echo "SHA-256 zurueck:     $b"
+          test "$a" = "$b"
+          {
+            echo "### IPFS-Knoten (Phase 44)"
+            echo "- Portscan: 5001, 8080, 4001 geschlossen, nur der Proxy (8443) offen"
+            echo "- Paket 3 MB: CID \`$cid\`, Pin rekursiv, SHA-256 nach Rueckweg ueber das Gateway gleich"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Protokolle
+        if: always()
+        run: |
+          docker compose ps
+          docker compose logs --no-color --tail 100
+          # Das Protokoll des Proxys enthaelt keine Zugangsdaten
+          ! docker compose logs delivery-proxy | grep -F -e "$(cat secrets/publish_password)" -e "$(cat secrets/gateway_token)"
+
+      - name: Stack stoppen
+        if: always()
+        run: docker compose down -v
