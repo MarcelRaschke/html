@@ -46,10 +46,11 @@ test.describe('Kollaboration (Phase 41)', () => {
         const c = [owner, ed, vw][Math.floor(rnd() * 3)];
         clocks[c] += 1 + Math.floor(rnd() * 2);
         const key = `s:kick:${Math.floor(rnd() * 4)}:${['a', 'v', 'p'][Math.floor(rnd() * 3)]}`;
-        ops.push({ k: key, v: Math.round(rnd() * 100) / 100, l: clocks[c], c });
+        // der Bearbeiter stuetzt sich auf seine Vergabe (l 2 vom Besitzer); Besitzer und Viewer ohne Vergabe
+        ops.push({ k: key, v: Math.round(rnd() * 100) / 100, l: clocks[c], c, ...(c === ed ? { g: [2, owner] } : {}) });
       }
       // gleiche Lamport-Uhr auf demselben Schluessel von zwei Schreibern: Gleichstand muss die Client-ID entscheiden
-      for (let i = 0; i < 50; i++) { const l = 1000 + i, k = `s:clap:${i % 8}:v`; ops.push({ k, v: i / 100, l, c: owner }, { k, v: 1 - i / 100, l, c: ed }); }
+      for (let i = 0; i < 50; i++) { const l = 1000 + i, k = `s:clap:${i % 8}:v`; ops.push({ k, v: i / 100, l, c: owner }, { k, v: 1 - i / 100, l, c: ed, g: [2, owner] }); }
       const shuffle = arr => { const a = [...arr]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
       const state = doc => JSON.stringify([...doc.regs.entries()].sort(([a], [b]) => a.localeCompare(b)));
       const runs = [];
@@ -63,14 +64,24 @@ test.describe('Kollaboration (Phase 41)', () => {
       const viewerWon = runs.map(s => JSON.parse(s).filter(([, r]) => r.c === vw).length);
       // Bearbeitung trifft vor der Rollenvergabe ein: vorgemerkt, danach angewendet
       const d2 = collabCreateDoc();
-      const early = collabMerge(d2, [{ k: 's:snare:0:a', v: true, l: 5, c: ed }]);
+      const early = collabMerge(d2, [{ k: 's:snare:0:a', v: true, l: 5, c: ed, g: [2, owner] }]);
       const pendingBefore = d2.pending.length;
       collabMerge(d2, base); collabRetryPending(d2);
       // Viewer darf keine Rollen vergeben und keinen zweiten Besitzer eintragen
       const forged = collabMerge(d2, [{ k: 'member:' + vw, v: { role: 'owner' }, l: 99, c: vw }, { k: 'room:owner', v: vw, l: 100, c: vw }]);
+      const forgedRole = collabRoleOf(d2, vw);
+      // Viewer ohne Vergabe: endgueltig abgelehnt, auch eine spaetere Befoerderung gibt die Operation nicht frei.
+      // Eine Operation mit Verweis auf eine noch unbekannte Vergabe bleibt dagegen vorgemerkt.
+      const noGrant = collabMerge(d2, [{ k: 's:hihat:1:a', v: true, l: 20, c: vw }]);
+      const unknownGrant = collabMerge(d2, [{ k: 's:hihat:2:a', v: true, l: 21, c: vw, g: [500, owner] }]);
+      collabMerge(d2, [{ k: 'member:' + vw, v: { role: 'editor', name: 'V' }, l: 30, c: owner }]);
+      const afterPromotion = { h1: d2.regs.get('s:hihat:1:a')?.v ?? null, h2: d2.regs.get('s:hihat:2:a')?.v ?? null, pending: d2.pending.length };
+      // dieselbe Vergabe trifft spaeter ein: jetzt gilt die vorgemerkte Operation
+      collabMerge(d2, [{ k: 'member:' + vw, v: { role: 'editor', name: 'V' }, l: 500, c: owner }]);
+      const lateGrant = d2.regs.get('s:hihat:2:a')?.v ?? null;
       const tieWinner = JSON.parse(runs[0]).find(([k]) => k === 's:clap:0:v')[1].c;
-      return { tieWinner, same: new Set(runs).size, viewerWon, early: early.changed.size, pendingBefore, applied: d2.regs.get('s:snare:0:a')?.v,
-        forged: forged.rejected.length, owner: d2.regs.get('room:owner').v, role: collabRoleOf(d2, vw) };
+      return { noGrant: noGrant.rejected.length, unknownGrant: unknownGrant.pending, afterPromotion, lateGrant, tieWinner, same: new Set(runs).size, viewerWon, early: early.changed.size, pendingBefore, applied: d2.regs.get('s:snare:0:a')?.v,
+        forged: forged.rejected.length, owner: d2.regs.get('room:owner').v, roleBefore: forgedRole };
     });
     expect(r.same).toBe(1);
     expect(r.tieWinner).toBe('o-1'); // 'o-1' > 'e-2' im Zeichenvergleich
@@ -80,7 +91,11 @@ test.describe('Kollaboration (Phase 41)', () => {
     expect(r.applied).toBe(true);
     expect(r.forged).toBe(2);
     expect(r.owner).toBe('o-1');
-    expect(r.role).toBe('viewer');
+    expect(r.roleBefore).toBe('viewer');
+    expect(r.noGrant).toBe(1);
+    expect(r.unknownGrant).toBe(1);
+    expect(r.afterPromotion).toEqual({ h1: null, h2: null, pending: 1 });
+    expect(r.lateGrant).toBe(true);
   });
 
   test('zwei Tabs: Beitritt uebernimmt den Raum, Aenderungen und Praesenz kommen an, Viewer kann nichts schreiben', async ({ app, page }) => {
@@ -133,6 +148,10 @@ test.describe('Kollaboration (Phase 41)', () => {
     // Anna macht Ben zum Bearbeiter ueber die Oberflaeche
     await page.selectOption('#presenceList select', 'editor');
     await p2.waitForFunction(() => collabMyRole() === 'editor');
+    // die vorher ohne Berechtigung gesendete Operation wird durch die Befoerderung nicht nachtraeglich gueltig
+    await settle([page], 300);
+    expect(await page.evaluate(() => grid.bass[3].active)).toBe(false);
+    expect(await p2.evaluate(() => grid.bass[3].active)).toBe(false);
     await p2.click('.ba-cell[data-track="bass"][data-step="2"]');
     await page.waitForFunction(() => grid.bass[2].active === true);
     await p2.evaluate(() => setBPM(132));
@@ -183,5 +202,77 @@ test.describe('Kollaboration (Phase 41)', () => {
     expect(await docOf(p3)).toBe(await docOf(page));
     expect([...errors, ...e3]).toEqual([]);
     await p2.close(); await p3.close();
+  });
+
+  test('spaeter Beitretende erhalten Bearbeitungen inzwischen herabgestufter Bearbeiter und erledigte Kommentare', async ({ app, page }) => {
+    const { p2, errors, room, benId } = await roomWithEditor(app, page);
+    await p2.click('.ba-cell[data-track="bass"][data-step="5"]');
+    await page.waitForFunction(() => grid.bass[5].active === true);
+    const cid = await p2.evaluate(() => collabAddComment('Bass in Takt 2 ok?'));
+    await page.waitForFunction(id => !!collabRoom.doc.regs.get('c:' + id), cid);
+    expect(await page.evaluate(id => collabResolveComment(id), cid)).toBe(true);
+    // Ben wird Viewer; seine fruehere Bearbeitung bleibt gueltig
+    await page.evaluate(id => collabSetRole(id, 'viewer'), benId);
+    await p2.waitForFunction(() => collabMyRole() === 'viewer');
+    await settle([page], 300);
+
+    const { p2: p3, errors: e3 } = await openSecondTab(page);
+    await p3.evaluate(r => collabJoinRoom(r, 'Cleo'), room);
+    await p3.waitForFunction(() => collabRoom.synced);
+    await settle([p3], 400);
+    expect(await p3.evaluate(() => grid.bass[5].active)).toBe(true);
+    expect(await gridOf(p3)).toEqual(await gridOf(page));
+    expect(await docOf(p3)).toBe(await docOf(page));
+    expect(await p3.evaluate(() => collabRoom.doc.pending.length)).toBe(0);
+    expect(await p3.evaluate(id => { const c = collabComments().find(x => x.id === id); return c && { text: c.text, resolved: c.resolved }; }, cid))
+      .toEqual({ text: 'Bass in Takt 2 ok?', resolved: true });
+    expect([...errors, ...e3]).toEqual([]);
+    await p2.close(); await p3.close();
+  });
+
+  test('Tempo und Swing aus dem Raum erreichen den laufenden Sequencer des Empfaengers', async ({ app, page }) => {
+    const { p2, errors } = await roomWithEditor(app, page);
+    // Empfaenger im Vordergrund: im Hintergrund drosselt der Browser requestAnimationFrame
+    await p2.bringToFront();
+    await p2.click('#playBtn');
+    await p2.waitForFunction(() => isPlaying && !!audioCtx && audioCtx.state === 'running');
+    await p2.waitForTimeout(500);
+    await page.evaluate(() => setBPM(90));
+    await p2.waitForFunction(() => bpm === 90);
+    const t0 = await p2.evaluate(() => audioCtx.currentTime);
+    await p2.waitForTimeout(1500);
+    // Abstand der danach geplanten Schritte: genau eine Schleife mit der neuen Schrittdauer
+    const diffs = await p2.evaluate(t0 => {
+      const times = [...schedulingState.scheduledEvents].map(k => k / 10000).filter(t => t > t0 + 0.3).sort((a, b) => a - b);
+      return times.slice(1).map((t, i) => t - times[i]);
+    }, t0);
+    expect(diffs.length).toBeGreaterThan(4);
+    for (const d of diffs) expect(d).toBeCloseTo(60 / 90 / 4, 2);
+    await page.evaluate(() => setSwing(30));
+    await p2.waitForFunction(() => swingAmount === 30);
+    expect(await p2.evaluate(() => ({ swing: schedulerCache.cachedSwing, off: schedulerCache.swingOffsets[1], dur: schedulerCache.stepDuration })))
+      .toEqual({ swing: 30, off: (60 / 90 / 4) * 0.3 * 0.25, dur: 60 / 90 / 4 });
+    await p2.click('#playBtn');
+    expect(errors).toEqual([]);
+    await p2.close();
+  });
+
+  test('dupliziertes Tab mit derselben Client-ID erhaelt eine eigene ID und den Raumzustand', async ({ app, page }) => {
+    await app.load();
+    await app.openBeatArchitekt();
+    const room = await page.evaluate(() => { grid.kick[0].active = true; renderGrid(true); return collabCreateRoom('Anna'); });
+    const annaId = await page.evaluate(() => collabRoom.clientId);
+    const { p2: dup, errors } = await openSecondTab(page);
+    // wie ein dupliziertes Tab: kopierter sessionStorage mit Annas Client-ID
+    await dup.evaluate(([r, id]) => { sessionStorage.setItem('baCollabIds', JSON.stringify({ [r]: id })); collabJoinRoom(r, 'Anna (Kopie)'); }, [room, annaId]);
+    await dup.waitForFunction(() => collabRoom.synced, null, { timeout: 5000 });
+    const dupId = await dup.evaluate(() => collabRoom.clientId);
+    expect(dupId).not.toBe(annaId);
+    expect(await dup.evaluate(r => JSON.parse(sessionStorage.getItem('baCollabIds'))[r], room)).toBe(dupId);
+    expect(await page.evaluate(() => collabRoom.clientId)).toBe(annaId);
+    await page.waitForFunction(id => collabRoom.peers.has(id), dupId);
+    expect(await gridOf(dup)).toEqual(await gridOf(page));
+    expect(errors).toEqual([]);
+    await dup.close();
   });
 });

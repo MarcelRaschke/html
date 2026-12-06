@@ -5579,9 +5579,18 @@ function toggleCell(track, step, cell) {
 function setBPM(val) {
   bpm = parseInt(val);
   document.getElementById('bpmDisplay').textContent = val;
-  updateSchedulerCache(); // Recompute step duration when BPM changes
   pushUndoState('Change BPM');
-  if (isPlaying) { clearInterval(intervalId); startSequencer(); }
+  applySequencerTiming();
+}
+
+// Tempo/Swing neu berechnen und einen laufenden Sequencer mit den neuen Werten neu starten.
+// startSequencer() haelt die Schrittdauer in einer Konstanten und beendet die vorherige Schleife selbst.
+// Gemeinsamer Weg fuer lokale Regler und Aenderungen aus dem Live-Raum (Phase 41).
+function applySequencerTiming() {
+  updateSchedulerCache();
+  if (!isPlaying) return;
+  clearInterval(intervalId);
+  startSequencer();
 }
 
 function togglePlay() {
@@ -16297,11 +16306,21 @@ const COLLAB_DEFAULT_STEP = { active: false, velocity: 1.0, pan: 0 };
 const COLLAB_PRESENCE_TIMEOUT_MS = 5000;
 
 // --- Dokument (rein, ohne DOM; auch fuer Stufe 2 wiederverwendbar) ---
-function collabCreateDoc() { return { regs: new Map(), pending: [] }; }
+// regs: Gewinner je Schluessel { v, l, c, g }. members: alle angenommenen Rollenvergaben je Client
+// (nicht nur die aktuelle), origins: die letzte Fassung jedes Kommentars durch seinen Autor.
+// Jede Operation verweist mit g = [l, c] auf die Rollenvergabe, auf die sich der Schreiber stuetzt.
+// Geprueft wird gegen genau diese Vergabe, nicht gegen die aktuelle Rolle: Die Entscheidung haengt nur
+// von unveraenderlichen Daten ab und ist damit unabhaengig von Reihenfolge und spaeteren Rollenwechseln.
+// Ohne g gilt die Rolle Viewer (endgueltig); eine spaetere Befoerderung macht eine unberechtigte
+// Operation nicht nachtraeglich gueltig. Fehlt die referenzierte Vergabe noch, bleibt die Operation vorgemerkt.
+// Grenze von Stufe 1: l, c und g sind Angaben des Absenders; alle Tabs gehoeren demselben Browser.
+// Stufe 2 muss Rollen serverseitig pruefen.
+function collabCreateDoc() { return { regs: new Map(), pending: [], members: new Map(), origins: new Map() }; }
 
 // Gewinnt Operation a gegen Register b?
 function collabBeats(a, b) { return !b || a.l > b.l || (a.l === b.l && a.c > b.c); }
 
+// aktuelle Rolle (Anzeige und lokale Pruefung vor dem Senden)
 function collabRoleOf(doc, clientId) {
   const owner = doc.regs.get('room:owner');
   if (owner && owner.v === clientId) return 'owner';
@@ -16309,71 +16328,113 @@ function collabRoleOf(doc, clientId) {
   return m && m.v && m.v.role ? m.v.role : 'viewer';
 }
 
-function collabCan(doc, clientId, permission) {
-  const role = collabRoleOf(doc, clientId);
+function collabRolePermits(role, permission) {
   const perms = (typeof collaborationState !== 'undefined' && collaborationState.roles[role]) || [];
   return perms.includes(permission);
 }
 
-// Darf der Absender diese Operation schreiben? Rueckgabe: true, false oder 'later' (Rolle evtl. noch unterwegs)
+function collabCan(doc, clientId, permission) { return collabRolePermits(collabRoleOf(doc, clientId), permission); }
+
+// Vergabe, auf die sich eine neue eigene Operation stuetzt
+function collabGrantRef(doc, clientId) {
+  const m = doc.regs.get('member:' + clientId);
+  return m ? [m.l, m.c] : null;
+}
+
+// Rolle, mit der eine Operation geschrieben wurde: 'owner', Rolle aus der referenzierten Vergabe,
+// 'viewer' ohne Vergabe, oder 'later', wenn Besitzer oder Vergabe noch unbekannt sind
+function collabRoleForOp(doc, op) {
+  const owner = doc.regs.get('room:owner');
+  if (!owner) return 'later';
+  if (owner.v === op.c) return 'owner';
+  if (op.g == null) return 'viewer';
+  if (!Array.isArray(op.g) || typeof op.g[0] !== 'number' || typeof op.g[1] !== 'string') return null;
+  const hist = doc.members.get(op.c);
+  const grant = hist && hist.get(op.g[0] + '|' + op.g[1]);
+  if (!grant) return 'later';
+  return grant.v && grant.v.role;
+}
+
+function collabCheck(doc, op, permission) {
+  const role = collabRoleForOp(doc, op);
+  if (role === 'later') return 'later';
+  return !!role && collabRolePermits(role, permission);
+}
+
+// Darf der Absender diese Operation schreiben? Rueckgabe: true, false oder 'later'
 function collabAuthorize(doc, op) {
   const k = op.k;
   if (k === 'room:owner') return !doc.regs.has('room:owner') && op.v === op.c ? true : false;
   if (k.startsWith('member:')) {
     const owner = doc.regs.get('room:owner');
     if (!owner) return 'later';
-    if (op.c !== owner.v) return collabCan(doc, op.c, 'admin') ? true : false;
-    return op.v && ['owner', 'admin', 'editor', 'viewer'].includes(op.v.role) && op.k !== 'member:' + owner.v;
+    if (!op.v || !['admin', 'editor', 'viewer'].includes(op.v.role) || k === 'member:' + owner.v) return false;
+    return op.c === owner.v ? true : collabCheck(doc, op, 'admin');
   }
-  if (k.startsWith('s:') || k.startsWith('m:')) return collabCan(doc, op.c, 'edit') ? true : 'later';
+  if (k.startsWith('s:') || k.startsWith('m:')) return collabCheck(doc, op, 'edit');
   if (k.startsWith('c:')) {
-    if (!collabCan(doc, op.c, 'comment')) return 'later';
-    const prev = doc.regs.get(k);
     if (!op.v || typeof op.v.text !== 'string' || op.v.text.length > 2000) return false;
-    // eigener Kommentar, oder Erledigt-Markierung durch Besitzer/Admin
-    if (op.v.author === op.c && (!prev || prev.v.author === op.c)) return true;
-    return !!prev && collabCan(doc, op.c, 'admin') && prev.v.text === op.v.text && prev.v.author === op.v.author;
+    const may = collabCheck(doc, op, 'comment');
+    if (may !== true) return may;
+    const origin = doc.origins.get(k);
+    // eigener Kommentar (kein fremder unter demselben Schluessel)
+    if (op.v.author === op.c) return !origin || origin.c === op.c;
+    // Erledigt-Markierung durch Besitzer/Admin: Text und Autor wie im Original
+    if (!origin) return 'later';
+    const admin = collabCheck(doc, op, 'admin');
+    if (admin !== true) return admin;
+    return origin.v.text === op.v.text && origin.v.author === op.v.author;
   }
   return false;
 }
 
-// Operationen einmischen; Rueckgabe: Schluessel, deren Wert sich geaendert hat. Abgelehnte Operationen mit
-// 'later' bleiben vorgemerkt und werden nach jeder Rollenaenderung neu geprueft.
+// Operationen einmischen (vorgemerkte werden jedes Mal mitgeprueft); Rueckgabe: geaenderte Schluessel,
+// abgelehnte Operationen, Zahl der vorgemerkten
 function collabMerge(doc, ops) {
   const changed = new Set(), rejected = [];
-  const order = op => (op.k === 'room:owner' ? 0 : op.k.startsWith('member:') ? 1 : 2);
-  let queue = [...ops].sort((a, b) => order(a) - order(b));
-  for (let pass = 0; pass < 4 && queue.length; pass++) {
-    const retry = []; let rolesChanged = false;
+  const order = op => (op && op.k === 'room:owner' ? 0 : op && typeof op.k === 'string' && op.k.startsWith('member:') ? 1 : 2);
+  let queue = [...ops, ...doc.pending].sort((a, b) => order(a) - order(b) || ((a && a.l) || 0) - ((b && b.l) || 0));
+  doc.pending = [];
+  for (let pass = 0; pass < 6 && queue.length; pass++) {
+    const retry = []; let unlocked = false;
     for (const op of queue) {
       if (!op || typeof op.k !== 'string' || typeof op.l !== 'number' || typeof op.c !== 'string') { rejected.push({ op, reason: 'ungueltig' }); continue; }
       const auth = collabAuthorize(doc, op);
-      if (auth === false) { rejected.push({ op, reason: 'keine Berechtigung' }); continue; }
       if (auth === 'later') { retry.push(op); continue; }
-      const cur = doc.regs.get(op.k);
-      if (collabBeats(op, cur)) {
-        doc.regs.set(op.k, { v: op.v, l: op.l, c: op.c });
-        changed.add(op.k);
-        if (op.k === 'room:owner' || op.k.startsWith('member:')) rolesChanged = true;
+      if (auth !== true) { rejected.push({ op, reason: 'keine Berechtigung' }); continue; }
+      const rec = { v: op.v, l: op.l, c: op.c, g: op.g == null ? null : op.g };
+      if (op.k === 'room:owner') unlocked = true;
+      if (op.k.startsWith('member:')) {
+        const id = op.k.slice(7);
+        if (!doc.members.has(id)) doc.members.set(id, new Map());
+        const hist = doc.members.get(id), hk = op.l + '|' + op.c;
+        if (!hist.has(hk)) { hist.set(hk, rec); unlocked = true; }
       }
+      if (op.k.startsWith('c:') && op.v.author === op.c && collabBeats(op, doc.origins.get(op.k))) { doc.origins.set(op.k, rec); unlocked = true; }
+      if (collabBeats(op, doc.regs.get(op.k))) { doc.regs.set(op.k, rec); changed.add(op.k); }
     }
     queue = retry;
-    if (!rolesChanged) break;
+    if (!unlocked) break;
   }
-  // was jetzt noch nicht erlaubt ist, bleibt vorgemerkt (z. B. Bearbeitung vor dem Eintreffen der Rollenvergabe)
-  doc.pending.push(...queue);
+  // was noch von einer unbekannten Vergabe abhaengt, bleibt vorgemerkt
+  doc.pending = queue;
   if (doc.pending.length > 5000) doc.pending.splice(0, doc.pending.length - 5000);
   return { changed, rejected, pending: queue.length };
 }
 
-// Vorgemerkte Operationen erneut pruefen (nach Rollenaenderungen)
-function collabRetryPending(doc) {
-  if (!doc.pending.length) return { changed: new Set(), rejected: [], pending: 0 };
-  const ops = doc.pending; doc.pending = [];
-  return collabMerge(doc, ops);
-}
+// Vorgemerkte Operationen erneut pruefen
+function collabRetryPending(doc) { return collabMerge(doc, []); }
 
-function collabDocOps(doc) { return [...doc.regs.entries()].map(([k, r]) => ({ k, v: r.v, l: r.l, c: r.c })); }
+// Raumzustand fuer Beitretende: Gewinner, alle Rollenvergaben und die Kommentar-Originale,
+// damit jede Operation beim Empfaenger gegen dieselbe Vergabe geprueft werden kann
+function collabDocOps(doc) {
+  const out = [], seen = new Set();
+  const add = (k, r) => { const id = k + '|' + r.l + '|' + r.c; if (seen.has(id)) return; seen.add(id); out.push({ k, v: r.v, l: r.l, c: r.c, ...(r.g ? { g: r.g } : {}) }); };
+  for (const [id, hist] of doc.members) for (const r of hist.values()) add('member:' + id, r);
+  for (const [k, r] of doc.origins) add(k, r);
+  for (const [k, r] of doc.regs) add(k, r);
+  return out;
+}
 
 // --- Zustand der Instanz ---
 let collabRoom = {
@@ -16390,9 +16451,13 @@ function collabLog(text) { collabRoom.log.push({ t: Date.now(), text }); if (col
 function collabSend(msg) { if (collabRoom.channel) collabRoom.channel.postMessage({ ...msg, room: collabRoom.roomId, from: collabRoom.clientId, nonce: collabRoom.nonce }); }
 
 function collabLocalOps(entries) {
-  const ops = entries.map(([k, v]) => ({ k, v, l: ++collabRoom.lamport, c: collabRoom.clientId }));
+  const g = collabGrantRef(collabRoom.doc, collabRoom.clientId);
+  const ops = entries.map(([k, v]) => ({ k, v, l: ++collabRoom.lamport, c: collabRoom.clientId, ...(g ? { g } : {}) }));
   const res = collabMerge(collabRoom.doc, ops);
   if (res.changed.size) collabSend({ t: 'ops', ops: ops.filter(o => res.changed.has(o.k)) });
+  // eine eigene Rollenvergabe kann vorgemerkte Operationen anderer freigeben: ins Grid uebernehmen
+  const own = new Set(ops.map(o => o.k));
+  if (collabRoom.synced && [...res.changed].some(k => !own.has(k) && (k.startsWith('s:') || k.startsWith('m:')))) collabApplyDocToApp();
   return res;
 }
 
@@ -16437,10 +16502,13 @@ function collabApplyDocToApp() {
       }
     }
     if (full || renderState.gridCells.size === 0) renderGrid(true);
+    let timing = false;
     const b = regs.get('m:bpm');
-    if (b && b.v !== bpm) { bpm = b.v; const s = document.getElementById('bpmSlider'), d = document.getElementById('bpmDisplay'); if (s) s.value = bpm; if (d) d.textContent = bpm; if (typeof updateSchedulerCache === 'function') updateSchedulerCache(); }
+    if (b && b.v !== bpm) { bpm = b.v; const s = document.getElementById('bpmSlider'), d = document.getElementById('bpmDisplay'); if (s) s.value = bpm; if (d) d.textContent = bpm; timing = true; }
     const sw = regs.get('m:swing');
-    if (sw && sw.v !== swingAmount) { swingAmount = sw.v; const s = document.getElementById('swingSlider'), d = document.getElementById('swingDisplay'); if (s) s.value = swingAmount; if (d) d.textContent = swingAmount + '%'; }
+    if (sw && sw.v !== swingAmount) { swingAmount = sw.v; const s = document.getElementById('swingSlider'), d = document.getElementById('swingDisplay'); if (s) s.value = swingAmount; if (d) d.textContent = swingAmount + '%'; timing = true; }
+    // wie eine lokale Aenderung: Cache neu, laufender Sequencer uebernimmt Tempo und Swing sofort
+    if (timing) applySequencerTiming();
   } finally { collabRoom.applying = false; }
 }
 
@@ -16466,8 +16534,12 @@ function collabOnMessage(e) {
   const m = e.data, R = collabRoom;
   if (!R.active || !m || m.room !== R.roomId || typeof m.from !== 'string') return;
   if (m.from === R.clientId) {
-    // derselbe Client in zwei Tabs (dupliziertes Tab mit kopiertem sessionStorage): der spaetere wechselt die ID
-    if (m.nonce !== R.nonce && m.t === 'hello' && R.nonce > m.nonce) { R.clientId = collabNewId(); collabLog('Client-ID gewechselt (doppeltes Tab)'); collabSend({ t: 'hello', name: R.name }); }
+    // derselbe Client in zwei Tabs (dupliziertes Tab mit kopiertem sessionStorage): der spaetere wechselt die ID.
+    // Jede Nachricht des frueheren Tabs loest das aus; der fruehere antwortet auf ein hello sofort mit 'clash'.
+    if (m.nonce !== R.nonce) {
+      if (R.nonce > m.nonce) collabChangeClientId();
+      else if (m.t === 'hello') collabSend({ t: 'clash' });
+    }
     return;
   }
   if (Array.isArray(m.ops)) for (const op of m.ops) if (op && typeof op.l === 'number') R.lamport = Math.max(R.lamport, op.l);
@@ -16490,14 +16562,21 @@ function collabOnMessage(e) {
   collabRenderPanel();
 }
 
+function collabChangeClientId() {
+  const R = collabRoom;
+  R.clientId = collabNewId();
+  let ids = {}; try { ids = JSON.parse(sessionStorage.getItem('baCollabIds') || '{}'); } catch (e) {}
+  try { ids[R.roomId] = R.clientId; sessionStorage.setItem('baCollabIds', JSON.stringify(ids)); } catch (e) {}
+  collabLog('Client-ID gewechselt (doppeltes Tab)');
+  // Zustand mit der neuen ID neu anfordern
+  R.synced = false;
+  collabSend({ t: 'hello', name: R.name });
+}
+
 function collabIngest(ops) {
   const R = collabRoom;
   const res = collabMerge(R.doc, ops);
   if (res.rejected.length) collabLog(`${res.rejected.length} Operation(en) abgelehnt: ${res.rejected[0].reason}`);
-  if ([...res.changed].some(k => k === 'room:owner' || k.startsWith('member:'))) {
-    const again = collabRetryPending(R.doc);
-    again.changed.forEach(k => res.changed.add(k));
-  }
   if (R.synced && [...res.changed].some(k => k.startsWith('s:') || k.startsWith('m:'))) collabApplyDocToApp();
   return res;
 }
