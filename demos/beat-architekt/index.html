@@ -17,13 +17,13 @@
   --magenta: #ff00aa;
   --lime: #aaff00;
   --orange: #ff8800;
-  --purple: #8844ff;
+  --purple: #a77dff;
   --blue: #4488ff;
   --red: #ff3355;
   --gold: #ffcc00;
   --text-primary: #e8ecf4;
-  --text-secondary: #6a7a96;
-  --text-dim: #3a4a66;
+  --text-secondary: #9aa8c2; /* Phase 45: Kontrast >= 4.5:1 auf allen Panel-Hintergruenden (WCAG 1.4.3) */
+  --text-dim: #7a8aa6;
   --border: #1a2438;
   --glow-cyan: 0 0 20px rgba(0,240,255,0.3);
   --glow-magenta: 0 0 20px rgba(255,0,170,0.3);
@@ -618,6 +618,12 @@ body::before {
   .feature-grid { grid-template-columns: 1fr; }
   .ba-grid { min-width: 600px; }
 }
+/* Phase 45: KI-Kennzeichnung (EU AI Act Art. 50) und Fokusindikator */
+.ai-badge{display:inline-block;padding:1px 6px;border:1px solid rgba(255,204,0,0.6);border-radius:3px;background:rgba(255,204,0,0.12);color:#ffd84d;font-size:9px;font-weight:600;letter-spacing:0.02em;white-space:nowrap}
+.ai-badge[hidden]{display:none}
+[role="dialog"]:focus{outline:2px solid var(--cyan);outline-offset:2px}
+button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
+@media (prefers-reduced-motion: reduce){*,::before,::after{animation-duration:0.01ms!important;animation-iteration-count:1!important;transition-duration:0.01ms!important;scroll-behavior:auto!important}}
 </style>
 <!-- === PHASE 7: CLOUD SYNC (Firebase) === -->
 <script defer src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
@@ -776,12 +782,12 @@ body::before {
         <div class="ba-controls">
           <div class="bpm-control">
             <span style="font-size:11px;color:var(--text-dim)">BPM</span>
-            <input type="range" min="60" max="180" value="125" id="bpmSlider" oninput="setBPM(this.value)">
+            <input type="range" min="60" max="180" value="125" id="bpmSlider" aria-label="Tempo (BPM)" oninput="setBPM(this.value)">
             <span class="bpm-display" id="bpmDisplay">125</span>
           </div>
           <div style="display:flex;gap:8px;align-items:center">
             <span style="font-size:11px;color:var(--text-dim)">Steps:</span>
-            <select id="stepLengthSelect" onchange="setStepLength(this.value)" style="padding:4px;background:var(--bg-secondary);color:var(--cyan);border:1px solid var(--border);border-radius:4px;font-size:11px">
+            <select id="stepLengthSelect" aria-label="Pattern-Laenge (Steps)" onchange="setStepLength(this.value)" style="padding:4px;background:var(--bg-secondary);color:var(--cyan);border:1px solid var(--border);border-radius:4px;font-size:11px">
               <option value="8">8</option>
               <option value="12">12</option>
               <option value="16" selected>16</option>
@@ -791,7 +797,7 @@ body::before {
           </div>
           <div style="display:flex;gap:8px;align-items:center">
             <span style="font-size:11px;color:var(--text-dim)">Swing:</span>
-            <input type="range" min="0" max="100" value="0" id="swingSlider" oninput="setSwing(this.value)" style="width:80px">
+            <input type="range" min="0" max="100" value="0" id="swingSlider" aria-label="Swing (Prozent)" oninput="setSwing(this.value)" style="width:80px">
             <span style="font-size:11px;color:var(--lime);width:20px" id="swingDisplay">0%</span>
           </div>
           <button class="ba-btn play-btn" id="playBtn" onclick="togglePlay()">▶ PLAY</button>
@@ -831,7 +837,7 @@ body::before {
         </div>
 
         <div style="font-size:10px;margin-bottom:8px">
-          <div style="margin-bottom:4px">Scale: <select id="scaleSelector" style="width:120px;font-size:10px;padding:2px">
+          <div style="margin-bottom:4px">Scale: <select id="scaleSelector" aria-label="Tonleiter" style="width:120px;font-size:10px;padding:2px">
             <option>Major</option>
             <option>Minor</option>
             <option>Dorian</option>
@@ -840,7 +846,7 @@ body::before {
             <option>Chromatic</option>
           </select></div>
 
-          <div style="margin-bottom:4px">Key: <select id="keySelector" style="width:100px;font-size:10px;padding:2px">
+          <div style="margin-bottom:4px">Key: <select id="keySelector" aria-label="Tonart" style="width:100px;font-size:10px;padding:2px">
             <option>C</option><option>C#</option><option>D</option><option>D#</option>
             <option>E</option><option>F</option><option>F#</option><option>G</option>
             <option>G#</option><option>A</option><option>A#</option><option>B</option>
@@ -887,7 +893,7 @@ body::before {
 
         <div style="font-size:9px;margin-bottom:6px">
           <div style="margin-bottom:2px">Probability Density:</div>
-          <input type="range" id="densitySlider" min="0" max="100" value="50" style="width:100%;height:6px" oninput="updateDensityDisplay()">
+          <input type="range" id="densitySlider" aria-label="Dichte (Prozent)" min="0" max="100" value="50" style="width:100%;height:6px" oninput="updateDensityDisplay()">
           <div style="display:flex;justify-content:space-between;font-size:8px;color:var(--text-dim);margin-top:2px">
             <span>Sparse</span>
             <span id="densityValue">50%</span>
@@ -905,6 +911,7 @@ body::before {
       <!-- AI Generate Panel -->
       <div id="aiGeneratePanel" style="margin-top:16px;padding:12px;background:rgba(0,240,255,0.05);border:1px solid rgba(0,240,255,0.2);border-radius:8px">
         <div style="font-size:11px;font-weight:600;color:var(--cyan);margin-bottom:8px">🤖 Generate from Prompt</div>
+        <div style="font-size:9px;color:var(--text-secondary);margin-bottom:6px">Der Prompt wird an Anthropic übermittelt; das Ergebnis wird als <span class="ai-badge">KI</span> gekennzeichnet (EU AI Act Art. 50).</div>
         <textarea id="aiPrompt" placeholder="e.g., 'Techno 4-on-floor with off-beat snare and dense hi-hats'" maxlength="500" style="width:100%;height:60px;padding:8px;background:var(--bg-secondary);color:var(--text-primary);border:1px solid var(--border);border-radius:4px;font-size:11px;font-family:'JetBrains Mono',monospace;resize:vertical"></textarea>
         <div style="display:flex;gap:8px;margin-top:8px;align-items:center">
           <button class="ai-pat-btn" onclick="generatePatternFromPrompt()" style="flex:1">Generate</button>
@@ -916,6 +923,7 @@ body::before {
       <div style="margin-top:24px;padding-top:16px;border-top:1px solid var(--border)">
         <div style="display:flex;gap:8px;align-items:center;margin-bottom:12px">
           <span style="font-size:12px;color:var(--cyan);font-weight:600">📚 Pattern Library</span>
+          <span id="aiPatternBadge" class="ai-badge" role="status" hidden></span>
           <button id="cloudSyncToggle" class="ai-pat-btn" style="font-size:10px;padding:4px 8px" title="Configure cloud sync" onclick="showCloudSyncSettings()">☁️ Cloud Sync</button>
           <span id="syncStatusBadge" class="sync-badge offline" style="display:none;font-size:10px;padding:2px 6px;border-radius:4px;margin-left:4px">
             <span id="syncStatusText">✗ Offline</span>
@@ -980,7 +988,7 @@ body::before {
 
           <div style="font-size:10px;margin-bottom:8px">
             <label>Load Sample Slices:</label>
-            <select id="sliceSampleSelect" onchange="extractSlices(this.value)" style="width:100%;padding:4px;margin-top:4px;background:var(--bg-secondary);color:var(--magenta);border:1px solid var(--border);border-radius:4px;font-size:10px">
+            <select id="sliceSampleSelect" aria-label="Sample fuer Slicing" onchange="extractSlices(this.value)" style="width:100%;padding:4px;margin-top:4px;background:var(--bg-secondary);color:var(--magenta);border:1px solid var(--border);border-radius:4px;font-size:10px">
               <option value="">-- Select Sample --</option>
             </select>
           </div>
@@ -1006,11 +1014,11 @@ body::before {
             <div style="font-size:10px;color:var(--purple);font-weight:600;margin-bottom:8px">📝 Automation Recording</div>
             <div style="display:flex;gap:8px;margin-bottom:8px">
               <button id="automationRecordBtn" class="ai-pat-btn" style="flex:1;font-size:9px;padding:6px" onclick="toggleAutomationRecording()">● Record</button>
-              <button id="automationStopBtn" class="ai-pat-btn" style="flex:1;font-size:9px;padding:6px;opacity:0.5" onclick="stopAutomationRecording()">⬜ Stop</button>
+              <button id="automationStopBtn" class="ai-pat-btn" style="flex:1;font-size:9px;padding:6px" onclick="stopAutomationRecording()">⬜ Stop</button>
             </div>
             <div style="font-size:9px">
               <label>Target Effect:</label>
-              <select id="automationEffectSelect" style="width:100%;padding:4px;margin-top:4px;background:var(--bg-secondary);color:var(--purple);border:1px solid var(--border);border-radius:4px;font-size:9px">
+              <select id="automationEffectSelect" aria-label="Effekt fuer Automation" style="width:100%;padding:4px;margin-top:4px;background:var(--bg-secondary);color:var(--purple);border:1px solid var(--border);border-radius:4px;font-size:9px">
                 <option value="">-- Select Effect --</option>
                 <option value="delay">Delay Time</option>
                 <option value="reverb">Reverb Mix</option>
@@ -1052,7 +1060,7 @@ body::before {
             <canvas id="automationTimelineCanvas" width="560" height="120" style="width:100%;height:120px;border:1px solid var(--border);border-radius:4px;background:rgba(0,0,0,0.3);cursor:crosshair;touch-action:none"></canvas>
             <div style="display:flex;gap:6px;align-items:center;margin-top:6px">
               <label style="font-size:9px;color:var(--text-secondary)">Kurve</label>
-              <select id="automationCurveType" onchange="renderAutomationTimeline()" style="flex:1;padding:3px;background:var(--bg-secondary);color:var(--purple);border:1px solid var(--border);border-radius:4px;font-size:9px">
+              <select id="automationCurveType" aria-label="Kurventyp der Automation" onchange="renderAutomationTimeline()" style="flex:1;padding:3px;background:var(--bg-secondary);color:var(--purple);border:1px solid var(--border);border-radius:4px;font-size:9px">
                 <option value="linear">linear</option>
                 <option value="ease-in">ease-in</option>
                 <option value="ease-out">ease-out</option>
@@ -1060,7 +1068,7 @@ body::before {
                 <option value="exponential">exponential</option>
               </select>
             </div>
-            <input type="range" id="automationScrubber" min="0" max="1" step="0.001" value="0" oninput="scrubAutomation(this.value)" style="width:100%;margin-top:6px">
+            <input type="range" id="automationScrubber" aria-label="Automation-Position" min="0" max="1" step="0.001" value="0" oninput="scrubAutomation(this.value)" style="width:100%;margin-top:6px">
             <div style="display:flex;gap:6px;margin-top:6px">
               <button onclick="exportAutomationJSON()" style="flex:1;font-size:9px;padding:4px;background:rgba(170,255,0,0.12);border:1px solid rgba(170,255,0,0.4);color:var(--lime);border-radius:4px;cursor:pointer">⬇ JSON export</button>
               <label style="flex:1;font-size:9px;padding:4px;text-align:center;background:rgba(0,240,255,0.1);border:1px solid rgba(0,240,255,0.4);color:var(--cyan);border-radius:4px;cursor:pointer">
@@ -1160,7 +1168,7 @@ body::before {
         <div style="margin-bottom:12px;padding:10px;background:rgba(0,240,255,0.05);border-radius:4px">
           <div style="margin-bottom:8px">
             <label>Stereo Width: <span id="stereoWidthDisplay">1.0x</span></label>
-            <input type="range" id="stereoWidth" min="0" max="2.5" value="1.0" step="0.1" oninput="setStereoWidth(this.value); document.getElementById('stereoWidthDisplay').textContent = parseFloat(this.value).toFixed(1) + 'x'" style="width:100%">
+            <input type="range" id="stereoWidth" aria-label="Stereobreite" min="0" max="2.5" value="1.0" step="0.1" oninput="setStereoWidth(this.value); document.getElementById('stereoWidthDisplay').textContent = parseFloat(this.value).toFixed(1) + 'x'" style="width:100%">
           </div>
           <label style="display:flex;gap:8px;align-items:center;cursor:pointer">
             <input type="checkbox" id="toneCurveToggle" onchange="toggleToneCurve()">
@@ -1198,16 +1206,16 @@ body::before {
           <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;font-size:9px">
             <div>
               <label>Rate (Hz): <span>1.0</span></label>
-              <input type="range" id="quickLfoRate" min="0.1" max="20" value="1.0" step="0.1" oninput="updateQuickLFO()" style="width:100%">
+              <input type="range" id="quickLfoRate" aria-label="LFO-Rate (Hz)" min="0.1" max="20" value="1.0" step="0.1" oninput="updateQuickLFO()" style="width:100%">
             </div>
             <div>
               <label>Depth: <span>0.5</span></label>
-              <input type="range" id="quickLfoDepth" min="0" max="1" value="0.5" step="0.05" oninput="updateQuickLFO()" style="width:100%">
+              <input type="range" id="quickLfoDepth" aria-label="LFO-Tiefe" min="0" max="1" value="0.5" step="0.05" oninput="updateQuickLFO()" style="width:100%">
             </div>
           </div>
           <div style="margin-top:8px">
             <label>Waveform:</label>
-            <select id="quickLfoWave" onchange="updateQuickLFO()" style="width:100%;font-size:9px;padding:2px">
+            <select id="quickLfoWave" aria-label="LFO-Wellenform" onchange="updateQuickLFO()" style="width:100%;font-size:9px;padding:2px">
               <option value="sine">Sine</option>
               <option value="saw">Sawtooth</option>
               <option value="square">Square</option>
@@ -1521,6 +1529,221 @@ const DB_NAME = 'iVDJBeatArchitekt';
 const DB_VERSION = 2;
 const AUTOMATION_STORE = 'automation';
 const STORE_NAME = 'patterns';
+
+// === PHASE 45: DATENSCHUTZ (DSGVO/revDSG) & KI-TRANSPARENZ (EU AI Act Art. 50) ===
+// Einheitliche Kennzeichnung KI-erzeugter Inhalte. Die ASCII-Variante wird in Formaten verwendet,
+// die keine UTF-8-Garantie haben (MIDI-Textereignisse).
+const AI_NOTICE = 'KI-generierter Inhalt — Transparenz gemäss EU AI Act Art. 50';
+const AI_NOTICE_ASCII = 'KI-generierter Inhalt - Transparenz gemaess EU AI Act Art. 50';
+const AI_SYSTEMS = {
+  pattern: { generator: 'Beat Architekt KI-Pattern-Generator', method: 'llm-prompt-v1', model: 'claude-opus-4-1', provider: 'Anthropic (api.anthropic.com)', dataFlow: 'Prompt-Text an Anthropic' },
+  remix: { generator: 'Beat Architekt KI-Remix', method: 'llm-remix-v1', model: 'claude-opus-4-1', provider: 'Anthropic (api.anthropic.com)', dataFlow: 'Prompt-Text und aktuelles Pattern an Anthropic' },
+  mix: { generator: 'Beat Architekt KI-Mix-Analyse', method: 'rule-based-spectral-v1', model: null, provider: 'lokal im Browser', dataFlow: 'keine Uebermittlung' },
+  setlist: { generator: 'Beat Architekt KI-Setlist-Kurator', method: 'heuristic-camelot-v1', model: null, provider: 'lokal im Browser', dataFlow: 'keine Uebermittlung' }
+};
+
+// Herkunftsnachweis fuer einen KI-erzeugten Inhalt. editedByUser dokumentiert eine spaetere
+// menschliche Bearbeitung; die Kennzeichnung selbst bleibt bestehen.
+function aiProvenance(kind, extra = {}) {
+  const sys = AI_SYSTEMS[kind];
+  if (!sys) throw new Error(`Unbekanntes KI-System: ${kind}`);
+  return {
+    aiGenerated: true,
+    notice: AI_NOTICE,
+    system: kind,
+    generator: sys.generator,
+    method: sys.method,
+    model: sys.model,
+    provider: sys.provider,
+    createdAt: new Date().toISOString(),
+    editedByUser: false,
+    ...extra
+  };
+}
+
+// Herkunft des aktuell im Grid liegenden Patterns (null = vom Menschen erstellt)
+let gridProvenance = null;
+
+function setGridProvenance(prov) {
+  gridProvenance = prov ? { ...prov } : null;
+  renderAIBadge();
+}
+
+function markGridEditedByUser() {
+  if (gridProvenance && !gridProvenance.editedByUser) {
+    gridProvenance.editedByUser = true;
+    renderAIBadge();
+  }
+}
+
+function renderAIBadge() {
+  const el = typeof document !== 'undefined' && document.getElementById('aiPatternBadge');
+  if (!el) return;
+  if (!gridProvenance) { el.hidden = true; el.textContent = ''; return; }
+  el.hidden = false;
+  el.textContent = `KI · ${gridProvenance.generator}${gridProvenance.editedByUser ? ' · manuell bearbeitet' : ''}`;
+  el.title = `${AI_NOTICE} (${gridProvenance.method}${gridProvenance.model ? ', ' + gridProvenance.model : ''})`;
+}
+
+// Kurzzeile fuer Textformate (M3U8-Kommentar, XML-Kommentar)
+function aiNoticeLine(prov) {
+  return `${prov.notice} · Generator: ${prov.generator} (${prov.method}${prov.model ? ', ' + prov.model : ''})${prov.editedByUser ? ' · manuell bearbeitet' : ''}`;
+}
+
+// Verzeichnis aller lokal gespeicherten Daten (Art. 30 DSGVO / Art. 12 revDSG analog).
+// Jeder Schluessel, den Beat Architekt schreibt, muss hier eingetragen sein (Test 16 prueft das statisch
+// und zur Laufzeit). Geloescht werden ausschliesslich registrierte Schluessel, weil sich andere
+// Anwendungen derselben Origin den Speicher teilen koennen.
+const PRIVACY_EXPORT_SCHEMA = 'beat-architekt/datenexport@1';
+const PRIVACY_LOG_KEY = 'beatArchitekt.privacyLog';
+const DATA_REGISTRY = {
+  localStorage: [
+    { key: 'beatArchitekt.aiMixBalanceProfile', purpose: 'Zielprofil der KI-Mix-Frequenzbalance', category: 'Einstellung', secret: false },
+    { key: 'anthropicApiKey', purpose: 'API-Schluessel fuer KI-Pattern und KI-Remix (Anthropic)', category: 'Zugangsdaten', secret: true },
+    { key: 'claudeApiKey', purpose: 'Veralteter API-Schluessel (Altbestand, wird nur noch geloescht)', category: 'Zugangsdaten', secret: true },
+    { key: 'firebaseApiKey', purpose: 'API-Schluessel des eigenen Firebase-Projekts (Cloud Sync)', category: 'Zugangsdaten', secret: true },
+    { key: 'firebaseProjectId', purpose: 'Firebase-Projekt fuer Cloud Sync', category: 'Konfiguration', secret: false },
+    { key: 'firebaseAuthDomain', purpose: 'Firebase-Auth-Domain fuer Cloud Sync', category: 'Konfiguration', secret: false },
+    { key: 'cloudSyncEnabled', purpose: 'Cloud Sync ein/aus', category: 'Einstellung', secret: false },
+    { key: 'remixPresets', purpose: 'Gespeicherte Remix-Presets', category: 'Inhalt', secret: false },
+    { key: 'collaborationWorkspaces', purpose: 'Workspaces mit Mitgliedernamen und Kommentaren', category: 'Inhalt, personenbezogen', secret: false },
+    { key: 'collaborationVersions', purpose: 'Versionsstaende der Workspaces', category: 'Inhalt', secret: false },
+    { key: 'collaborationActivityLog', purpose: 'Aktivitaetsprotokoll (Name, Zeitpunkt, Aktion)', category: 'Protokoll, personenbezogen', secret: false },
+    { key: 'phase34Setlist', purpose: 'Letzte KI-Setlist', category: 'Inhalt, KI-generiert', secret: false },
+    { key: PRIVACY_LOG_KEY, purpose: 'Loeschnachweis (Zeitpunkt und Umfang, keine Inhalte)', category: 'Nachweis', secret: false, retainedAfterDelete: true }
+  ],
+  indexedDB: [
+    { name: DB_NAME, stores: [
+      { name: STORE_NAME, purpose: 'Pattern-Bibliothek inkl. Herkunftsnachweis KI' },
+      { name: AUTOMATION_STORE, purpose: 'Automationskurven und Modulationsmatrix' }
+    ] }
+  ],
+  transfers: [
+    { recipient: 'Anthropic PBC (api.anthropic.com, USA)', data: 'Prompt-Text; beim Remix zusaetzlich das aktuelle Pattern', trigger: 'Nur bei Klick auf Generate bzw. Remix und nur mit eigenem API-Schluessel', legalBasis: 'Art. 6 Abs. 1 lit. b DSGVO / Art. 31 Abs. 1 revDSG (Anfrage der Person)', thirdCountry: 'USA (Art. 44 ff. DSGVO / Art. 16 revDSG beachten)' },
+    { recipient: 'Google Firebase (eigenes Projekt der Person)', data: 'Pattern-Daten', trigger: 'Nur bei aktiviertem Cloud Sync mit eigener Konfiguration', legalBasis: 'Art. 6 Abs. 1 lit. b DSGVO / Art. 31 Abs. 1 revDSG', thirdCountry: 'abhaengig von der Projektregion', note: 'Daten im eigenen Firebase-Projekt werden durch die lokale Loeschung nicht entfernt.' }
+  ],
+  notStored: ['Cookies', 'sessionStorage', 'Cache Storage', 'Tracking oder Analyse durch Dritte']
+};
+
+function privacyRegisteredKeys() {
+  return new Set(DATA_REGISTRY.localStorage.map(e => e.key));
+}
+
+function privacyReadStore(storeName) {
+  return new Promise(resolve => {
+    try {
+      if (!db || !db.objectStoreNames.contains(storeName)) return resolve({ name: storeName, available: false, records: [] });
+      const req = db.transaction([storeName], 'readonly').objectStore(storeName).getAll();
+      req.onsuccess = () => resolve({ name: storeName, available: true, records: req.result || [] });
+      req.onerror = () => resolve({ name: storeName, available: false, error: String(req.error), records: [] });
+    } catch (err) {
+      resolve({ name: storeName, available: false, error: String(err), records: [] });
+    }
+  });
+}
+
+// Liest alle registrierten Daten. Zugangsdaten werden standardmaessig geschwaerzt.
+async function privacyCollect({ includeSecrets = false } = {}) {
+  const registered = privacyRegisteredKeys();
+  const localEntries = DATA_REGISTRY.localStorage.map(entry => {
+    let raw = null;
+    try { raw = localStorage.getItem(entry.key); } catch (e) { /* Speicher gesperrt */ }
+    let value = raw;
+    if (raw !== null && entry.secret && !includeSecrets) {
+      value = `[geschwaerzt: ${raw.length} Zeichen]`;
+    } else if (raw !== null) {
+      try { value = JSON.parse(raw); } catch (e) { value = raw; }
+    }
+    return { key: entry.key, purpose: entry.purpose, category: entry.category, secret: entry.secret, present: raw !== null, bytes: raw === null ? 0 : raw.length, value };
+  });
+  let foreignKeys = [];
+  try { foreignKeys = Object.keys(localStorage).filter(k => !registered.has(k)).sort(); } catch (e) { /* Speicher gesperrt */ }
+  const indexed = [];
+  for (const dbEntry of DATA_REGISTRY.indexedDB) {
+    const stores = [];
+    for (const s of dbEntry.stores) {
+      const r = await privacyReadStore(s.name);
+      stores.push({ name: s.name, purpose: s.purpose, available: r.available, count: r.records.length, records: r.records, ...(r.error ? { error: r.error } : {}) });
+    }
+    indexed.push({ name: dbEntry.name, stores });
+  }
+  return {
+    schema: PRIVACY_EXPORT_SCHEMA,
+    exportedAt: new Date().toISOString(),
+    app: 'Beat Architekt',
+    scope: 'Alle Daten, die Beat Architekt in diesem Browser speichert (Art. 15 und 20 DSGVO / Art. 25 und 28 revDSG)',
+    secretsIncluded: !!includeSecrets,
+    localStorage: localEntries,
+    indexedDB: indexed,
+    foreignLocalStorageKeys: foreignKeys,
+    transfers: DATA_REGISTRY.transfers,
+    notStored: DATA_REGISTRY.notStored,
+    aiTransparency: { notice: AI_NOTICE, systems: AI_SYSTEMS, currentGrid: gridProvenance }
+  };
+}
+
+function downloadJSONFile(data, filename) {
+  const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 0);
+}
+
+async function privacyExport({ includeSecrets = false } = {}) {
+  const data = await privacyCollect({ includeSecrets });
+  downloadJSONFile(data, `beat-architekt-datenexport-${data.exportedAt.slice(0, 10)}.json`);
+  return data;
+}
+
+function privacyDeleteDatabase(name) {
+  return new Promise(resolve => {
+    let blocked = false;
+    let done = false;
+    const finish = (deleted, error) => { if (!done) { done = true; resolve({ name, deleted, blocked, ...(error ? { error } : {}) }); } };
+    try {
+      const req = indexedDB.deleteDatabase(name);
+      req.onsuccess = () => finish(true);
+      req.onerror = () => finish(false, String(req.error));
+      req.onblocked = () => { blocked = true; };
+      // Offene Verbindungen in anderen Tabs blockieren die Loeschung bis zu deren Schliessen
+      setTimeout(() => finish(false, blocked ? 'blockiert durch offene Verbindung in anderem Tab' : 'Zeitueberschreitung'), 5000);
+    } catch (err) {
+      finish(false, String(err));
+    }
+  });
+}
+
+// Loescht alle registrierten Daten und schreibt einen Loeschnachweis ohne Inhalte.
+async function privacyDelete({ reload = true } = {}) {
+  const removed = [];
+  for (const entry of DATA_REGISTRY.localStorage) {
+    try {
+      if (localStorage.getItem(entry.key) !== null) {
+        localStorage.removeItem(entry.key);
+        removed.push(entry.key);
+      }
+    } catch (e) { /* Speicher gesperrt */ }
+  }
+  try { if (db) db.close(); } catch (e) { /* bereits geschlossen */ }
+  db = null;
+  const databases = [];
+  for (const dbEntry of DATA_REGISTRY.indexedDB) databases.push(await privacyDeleteDatabase(dbEntry.name));
+  const log = {
+    deletedAt: new Date().toISOString(),
+    localStorageKeys: removed,
+    indexedDB: databases,
+    complete: databases.every(d => d.deleted),
+    note: 'Daten in einem eigenen Firebase-Projekt muessen dort geloescht werden.'
+  };
+  try { localStorage.setItem(PRIVACY_LOG_KEY, JSON.stringify(log)); } catch (e) { /* Speicher gesperrt */ }
+  if (reload) setTimeout(() => location.reload(), 50);
+  return log;
+}
 
 // Phase 7: Cloud Sync (Firebase)
 let firebaseDb = null;
@@ -5318,6 +5541,7 @@ function renderGrid(forceFullRender = false) {
 
 function toggleCell(track, step, cell) {
   grid[track][step].active = !grid[track][step].active;
+  markGridEditedByUser();
 
   // Phase 15d: Use dirty flag system for batched updates
   markGridDirty(track, step);
@@ -6529,7 +6753,9 @@ function captureMixSnapshot(label) {
     frequencyBands: aiMixing.frequencyBands.map(b => ({ ...b })),
     loudness: { ...aiMixing.loudnessMeasure },
     frequencyBalance: { ...aiMixing.frequencyBalance },
-    recommendations: aiMixing.recommendations.map(r => ({ ...r }))
+    recommendations: aiMixing.recommendations.map(r => ({ ...r })),
+    // Phase 45: Empfehlungen sind KI-Ausgabe (regelbasiert, lokal)
+    provenance: aiProvenance('mix', { aiContent: ['recommendations'] })
   };
 
   aiMixing.mixSnapshots.push(snapshot);
@@ -6637,6 +6863,7 @@ function exportMixSnapshot() {
   const snap = aiMixing.mixSnapshots[aiMixing.currentSnapshotIndex];
   const data = {
     version: 1,
+    aiTransparency: snap.provenance || aiProvenance('mix', { aiContent: ['recommendations'] }),
     snapshot: snap
   };
 
@@ -6991,6 +7218,7 @@ function handleMIDIPad(note, velocity) {
   const step = grid[trackKey][stepIndex];
   if (step) {
     step.active = !step.active;
+    markGridEditedByUser();
     if (step.active) {
       step.velocity = velocity;
       playSound(trackKey, velocity, 0);
@@ -7171,7 +7399,7 @@ function initMacroControls() {
     div.innerHTML = `
       <div style="text-align:center">
         <div style="font-size:10px;font-weight:600;margin-bottom:6px">Macro ${i + 1}</div>
-        <input type="range" id="macro${i}" min="0" max="1" value="0" step="0.01"
+        <input type="range" id="macro${i}" aria-label="Macro ${i + 1}" min="0" max="1" value="0" step="0.01"
                oninput="setMacroValue(${i}, this.value)"
                style="width:100%;cursor:pointer">
         <div style="font-size:9px;color:var(--text-secondary);margin-top:4px" id="macroValue${i}">0%</div>
@@ -9362,6 +9590,7 @@ function clearGrid() {
   TRACKS.forEach(t => {
     grid[t.key] = grid[t.key].map(() => ({active: false, velocity: 1.0, pan: 0}));
   });
+  setGridProvenance(null);
   renderGrid();
   pushUndoState('Clear grid');
 }
@@ -9643,6 +9872,8 @@ function applyAIPattern(pattern) {
     }
   }
 
+  // Phase 45: Herkunftsnachweis (EU AI Act Art. 50)
+  setGridProvenance(aiProvenance('pattern', { title: pattern.name, genre: pattern.genre }));
   renderGrid();
   pushUndoState(`AI: ${pattern.name}`);
 }
@@ -9842,6 +10073,8 @@ function savePattern(name, genre = 'custom') {
     steps: STEPS,
     swing: swingAmount,
     grid: JSON.parse(JSON.stringify(grid)),
+    // Phase 45: KI-Herkunft (null = vom Menschen erstellt)
+    provenance: gridProvenance ? { ...gridProvenance } : null,
     created: new Date().toISOString(),
     lastModified: new Date().toISOString(),
     // Phase 19: Modulation & Performance
@@ -9858,7 +10091,6 @@ function savePattern(name, genre = 'custom') {
     req.onerror = () => reject(req.error);
     req.onsuccess = () => {
       currentPatternId = pattern.id;
-      loadPatternLibrary();
 
       // Cloud Sync: upload to Firebase if enabled
       if (syncEnabled && firebaseDb) {
@@ -9867,7 +10099,9 @@ function savePattern(name, genre = 'custom') {
         addToPendingQueue(pattern);
       }
 
-      resolve(pattern.id);
+      // Phase 45: erst nach dem Neuladen der Bibliothek aufloesen, sonst rendern/exportieren
+      // Aufrufer (saveCurrentPattern, Export) einen veralteten Stand ohne das neue Pattern
+      Promise.resolve(loadPatternLibrary()).then(() => resolve(pattern.id), () => resolve(pattern.id));
     };
   });
 }
@@ -9892,6 +10126,7 @@ function loadPatternById(id) {
       grid = JSON.parse(JSON.stringify(pattern.grid));
       currentPatternId = id;
       currentPattern = pattern; // Set currentPattern reference
+      setGridProvenance(pattern.provenance || null);
 
       // Phase 19: Restore modulation and performance data
       if (pattern.modulationRack) {
@@ -10242,7 +10477,10 @@ function exportPatternAsMIDI(id) {
     midiData.push(trackData);
   });
 
-  const midiBytes = generateMIDIFile(midiData, pattern.bpm, ticksPerBeat);
+  const textEvents = pattern.provenance && pattern.provenance.aiGenerated
+    ? [AI_NOTICE_ASCII, `Generator: ${pattern.provenance.generator} (${pattern.provenance.method}${pattern.provenance.model ? ', ' + pattern.provenance.model : ''})${pattern.provenance.editedByUser ? ' - manuell bearbeitet' : ''}`]
+    : [];
+  const midiBytes = generateMIDIFile(midiData, pattern.bpm, ticksPerBeat, textEvents);
   const blob = new Blob([new Uint8Array(midiBytes)], { type: 'audio/midi' });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
@@ -10252,7 +10490,8 @@ function exportPatternAsMIDI(id) {
   URL.revokeObjectURL(url);
 }
 
-function generateMIDIFile(trackData, bpm, ticksPerBeat) {
+// textEvents: Text-Metaereignisse (FF 01) am Anfang der ersten Spur, z. B. KI-Kennzeichnung (Phase 45)
+function generateMIDIFile(trackData, bpm, ticksPerBeat, textEvents = []) {
   const bytes = [];
 
   const push = (arr) => bytes.push(...arr);
@@ -10273,9 +10512,16 @@ function generateMIDIFile(trackData, bpm, ticksPerBeat) {
   push([0x00, trackData.length]);
   push([0x01, 0xE0]);
 
-  trackData.forEach(track => {
+  trackData.forEach((track, trackIdx) => {
     const trackBytes = [];
     let currentTime = 0;
+
+    if (trackIdx === 0) {
+      textEvents.forEach(text => {
+        const data = Array.from(String(text), ch => { const c = ch.charCodeAt(0); return c < 128 ? c : 0x3F; });
+        trackBytes.push(0x00, 0xFF, 0x01, ...varLen(data.length), ...data);
+      });
+    }
 
     track.forEach(note => {
       const deltaTime = note.time - currentTime;
@@ -10305,10 +10551,15 @@ function generateRekordboxXML(pattern) {
   const timestamp = new Date(pattern.created || Date.now()).toISOString();
   const gain = Math.min(6, Math.max(-40, (pattern.masterGain || 0) * 6));
 
+  const prov = pattern.provenance && pattern.provenance.aiGenerated ? pattern.provenance : null;
+
   let xml = '<?xml version="1.0" encoding="UTF-8"?>\n';
+  // Phase 45: KI-Kennzeichnung (EU AI Act Art. 50); '--' ist in XML-Kommentaren unzulaessig
+  if (prov) xml += `<!-- ${aiNoticeLine(prov).replace(/-{2,}/g, '-')} -->\n`;
   xml += '<PRODUCT Name="Beat Architekt" Version="1.0">\n';
+  if (prov) xml += `  <AI_PROVENANCE Generated="true" Generator="${escapeXml(prov.generator)}" Method="${escapeXml(prov.method)}" Model="${escapeXml(prov.model || '')}" EditedByUser="${prov.editedByUser ? 'true' : 'false'}" Notice="${escapeXml(prov.notice)}"/>\n`;
   xml += '  <DJ_PLAYLISTS>\n';
-  xml += `    <PLAYLIST Name="${escapeXml(pattern.name || 'Pattern')}" Type="M" KeyType="0" Entries="${pattern.grid[0].length}">\n`;
+  xml += `    <PLAYLIST Name="${escapeXml(pattern.name || 'Pattern')}" Type="M" KeyType="0" Entries="${TRACKS.length}">\n`;
 
   TRACKS.forEach((track, idx) => {
     const trackName = track.name || track.key;
@@ -10436,8 +10687,9 @@ function handleXDJPadPress(note, velocity) {
 
   step.active = !step.active;
   step.velocity = velocity / 127;
+  markGridEditedByUser();
 
-  pushUndo();
+  pushUndoState('XDJ step'); // vorher pushUndo(): nicht definiert
   renderGrid();
   sendPatternStateToXDJ();
 }
@@ -10546,6 +10798,7 @@ function triggerPatternFromXDJ(padIndex) {
   const step = grid[track][padIndex];
 
   step.active = !step.active;
+  markGridEditedByUser();
   renderGrid();
   sendPatternStateToXDJ();
 }
@@ -10615,6 +10868,7 @@ function pushUndoState(label = 'Edit') {
     bpm: bpm,
     steps: STEPS,
     swing: swingAmount,
+    provenance: gridProvenance ? { ...gridProvenance } : null,
     timestamp: Date.now()
   };
 
@@ -10635,6 +10889,7 @@ function undo() {
     bpm: bpm,
     steps: STEPS,
     swing: swingAmount,
+    provenance: gridProvenance ? { ...gridProvenance } : null,
     timestamp: Date.now()
   };
   redoStack.push(currentState);
@@ -10645,6 +10900,7 @@ function undo() {
   STEPS = prevState.steps;
   stepLength = STEPS;
   swingAmount = prevState.swing;
+  if ('provenance' in prevState) setGridProvenance(prevState.provenance);
 
   document.getElementById('bpmSlider').value = bpm;
   document.getElementById('bpmDisplay').textContent = bpm;
@@ -10664,6 +10920,7 @@ function redo() {
     bpm: bpm,
     steps: STEPS,
     swing: swingAmount,
+    provenance: gridProvenance ? { ...gridProvenance } : null,
     timestamp: Date.now()
   };
   undoStack.push(currentState);
@@ -10674,6 +10931,7 @@ function redo() {
   STEPS = nextState.steps;
   stepLength = STEPS;
   swingAmount = nextState.swing;
+  if ('provenance' in nextState) setGridProvenance(nextState.provenance);
 
   document.getElementById('bpmSlider').value = bpm;
   document.getElementById('bpmDisplay').textContent = bpm;
@@ -10720,7 +10978,7 @@ function renderPatternLibrary() {
     <div style="display:flex;justify-content:space-between;align-items:center;padding:8px;border-bottom:1px solid var(--border);background:${batchSelectedPatterns.has(p.id) ? 'rgba(0,240,255,0.1)' : 'transparent'}">
       ${batchSelectionMode ? `<input type="checkbox" checked="${batchSelectedPatterns.has(p.id)}" onchange="toggleBatchSelection('${p.id}')" style="margin-right:8px;cursor:pointer">` : ''}
       <div style="flex:1;cursor:pointer;${batchSelectionMode ? 'pointer-events:none;' : ''}" onclick="loadPatternById('${p.id}')">
-        <div style="color:var(--cyan);font-weight:600">${p.name}</div>
+        <div style="color:var(--cyan);font-weight:600">${escapeXml(String(p.name || ''))}${p.provenance && p.provenance.aiGenerated ? ` <span class="ai-badge" title="${AI_NOTICE}">KI</span>` : ''}</div>
         <div style="color:var(--text-dim);font-size:9px">${p.genre} • ${p.bpm}BPM • ${new Date(p.created).toLocaleDateString()}</div>
       </div>
       <div style="display:flex;gap:4px">
@@ -11257,7 +11515,8 @@ function applyRemix() {
   if (!currentRemixPair) return;
 
   grid = JSON.parse(JSON.stringify(currentRemixPair.remixed));
-  recordUndo();
+  setGridProvenance(aiProvenance('remix', { strategy: currentRemixPair.strategy }));
+  pushUndoState(`Remix: ${currentRemixPair.strategy}`); // vorher recordUndo(): nicht definiert, Apply brach ab
   renderGrid();
 
   // Reset grid interaction
@@ -11388,7 +11647,8 @@ async function applyRemixToBatch() {
       store.get(patternId).onsuccess = (e) => {
         const pattern = e.target.result;
         if (pattern) {
-          pattern.grid = JSON.parse(JSON.stringify(currentRemixPair.grid));
+          pattern.grid = JSON.parse(JSON.stringify(currentRemixPair.remixed));
+          pattern.provenance = aiProvenance('remix', { strategy: currentRemixPair.strategy });
           pattern.lastModified = new Date().toISOString();
           store.put(pattern);
           results.success++;
@@ -11906,8 +12166,8 @@ function toggleVideoExportVisualizer(analyzer) {
 
   <!-- Recommendations List -->
   <div style="margin-bottom:14px;padding-bottom:12px;border-bottom:1px solid var(--border)">
-    <div style="font-size:10px;font-weight:600;color:var(--text-primary);margin-bottom:8px">Recommendations</div>
-    <div id="recommendationsList" style="display:flex;flex-direction:column;gap:6px;font-size:10px;max-height:120px;overflow-y:auto">
+    <div style="font-size:10px;font-weight:600;color:var(--text-primary);margin-bottom:8px">Recommendations <span class="ai-badge" id="aiMixBadge" title="KI-generierter Inhalt — Transparenz gemäss EU AI Act Art. 50 · Generator: Beat Architekt KI-Mix-Analyse (rule-based-spectral-v1)">KI-Empfehlung</span></div>
+    <div id="recommendationsList" tabindex="0" role="region" aria-label="KI-Mix-Empfehlungen" style="display:flex;flex-direction:column;gap:6px;font-size:10px;max-height:120px;overflow-y:auto">
       <div style="color:var(--text-secondary);font-style:italic">Run analysis while playing</div>
     </div>
   </div>
@@ -11925,7 +12185,7 @@ function toggleVideoExportVisualizer(analyzer) {
     <canvas id="parametricEQCanvas" width="340" height="80" style="width:100%;background:rgba(10,20,40,0.6);border-radius:4px;border:1px solid rgba(255,136,68,0.2);margin-bottom:8px;display:none"></canvas>
 
     <!-- EQ Preset Selector -->
-    <select id="eqPresetDropdown" onchange="loadEQPreset(this.value)" style="width:100%;padding:6px;background:var(--bg-secondary);color:var(--text-primary);border:1px solid var(--border);border-radius:4px;font-size:10px;margin-bottom:8px">
+    <select id="eqPresetDropdown" aria-label="EQ-Preset" onchange="loadEQPreset(this.value)" style="width:100%;padding:6px;background:var(--bg-secondary);color:var(--text-primary);border:1px solid var(--border);border-radius:4px;font-size:10px;margin-bottom:8px">
       <option value="flat">Flat</option>
       <option value="bassBoost">Bass Boost</option>
       <option value="trebleBoost">Treble Boost</option>
@@ -11936,11 +12196,11 @@ function toggleVideoExportVisualizer(analyzer) {
 
     <!-- Band Sliders (compact) -->
     <div style="display:grid;grid-template-columns:repeat(5,1fr);gap:4px;font-size:9px">
-      <div><label style="display:block;color:var(--text-dim);text-align:center;margin-bottom:2px">60Hz</label><input type="range" min="-12" max="12" value="0" onchange="setParametricEQGain(0, this.value)" style="width:100%;height:16px"></div>
-      <div><label style="display:block;color:var(--text-dim);text-align:center;margin-bottom:2px">250Hz</label><input type="range" min="-12" max="12" value="0" onchange="setParametricEQGain(2, this.value)" style="width:100%;height:16px"></div>
-      <div><label style="display:block;color:var(--text-dim);text-align:center;margin-bottom:2px">1kHz</label><input type="range" min="-12" max="12" value="0" onchange="setParametricEQGain(4, this.value)" style="width:100%;height:16px"></div>
-      <div><label style="display:block;color:var(--text-dim);text-align:center;margin-bottom:2px">4kHz</label><input type="range" min="-12" max="12" value="0" onchange="setParametricEQGain(6, this.value)" style="width:100%;height:16px"></div>
-      <div><label style="display:block;color:var(--text-dim);text-align:center;margin-bottom:2px">16kHz</label><input type="range" min="-12" max="12" value="0" onchange="setParametricEQGain(9, this.value)" style="width:100%;height:16px"></div>
+      <div><label style="display:block;color:var(--text-dim);text-align:center;margin-bottom:2px">60Hz</label><input type="range" min="-12" max="12" value="0" aria-label="EQ 60Hz Gain (dB)" onchange="setParametricEQGain(0, this.value)" style="width:100%;height:16px"></div>
+      <div><label style="display:block;color:var(--text-dim);text-align:center;margin-bottom:2px">250Hz</label><input type="range" min="-12" max="12" value="0" aria-label="EQ 250Hz Gain (dB)" onchange="setParametricEQGain(2, this.value)" style="width:100%;height:16px"></div>
+      <div><label style="display:block;color:var(--text-dim);text-align:center;margin-bottom:2px">1kHz</label><input type="range" min="-12" max="12" value="0" aria-label="EQ 1kHz Gain (dB)" onchange="setParametricEQGain(4, this.value)" style="width:100%;height:16px"></div>
+      <div><label style="display:block;color:var(--text-dim);text-align:center;margin-bottom:2px">4kHz</label><input type="range" min="-12" max="12" value="0" aria-label="EQ 4kHz Gain (dB)" onchange="setParametricEQGain(6, this.value)" style="width:100%;height:16px"></div>
+      <div><label style="display:block;color:var(--text-dim);text-align:center;margin-bottom:2px">16kHz</label><input type="range" min="-12" max="12" value="0" aria-label="EQ 16kHz Gain (dB)" onchange="setParametricEQGain(9, this.value)" style="width:100%;height:16px"></div>
     </div>
   </div>
 
@@ -12119,7 +12379,7 @@ function toggleVideoExportVisualizer(analyzer) {
   <!-- Remix Strategy -->
   <div style="margin-bottom:12px">
     <label style="display:block;font-size:10px;color:var(--text-dim);margin-bottom:4px">Strategy</label>
-    <select id="remixStrategy" style="width:100%;padding:6px;background:var(--bg-secondary);color:var(--text-primary);border:1px solid var(--border);border-radius:4px;font-size:10px">
+    <select id="remixStrategy" aria-label="Remix-Strategie" style="width:100%;padding:6px;background:var(--bg-secondary);color:var(--text-primary);border:1px solid var(--border);border-radius:4px;font-size:10px">
       <option value="freeform">Free-form Redesign</option>
       <option value="preserve_kick">Keep Kick Pattern</option>
       <option value="preserve_all">Keep Main Drums</option>
@@ -12128,7 +12388,7 @@ function toggleVideoExportVisualizer(analyzer) {
 
   <!-- Preserve Length Option -->
   <div style="margin-bottom:12px;display:flex;gap:8px;align-items:center">
-    <input type="checkbox" id="remixPreserveLength" checked>
+    <input type="checkbox" id="remixPreserveLength" checked aria-label="Patternlaenge beibehalten">
     <label style="font-size:10px;color:var(--text-secondary)">Keep Same Length (${STEPS} steps)</label>
   </div>
 
@@ -12149,6 +12409,7 @@ function toggleVideoExportVisualizer(analyzer) {
   <div id="remixComparisonPanel" style="display:none;padding:12px;background:rgba(0,240,255,0.05);border:1px solid rgba(0,240,255,0.2);border-radius:6px;margin-bottom:12px">
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
       <span id="comparisonLabel" style="font-size:10px;font-weight:600;color:var(--cyan)">Remixed Pattern:</span>
+      <span class="ai-badge" id="aiRemixBadge" title="KI-generierter Inhalt — Transparenz gemäss EU AI Act Art. 50 · Generator: Beat Architekt KI-Remix (llm-remix-v1)">KI-Remix</span>
       <button id="comparisonToggle" onclick="toggleRemixComparison()" style="padding:4px 8px;background:rgba(0,240,255,0.1);border:1px solid rgba(0,240,255,0.3);color:var(--cyan);border-radius:4px;font-size:9px;cursor:pointer">Show Original</button>
     </div>
 
@@ -12206,7 +12467,7 @@ function toggleVideoExportVisualizer(analyzer) {
   <!-- Sample Selection -->
   <div style="margin-bottom:12px">
     <label style="display:block;font-size:10px;color:var(--text-dim);margin-bottom:6px">Load Sample</label>
-    <select id="stemSampleSelect" style="width:100%;padding:8px;background:rgba(170,255,0,0.08);border:1px solid rgba(170,255,0,0.3);color:var(--lime);border-radius:6px;font-size:10px">
+    <select id="stemSampleSelect" aria-label="Sample fuer Stem-Separation" style="width:100%;padding:8px;background:rgba(170,255,0,0.08);border:1px solid rgba(170,255,0,0.3);color:var(--lime);border-radius:6px;font-size:10px">
       <option value="">-- Select Sample --</option>
     </select>
   </div>
@@ -12439,7 +12700,7 @@ function toggleVideoExportVisualizer(analyzer) {
 
   <div style="margin-bottom:10px">
     <label style="font-size:10px;color:var(--text-secondary);display:block;margin-bottom:4px">📁 Export Format:</label>
-    <select id="phase30FormatSelect" style="width:100%;padding:6px;background:rgba(170,255,0,0.1);border:1px solid rgba(170,255,0,0.3);color:var(--lime);border-radius:4px;font-size:10px">
+    <select id="phase30FormatSelect" aria-label="Exportformat" style="width:100%;padding:6px;background:rgba(170,255,0,0.1);border:1px solid rgba(170,255,0,0.3);color:var(--lime);border-radius:4px;font-size:10px">
       <option value="spotify">🎵 Spotify (MP3, 320kbps, -14 LUFS)</option>
       <option value="appleMusic">🎵 Apple Music (AAC, 256kbps, -16 LKFS)</option>
       <option value="youtube">🎵 YouTube Music (WAV, 48kHz, -13 LUFS)</option>
@@ -12452,7 +12713,7 @@ function toggleVideoExportVisualizer(analyzer) {
     <input type="text" id="phase30Filename" placeholder="Track name" value="export" style="padding:6px;background:rgba(170,255,0,0.1);border:1px solid rgba(170,255,0,0.3);color:var(--lime);border-radius:4px;font-size:9px;grid-column:1/-1">
     <button onclick="queueExport('spotify')" style="padding:6px;background:rgba(170,255,0,0.15);border:1px solid var(--lime);color:var(--lime);border-radius:4px;cursor:pointer;font-size:9px;font-weight:600">📤 Spotify</button>
     <button onclick="queueExport('appleMusic')" style="padding:6px;background:rgba(0,240,255,0.15);border:1px solid var(--cyan);color:var(--cyan);border-radius:4px;cursor:pointer;font-size:9px;font-weight:600">📤 Apple</button>
-    <button onclick="queueExport('youtube')" style="padding:6px;background:rgba(255,51,85,0.15);border:1px solid var(--red);color:var(--red);border-radius:4px;cursor:pointer;font-size:9px;font-weight:600">📤 YouTube</button>
+    <button onclick="queueExport('youtube')" style="padding:6px;background:rgba(255,51,85,0.15);border:1px solid var(--red);color:#ff8095;border-radius:4px;cursor:pointer;font-size:9px;font-weight:600">📤 YouTube</button>
     <button onclick="queueExport('archiveQuality')" style="padding:6px;background:rgba(255,204,0,0.15);border:1px solid var(--gold);color:var(--gold);border-radius:4px;cursor:pointer;font-size:9px;font-weight:600">📤 Archive</button>
     <button onclick="queueExport('webOpus')" style="padding:6px;background:rgba(170,120,255,0.15);border:1px solid #aa78ff;color:#aa78ff;border-radius:4px;cursor:pointer;font-size:9px;font-weight:600;grid-column:1/-1">📤 Web-Stream (Opus)</button>
   </div>
@@ -12529,14 +12790,14 @@ function toggleVideoExportVisualizer(analyzer) {
 
   <div style="margin-bottom:12px;padding:10px;background:rgba(255,200,0,0.08);border-radius:6px;border:1px solid rgba(255,200,0,0.2)">
     <div style="font-size:11px;font-weight:600;color:rgba(255,200,0,1);margin-bottom:8px">🖼️ Cover (JPEG/PNG, RGB, quadratisch, mind. 3000x3000 px)</div>
-    <input type="file" id="coverArtInput" accept="image/jpeg,image/png" style="width:100%;padding:6px;margin-bottom:6px;font-size:9px;cursor:pointer" onchange="handleCoverArtUpload(this.files[0])">
+    <input type="file" id="coverArtInput" aria-label="Cover-Art hochladen (JPEG oder PNG)" accept="image/jpeg,image/png" style="width:100%;padding:6px;margin-bottom:6px;font-size:9px;cursor:pointer" onchange="handleCoverArtUpload(this.files[0])">
     <div id="coverArtPreview" style="width:100%;height:100px;background:rgba(100,100,100,0.2);border-radius:4px;border:1px dashed rgba(255,200,0,0.5);display:flex;align-items:center;justify-content:center;color:var(--text-secondary);font-size:9px">Kein Bild gewaehlt</div>
     <div id="coverArtInfo" style="font-size:8px;color:var(--text-secondary);margin-top:4px"></div>
   </div>
 
   <div style="margin-bottom:12px;padding:10px;background:rgba(100,200,255,0.08);border-radius:6px;border:1px solid rgba(100,200,255,0.2)">
     <div style="font-size:11px;font-weight:600;color:rgba(100,200,255,1);margin-bottom:8px">Pruefung vor dem Paket</div>
-    <div id="preFlightChecklist" style="font-size:9px;color:var(--text-secondary);max-height:140px;overflow-y:auto"></div>
+    <div id="preFlightChecklist" tabindex="0" role="region" aria-label="Pre-Flight-Checkliste" style="font-size:9px;color:var(--text-secondary);max-height:140px;overflow-y:auto"></div>
   </div>
 
   <div style="margin-bottom:12px;padding:10px;background:rgba(0,255,150,0.08);border-radius:6px;border:1px solid rgba(0,255,150,0.2)">
@@ -12584,11 +12845,11 @@ function toggleVideoExportVisualizer(analyzer) {
         <div style="font-weight:600">Spotify</div>
         <div id="statsSpotify">0/0</div>
       </div>
-      <div style="padding:6px;background:rgba(0,112,192,0.15);border-radius:3px;border:1px solid rgba(0,112,192,0.3);color:rgba(0,112,192,1)">
+      <div style="padding:6px;background:rgba(0,112,192,0.15);border-radius:3px;border:1px solid rgba(0,112,192,0.3);color:#5aaeff">
         <div style="font-weight:600">Apple Music</div>
         <div id="statsApple">0/0</div>
       </div>
-      <div style="padding:6px;background:rgba(255,0,0,0.15);border-radius:3px;border:1px solid rgba(255,0,0,0.3);color:rgba(255,0,0,1)">
+      <div style="padding:6px;background:rgba(255,0,0,0.15);border-radius:3px;border:1px solid rgba(255,0,0,0.3);color:#ff7a7a">
         <div style="font-weight:600">YouTube</div>
         <div id="statsYoutube">0/0</div>
       </div>
@@ -12633,7 +12894,7 @@ function toggleVideoExportVisualizer(analyzer) {
   <div style="margin-bottom:12px;padding:10px;background:rgba(0,255,150,0.08);border-radius:6px;border:1px solid rgba(0,255,150,0.2)">
     <div style="font-size:11px;font-weight:600;color:rgba(0,255,150,1);margin-bottom:8px">📅 Schedule Release</div>
     <input id="scheduleReleaseTitle" type="text" placeholder="Release title" style="width:100%;padding:6px;background:rgba(100,100,100,0.2);border:1px solid var(--border);border-radius:4px;color:var(--text-primary);font-size:10px;margin-bottom:6px">
-    <input id="scheduleReleaseDate" type="datetime-local" style="width:100%;padding:6px;background:rgba(100,100,100,0.2);border:1px solid var(--border);border-radius:4px;color:var(--text-primary);font-size:10px;margin-bottom:6px">
+    <input id="scheduleReleaseDate" aria-label="Veroeffentlichungszeitpunkt" type="datetime-local" style="width:100%;padding:6px;background:rgba(100,100,100,0.2);border:1px solid var(--border);border-radius:4px;color:var(--text-primary);font-size:10px;margin-bottom:6px">
     <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:4px;margin-bottom:6px;font-size:9px">
       <label><input type="checkbox" name="schedulePlatform" value="spotify"> Spotify</label>
       <label><input type="checkbox" name="schedulePlatform" value="appleMusic"> Apple Music</label>
@@ -12754,12 +13015,12 @@ function toggleVideoExportVisualizer(analyzer) {
 
   <div style="margin-bottom:12px;padding:10px;background:rgba(170,100,255,0.08);border-radius:6px;border:1px solid rgba(170,100,255,0.2)">
     <div style="font-size:11px;font-weight:600;color:rgba(200,150,255,1);margin-bottom:8px">Warnschwelle Audio-Last</div>
-    <select id="qualityProfileSelect" onchange="applyQualityProfile(this.value)" style="width:100%;padding:8px;background:rgba(100,100,100,0.2);border:1px solid var(--border);border-radius:4px;color:var(--text-primary);font-size:10px;margin-bottom:8px">
+    <select id="qualityProfileSelect" aria-label="Qualitaetsprofil" onchange="applyQualityProfile(this.value)" style="width:100%;padding:8px;background:rgba(100,100,100,0.2);border:1px solid var(--border);border-radius:4px;color:var(--text-primary);font-size:10px;margin-bottom:8px">
       <option value="high-quality">90 % (wenig Reserve)</option>
       <option value="balanced" selected>70 %</option>
       <option value="performance">50 % (viel Reserve)</option>
     </select>
-    <input id="cpuBudgetInput" type="range" min="10" max="100" value="70" style="width:100%;height:4px;cursor:pointer" oninput="performanceState.configuration.cpuBudget = Number(this.value); performanceState.warningThreshold = Number(this.value); document.getElementById('budgetDisplay').textContent = this.value">
+    <input id="cpuBudgetInput" aria-label="CPU-Budget (Prozent)" type="range" min="10" max="100" value="70" style="width:100%;height:4px;cursor:pointer" oninput="performanceState.configuration.cpuBudget = Number(this.value); performanceState.warningThreshold = Number(this.value); document.getElementById('budgetDisplay').textContent = this.value">
     <div style="font-size:8px;color:var(--text-secondary);margin-top:2px">Schwelle: <span id="budgetDisplay">70</span> %</div>
   </div>
 
@@ -12782,7 +13043,7 @@ function toggleVideoExportVisualizer(analyzer) {
 
   <div style="margin-bottom:12px;padding:10px;background:rgba(0,150,200,0.08);border-radius:8px;border-left:3px solid rgba(0,200,255,0.8)">
     <div style="font-size:11px;font-weight:600;color:var(--text-secondary);text-transform:uppercase;margin-bottom:6px">CSV-Bericht importieren</div>
-    <input type="file" id="analyticsCsvInput" accept=".csv,.tsv,.txt,text/csv,text/tab-separated-values" style="width:100%;font-size:10px;margin-bottom:4px" onchange="handleAnalyticsFile(this.files[0])">
+    <input type="file" id="analyticsCsvInput" aria-label="Analytics-CSV importieren" accept=".csv,.tsv,.txt,text/csv,text/tab-separated-values" style="width:100%;font-size:10px;margin-bottom:4px" onchange="handleAnalyticsFile(this.files[0])">
     <div id="analyticsImportStatus" style="font-size:10px;color:var(--text-secondary);margin-bottom:4px"></div>
     <div id="analyticsMapping" style="display:none"></div>
   </div>
@@ -12829,8 +13090,8 @@ function toggleVideoExportVisualizer(analyzer) {
   <div style="margin-bottom:16px;padding:12px;background:rgba(200,100,255,0.1);border-radius:8px">
     <div style="font-size:11px;font-weight:600;color:var(--text-secondary);text-transform:uppercase;margin-bottom:8px">Workspace</div>
     <div style="display:flex;gap:8px">
-      <button onclick="createWorkspace('Lab Session', 'Real-time collaboration')" style="flex:1;padding:8px;background:rgba(200,100,255,0.2);border:1px solid rgba(200,100,255,0.5);color:rgba(200,100,255,1);border-radius:4px;cursor:pointer;font-size:10px;font-weight:600">+ New Workspace</button>
-      <select id="workspaceSelect" style="flex:1;padding:6px;background:var(--bg-input);border:1px solid var(--border);color:var(--text);border-radius:4px;font-size:10px">
+      <button onclick="createWorkspace('Lab Session', 'Real-time collaboration')" style="flex:1;padding:8px;background:rgba(200,100,255,0.2);border:1px solid rgba(200,100,255,0.5);color:#dcb0ff;border-radius:4px;cursor:pointer;font-size:10px;font-weight:600">+ New Workspace</button>
+      <select id="workspaceSelect" aria-label="Workspace" style="flex:1;padding:6px;background:var(--bg-input);border:1px solid var(--border);color:var(--text);border-radius:4px;font-size:10px">
         <option value="">Select workspace...</option>
       </select>
     </div>
@@ -12850,7 +13111,7 @@ function toggleVideoExportVisualizer(analyzer) {
     <div style="font-size:11px;font-weight:600;color:var(--text-secondary);text-transform:uppercase;margin-bottom:8px">📦 Version Control</div>
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
       <button onclick="createSnapshot('Checkpoint', 'current_user')" style="padding:8px;background:rgba(0,200,100,0.2);border:1px solid rgba(0,200,100,0.5);color:rgba(0,200,100,1);border-radius:4px;cursor:pointer;font-size:10px;font-weight:600">💾 Snapshot</button>
-      <select id="versionSelect" style="padding:6px;background:var(--bg-input);border:1px solid var(--border);color:var(--text);border-radius:4px;font-size:10px">
+      <select id="versionSelect" aria-label="Version" style="padding:6px;background:var(--bg-input);border:1px solid var(--border);color:var(--text);border-radius:4px;font-size:10px">
         <option value="">View versions...</option>
       </select>
     </div>
@@ -12863,7 +13124,7 @@ function toggleVideoExportVisualizer(analyzer) {
   <div style="margin-bottom:16px;padding:12px;background:rgba(200,100,255,0.1);border-radius:8px">
     <div style="font-size:11px;font-weight:600;color:var(--text-secondary);text-transform:uppercase;margin-bottom:8px">💬 Comments</div>
     <textarea id="commentInput" placeholder="Add a comment..." style="width:100%;padding:6px;background:var(--bg-input);border:1px solid var(--border);color:var(--text);border-radius:4px;font-size:10px;resize:vertical;height:60px"></textarea>
-    <button onclick="addComment('current_track', document.getElementById('commentInput').value, 'You'); document.getElementById('commentInput').value='';" style="width:100%;margin-top:8px;padding:6px;background:rgba(100,150,255,0.2);border:1px solid rgba(100,150,255,0.5);color:rgba(100,150,255,1);border-radius:4px;cursor:pointer;font-size:10px;font-weight:600">📝 Add Comment</button>
+    <button onclick="addComment('current_track', document.getElementById('commentInput').value, 'You'); document.getElementById('commentInput').value='';" style="width:100%;margin-top:8px;padding:6px;background:rgba(100,150,255,0.2);border:1px solid rgba(100,150,255,0.5);color:#a8c4ff;border-radius:4px;cursor:pointer;font-size:10px;font-weight:600">📝 Add Comment</button>
     <div id="commentsList" style="font-size:9px;color:var(--text-secondary);margin-top:8px;max-height:100px;overflow-y:auto">
       No comments yet
     </div>
@@ -12905,7 +13166,7 @@ function toggleVideoExportVisualizer(analyzer) {
   <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-bottom:10px">
     <div>
       <label style="font-size:9px;color:var(--text-secondary);text-transform:uppercase">Vibe</label>
-      <select id="setlistVibe" onchange="setlistState.vibe=this.value" style="width:100%;padding:6px;background:var(--bg-input);border:1px solid var(--border);color:var(--text);border-radius:4px;font-size:10px">
+      <select id="setlistVibe" aria-label="Setlist-Vibe" onchange="setlistState.vibe=this.value" style="width:100%;padding:6px;background:var(--bg-input);border:1px solid var(--border);color:var(--text);border-radius:4px;font-size:10px">
         <option value="deep">Deep</option>
         <option value="progressive" selected>Progressive</option>
         <option value="house">House</option>
@@ -12914,7 +13175,7 @@ function toggleVideoExportVisualizer(analyzer) {
     </div>
     <div>
       <label style="font-size:9px;color:var(--text-secondary);text-transform:uppercase">Energie</label>
-      <select id="setlistProfile" onchange="setlistState.energyProfile=this.value" style="width:100%;padding:6px;background:var(--bg-input);border:1px solid var(--border);color:var(--text);border-radius:4px;font-size:10px">
+      <select id="setlistProfile" aria-label="Energieprofil" onchange="setlistState.energyProfile=this.value" style="width:100%;padding:6px;background:var(--bg-input);border:1px solid var(--border);color:var(--text);border-radius:4px;font-size:10px">
         <option value="warm-up">Warm-up</option>
         <option value="peak-time" selected>Peak-Time</option>
         <option value="closing">Closing</option>
@@ -12923,7 +13184,7 @@ function toggleVideoExportVisualizer(analyzer) {
     </div>
     <div>
       <label style="font-size:9px;color:var(--text-secondary);text-transform:uppercase">Tracks: <span id="setlistLenDisplay">8</span></label>
-      <input type="range" min="4" max="14" value="8" oninput="setlistState.targetLength=parseInt(this.value);document.getElementById('setlistLenDisplay').textContent=this.value" style="width:100%">
+      <input type="range" min="4" max="14" value="8" aria-label="Setlist-Laenge (Tracks)" oninput="setlistState.targetLength=parseInt(this.value);document.getElementById('setlistLenDisplay').textContent=this.value" style="width:100%">
     </div>
   </div>
   <button onclick="generateSetlist()" style="width:100%;padding:9px;background:rgba(0,170,255,0.2);border:1px solid rgba(0,170,255,0.6);color:rgba(0,190,255,1);border-radius:6px;cursor:pointer;font-size:11px;font-weight:700;margin-bottom:12px">🤖 KI-Setlist generieren</button>
@@ -13043,6 +13304,34 @@ function toggleVideoExportVisualizer(analyzer) {
     <button onclick="exportSetlistM3U8()" style="padding:8px;background:rgba(170,255,0,0.15);border:1px solid rgba(170,255,0,0.5);color:rgba(190,255,60,1);border-radius:4px;cursor:pointer;font-size:10px;font-weight:600">💾 M3U8 exportieren</button>
     <button onclick="document.getElementById('phase34SetlistPanel').style.display='none'" style="padding:8px;background:rgba(100,120,140,0.1);border:1px solid var(--border);color:var(--text-secondary);border-radius:4px;cursor:pointer;font-size:10px;font-weight:600">✕ Schliessen</button>
   </div>
+</div>
+
+<!-- Phase 45: Datenschutz & KI-Transparenz (DSGVO/revDSG, EU AI Act Art. 50) -->
+<div id="privacyPanel" style="position:fixed;bottom:200px;right:80px;width:480px;background:var(--bg-card);border:1px solid rgba(255,204,0,0.45);border-radius:12px;padding:16px;box-shadow:0 20px 60px rgba(0,0,0,0.5);z-index:902;max-height:calc(100vh - 220px);overflow-y:auto;display:none">
+  <h2 id="privacyPanelTitle" style="font-size:13px;font-weight:700;color:#ffd84d;margin:0 0 10px">Datenschutz &amp; KI-Transparenz</h2>
+  <p style="font-size:10px;color:var(--text-secondary);margin:0 0 10px;line-height:1.5">Beat Architekt speichert Daten ausschliesslich lokal in diesem Browser. Übermittlungen an Dritte erfolgen nur auf eigene Auslösung (KI-Generate/Remix mit eigenem Schlüssel, Cloud Sync mit eigenem Projekt).</p>
+
+  <h3 style="font-size:11px;color:var(--text-primary);margin:12px 0 6px">Verzeichnis lokal gespeicherter Daten</h3>
+  <div id="privacyInventory" tabindex="0" role="region" aria-label="Verzeichnis lokal gespeicherter Daten" style="font-size:10px;max-height:220px;overflow-y:auto;border:1px solid var(--border);border-radius:6px;padding:6px"></div>
+
+  <h3 style="font-size:11px;color:var(--text-primary);margin:12px 0 6px">KI-Funktionen (EU AI Act Art. 50)</h3>
+  <ul id="privacyAiRegister" style="font-size:10px;color:var(--text-secondary);margin:0;padding-left:16px;line-height:1.6"></ul>
+
+  <h3 style="font-size:11px;color:var(--text-primary);margin:12px 0 6px">Auskunft und Datenübertragbarkeit</h3>
+  <label style="display:flex;gap:6px;align-items:center;font-size:10px;color:var(--text-secondary);margin-bottom:6px">
+    <input type="checkbox" id="privacyIncludeSecrets"> Zugangsdaten (API-Schlüssel) unverschlüsselt mitexportieren
+  </label>
+  <button id="privacyExportBtn" onclick="privacyExportFromUI()" style="width:100%;padding:8px;background:rgba(0,240,255,0.1);border:1px solid rgba(0,240,255,0.4);color:var(--cyan);border-radius:6px;cursor:pointer;font-size:11px;font-weight:600">Alle Daten als JSON exportieren</button>
+
+  <h3 style="font-size:11px;color:var(--text-primary);margin:12px 0 6px">Löschung</h3>
+  <div style="display:flex;gap:6px">
+    <button id="privacyDeleteBtn" onclick="privacyDeleteFromUI()" style="flex:1;padding:8px;background:rgba(255,51,85,0.12);border:1px solid var(--red);color:#ff8095;border-radius:6px;cursor:pointer;font-size:11px;font-weight:600">Alle lokalen Daten löschen</button>
+    <button id="privacyDeleteCancelBtn" onclick="privacyDeleteCancel()" hidden style="padding:8px;background:rgba(100,120,140,0.1);border:1px solid var(--border);color:var(--text-secondary);border-radius:6px;cursor:pointer;font-size:11px">Abbrechen</button>
+  </div>
+  <div id="privacyStatus" role="status" aria-live="polite" style="font-size:10px;color:var(--text-secondary);margin-top:8px;min-height:14px"></div>
+  <div id="privacyLastDeletion" style="font-size:9px;color:var(--text-secondary);margin-top:4px"></div>
+
+  <button onclick="document.getElementById('privacyPanel').style.display='none'" style="width:100%;margin-top:12px;padding:8px;background:rgba(100,120,140,0.1);border:1px solid var(--border);color:var(--text-secondary);border-radius:6px;cursor:pointer;font-size:11px">Schliessen</button>
 </div>
 
 <script>
@@ -15994,9 +16283,9 @@ let setlistState = {
   deckSync: { bpm: 126, key: '8A', beatPhase: 0, synced: true, master: 'DECK A' },
   transparency: {
     enabled: true,
-    generator: 'Beat Architekt KI-Setlist-Kurator',
-    method: 'heuristic-camelot-v1',
-    notice: 'KI-generierter Inhalt — Transparenz gemäss EU AI Act Art. 50',
+    generator: AI_SYSTEMS.setlist.generator,
+    method: AI_SYSTEMS.setlist.method,
+    notice: AI_NOTICE,
     timestamp: null
   },
   widgetInterval: null,
@@ -16225,8 +16514,270 @@ function initPhase34Setlist() {
   console.log('✓ Phase 34 Setlist Intelligence initialized');
 }
 
+// === PHASE 45: DATENSCHUTZ-PANEL & BARRIEREFREIHEIT DER PANELS ===
+function privacyEl(tag, text, style) {
+  const el = document.createElement(tag);
+  if (text !== undefined) el.textContent = text;
+  if (style) el.style.cssText = style;
+  return el;
+}
+
+async function renderPrivacyPanel() {
+  const inv = document.getElementById('privacyInventory');
+  const reg = document.getElementById('privacyAiRegister');
+  if (!inv || !reg) return;
+  const data = await privacyCollect({ includeSecrets: false });
+  inv.replaceChildren();
+  const table = privacyEl('table', undefined, 'width:100%;border-collapse:collapse');
+  table.setAttribute('aria-label', 'Gespeicherte Daten');
+  const head = table.createTHead().insertRow();
+  ['Speicher', 'Zweck', 'Kategorie', 'Status'].forEach(h => {
+    const th = privacyEl('th', h, 'text-align:left;color:var(--text-primary);padding:3px;border-bottom:1px solid var(--border)');
+    th.scope = 'col';
+    head.appendChild(th);
+  });
+  const body = table.createTBody();
+  const row = (store, purpose, category, status) => {
+    const tr = body.insertRow();
+    [store, purpose, category, status].forEach(v => tr.appendChild(privacyEl('td', v, 'padding:3px;color:var(--text-secondary);vertical-align:top;word-break:break-word')));
+  };
+  data.localStorage.forEach(e => row(`localStorage: ${e.key}`, e.purpose, e.category + (e.secret ? ' (geheim)' : ''), e.present ? `gespeichert, ${e.bytes} Zeichen` : 'leer'));
+  data.indexedDB.forEach(d => d.stores.forEach(s => row(`IndexedDB: ${d.name}/${s.name}`, s.purpose, 'Inhalt', s.available ? `${s.count} Eintraege` : 'nicht verfuegbar')));
+  inv.appendChild(table);
+  inv.appendChild(privacyEl('div', `Nicht verwendet: ${data.notStored.join(', ')}.`, 'margin-top:6px;color:var(--text-secondary)'));
+  data.transfers.forEach(t => inv.appendChild(privacyEl('div', `Uebermittlung an ${t.recipient}: ${t.data}. ${t.trigger}.`, 'margin-top:4px;color:var(--text-secondary)')));
+  if (data.foreignLocalStorageKeys.length) {
+    inv.appendChild(privacyEl('div', `${data.foreignLocalStorageKeys.length} weitere Schluessel derselben Origin gehoeren nicht zu Beat Architekt und werden nicht geloescht.`, 'margin-top:4px;color:var(--text-secondary)'));
+  }
+  reg.replaceChildren();
+  Object.entries(AI_SYSTEMS).forEach(([kind, s]) => {
+    reg.appendChild(privacyEl('li', `${s.generator} (${s.method}${s.model ? ', Modell ' + s.model : ''}) · ${s.provider} · ${s.dataFlow}`));
+  });
+  const last = document.getElementById('privacyLastDeletion');
+  if (last) {
+    let log = null;
+    try { log = JSON.parse(localStorage.getItem(PRIVACY_LOG_KEY) || 'null'); } catch (e) { log = null; }
+    last.textContent = log ? `Letzte Loeschung: ${new Date(log.deletedAt).toLocaleString()} · ${log.localStorageKeys.length} Schluessel · IndexedDB ${log.complete ? 'geloescht' : 'nicht vollstaendig geloescht'}` : '';
+  }
+}
+
+async function privacyExportFromUI() {
+  const includeSecrets = !!(document.getElementById('privacyIncludeSecrets') || {}).checked;
+  const data = await privacyExport({ includeSecrets });
+  const status = document.getElementById('privacyStatus');
+  if (status) {
+    const n = data.localStorage.filter(e => e.present).length;
+    const r = data.indexedDB.reduce((sum, d) => sum + d.stores.reduce((a, s) => a + s.count, 0), 0);
+    status.textContent = `Export erstellt: ${n} localStorage-Eintraege, ${r} IndexedDB-Datensaetze${includeSecrets ? ', inkl. Zugangsdaten' : ', Zugangsdaten geschwaerzt'}.`;
+  }
+  return data;
+}
+
+let privacyDeleteArmedUntil = 0;
+function privacyDeleteCancel() {
+  privacyDeleteArmedUntil = 0;
+  const btn = document.getElementById('privacyDeleteBtn');
+  const cancel = document.getElementById('privacyDeleteCancelBtn');
+  if (btn) btn.textContent = 'Alle lokalen Daten löschen';
+  if (cancel) cancel.hidden = true;
+  const status = document.getElementById('privacyStatus');
+  if (status) status.textContent = 'Löschung abgebrochen.';
+}
+
+// Zweistufige Bestaetigung im Panel (kein blockierender confirm()-Dialog)
+async function privacyDeleteFromUI() {
+  const btn = document.getElementById('privacyDeleteBtn');
+  const cancel = document.getElementById('privacyDeleteCancelBtn');
+  const status = document.getElementById('privacyStatus');
+  if (Date.now() > privacyDeleteArmedUntil) {
+    privacyDeleteArmedUntil = Date.now() + 10000;
+    if (btn) btn.textContent = 'Endgültig löschen (erneut klicken)';
+    if (cancel) cancel.hidden = false;
+    if (status) status.textContent = 'Löscht Pattern-Bibliothek, Automation, Einstellungen, Zugangsdaten und Kollaborationsdaten unwiderruflich. Vorher exportieren?';
+    return null;
+  }
+  privacyDeleteArmedUntil = 0;
+  if (btn) btn.disabled = true;
+  if (status) status.textContent = 'Lösche lokale Daten …';
+  return privacyDelete({ reload: true });
+}
+
+function initPrivacyPanel() {
+  if (document.getElementById('privacyToggleBtn')) return;
+  const btn = document.createElement('button');
+  btn.id = 'privacyToggleBtn';
+  btn.textContent = '🛡️';
+  btn.title = 'Datenschutz & KI-Transparenz (Phase 45)';
+  btn.setAttribute('aria-label', 'Datenschutz & KI-Transparenz');
+  btn.onclick = () => {
+    const panel = document.getElementById('privacyPanel');
+    panel.style.display = panel.style.display === 'none' ? 'block' : 'none';
+    if (panel.style.display === 'block') renderPrivacyPanel();
+  };
+  btn.style.cssText = `
+    position: fixed;
+    bottom: 560px;
+    right: 20px;
+    width: 50px;
+    height: 50px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, rgba(255,204,0,0.2), rgba(255,204,0,0.1));
+    border: 2px solid rgba(255,204,0,0.8);
+    color: #ffd84d;
+    font-size: 22px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 899;
+  `;
+  document.body.appendChild(btn);
+}
+
+// Generische Barrierefreiheit fuer alle schwebenden Panels: Dialogrolle mit Namen, Toggle-Buttons mit
+// aria-controls/aria-expanded, Fokus ins Panel beim Oeffnen, Escape schliesst und gibt den Fokus zurueck.
+const a11yState = { panels: new Map(), stack: [], pending: null, initialized: false };
+
+function a11yIsOpen(panel) {
+  return getComputedStyle(panel).display !== 'none' && !panel.hidden;
+}
+
+function a11yPanelName(panel) {
+  const heading = panel.querySelector('h1,h2,h3,h4');
+  const source = heading || panel.firstElementChild || panel;
+  const text = (source.textContent || '').replace(/\s+/g, ' ').trim().replace(/^[^\p{L}\p{N}]+/u, '');
+  return (text || panel.id).slice(0, 80);
+}
+
+function a11yHandlerSource(btn) {
+  let src = btn.getAttribute('onclick') || '';
+  if (typeof btn.onclick === 'function') src += ' ' + Function.prototype.toString.call(btn.onclick);
+  return src;
+}
+
+function a11yBindPanel(panel) {
+  if (a11yState.panels.has(panel.id)) return;
+  if (!panel.hasAttribute('role')) panel.setAttribute('role', 'dialog');
+  if (!panel.hasAttribute('aria-label') && !panel.hasAttribute('aria-labelledby')) {
+    const heading = panel.querySelector('h1,h2,h3,h4');
+    if (heading && heading.id) panel.setAttribute('aria-labelledby', heading.id);
+    else panel.setAttribute('aria-label', a11yPanelName(panel));
+  }
+  if (!panel.hasAttribute('tabindex')) panel.setAttribute('tabindex', '-1');
+  const entry = { panel, toggles: new Set(), closers: new Set(), open: a11yIsOpen(panel), returnTo: null };
+  a11yState.panels.set(panel.id, entry);
+  new MutationObserver(() => a11ySync(entry)).observe(panel, { attributes: true, attributeFilter: ['style', 'hidden', 'class'] });
+}
+
+// Panels, die ueber benannte Funktionen statt ueber Inline-Handler geoeffnet/geschlossen werden
+const A11Y_HANDLER_MAP = [
+  { re: /\bshowCloudSyncSettings\(/, panel: 'cloudSyncModal', kind: 'opener' },
+  { re: /\bcloseCloudSyncModal\(/, panel: 'cloudSyncModal', kind: 'closer' },
+  { re: /\btogglePerformanceMeter\(/, panel: 'performanceMeterPanel', kind: 'toggle' }
+];
+
+function a11yClassify(src) {
+  const mapped = A11Y_HANDLER_MAP.find(m => m.re.test(src) && a11yState.panels.has(m.panel));
+  if (mapped) return { panelId: mapped.panel, kind: mapped.kind };
+  if (!src.includes('getElementById')) return null;
+  const re = /getElementById\(\s*['"]([\w-]+)['"]\s*\)/g;
+  let m;
+  let panelId = null;
+  // Nur das erste Panel zaehlt; Folgeaufrufe (z. B. renderReleasePreflight) aendern keine Sichtbarkeit
+  while ((m = re.exec(src))) if (a11yState.panels.has(m[1])) { panelId = m[1]; break; }
+  if (!panelId) return null;
+  if (/===\s*['"]none['"]/.test(src)) return { panelId, kind: 'toggle' };
+  if (/display\s*=\s*['"](block|flex)['"]/.test(src)) return { panelId, kind: 'opener' };
+  if (/display\s*=\s*['"]none['"]/.test(src)) return { panelId, kind: 'closer' };
+  return null;
+}
+
+function a11yBindButtons() {
+  document.querySelectorAll('button').forEach(btn => {
+    if (btn.dataset.a11yBound) return;
+    const cls = a11yClassify(a11yHandlerSource(btn));
+    if (!cls) return;
+    const panelId = cls.panelId;
+    const isCloser = cls.kind === 'closer';
+    const entry = a11yState.panels.get(panelId);
+    btn.dataset.a11yBound = '1';
+    btn.setAttribute('aria-controls', panelId);
+    if (!btn.hasAttribute('aria-label') && btn.title && !/[\p{L}\p{N}]/u.test(btn.textContent || '')) {
+      btn.setAttribute('aria-label', btn.title);
+    }
+    if (isCloser) {
+      entry.closers.add(btn);
+      return;
+    }
+    entry.toggles.add(btn);
+    btn.setAttribute('aria-expanded', String(a11yIsOpen(entry.panel)));
+    btn.addEventListener('click', () => { a11yState.pending = { panelId, toggle: btn, at: Date.now() }; }, true);
+  });
+}
+
+function a11ySync(entry) {
+  const open = a11yIsOpen(entry.panel);
+  entry.toggles.forEach(t => t.setAttribute('aria-expanded', String(open)));
+  if (open === entry.open) return;
+  entry.open = open;
+  // Nur ein unmittelbar vorausgegangener Toggle-Klick darf den Fokus verschieben
+  const pending = a11yState.pending && Date.now() - a11yState.pending.at < 1000 ? a11yState.pending : null;
+  if (pending && pending.panelId === entry.panel.id) a11yState.pending = null;
+  if (open) {
+    entry.returnTo = pending && pending.panelId === entry.panel.id ? pending.toggle : document.activeElement;
+    a11yState.stack = a11yState.stack.filter(id => id !== entry.panel.id).concat(entry.panel.id);
+    if (pending && pending.panelId === entry.panel.id) entry.panel.focus({ preventScroll: true });
+  } else {
+    a11yState.stack = a11yState.stack.filter(id => id !== entry.panel.id);
+    const active = document.activeElement;
+    const focusLost = !active || active === document.body || entry.panel.contains(active);
+    const target = entry.returnTo;
+    entry.returnTo = null;
+    // offsetParent ist bei position:fixed immer null, daher getClientRects als Sichtbarkeitstest
+    if (focusLost && target && target.isConnected && target.getClientRects().length > 0) target.focus({ preventScroll: true });
+  }
+}
+
+function a11yClosePanel(entry) {
+  const closer = [...entry.closers].find(b => entry.panel.contains(b));
+  if (closer) closer.click();
+  else entry.panel.style.display = 'none';
+}
+
+function initA11yPanels() {
+  document.querySelectorAll('[id$="Panel"],[id$="Modal"],[id$="Dashboard"]').forEach(panel => {
+    const pos = getComputedStyle(panel).position;
+    if (pos === 'fixed' || panel.id.endsWith('Modal')) a11yBindPanel(panel);
+  });
+  a11yBindButtons();
+  if (a11yState.initialized) return;
+  a11yState.initialized = true;
+  // Spaeter erzeugte Toggle-Buttons (am body angehaengt) nachtraeglich verknuepfen
+  let scheduled = false;
+  new MutationObserver(() => {
+    if (scheduled) return;
+    scheduled = true;
+    setTimeout(() => { scheduled = false; a11yBindButtons(); }, 50);
+  }).observe(document.body, { childList: true });
+  document.addEventListener('keydown', e => {
+    if (e.key !== 'Escape' || e.defaultPrevented) return;
+    for (let i = a11yState.stack.length - 1; i >= 0; i--) {
+      const entry = a11yState.panels.get(a11yState.stack[i]);
+      if (entry && a11yIsOpen(entry.panel)) {
+        e.preventDefault();
+        a11yClosePanel(entry);
+        return;
+      }
+    }
+  });
+  window.__a11yReady = true;
+}
+
+window.addEventListener('load', () => setTimeout(initA11yPanels, 300));
+
 // Initialize toggle buttons
 document.addEventListener('DOMContentLoaded', () => {
+  initPrivacyPanel();
   initWavetables();
   initAutomationTimeline();
   initPhase30Distribution();
@@ -16430,7 +16981,7 @@ document.addEventListener('DOMContentLoaded', () => {
   collaborationToggleBtn.style.cssText = `
     position: fixed;
     bottom: 380px;
-    right: 20px;
+    right: 80px; /* Phase 45: lag exakt auf dem Scheduling-Toggle */
     width: 50px;
     height: 50px;
     border-radius: 50%;
@@ -16870,8 +17421,8 @@ document.addEventListener('DOMContentLoaded', () => {
   };
   crossStemToggleBtn.style.cssText = `
     position: fixed;
-    bottom: 320px;
-    left: 20px;
+    bottom: 380px;
+    left: 80px; /* Phase 45: lag exakt auf dem KI-Mix-Toggle */
     width: 50px;
     height: 50px;
     border-radius: 50%;
@@ -16996,7 +17547,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   <div style="margin:12px 0;padding:10px;background:rgba(0,255,200,0.1);border-radius:6px;border-left:3px solid #00ffc8">
     <label style="display:block;margin-bottom:8px;color:#fff;font-size:0.9em">From Stem:</label>
-    <select id="sendFromStem" style="width:100%;padding:6px;background:rgba(0,0,0,0.3);border:1px solid #00ffc8;color:#fff;border-radius:4px;font-size:0.9em">
+    <select id="sendFromStem" aria-label="Send-Quelle (Stem)" style="width:100%;padding:6px;background:rgba(0,0,0,0.3);border:1px solid #00ffc8;color:#fff;border-radius:4px;font-size:0.9em">
       <option value="vocals">Vocals</option>
       <option value="drums">Drums</option>
       <option value="bass">Bass</option>
@@ -17006,7 +17557,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   <div style="margin:12px 0;padding:10px;background:rgba(0,255,200,0.1);border-radius:6px;border-left:3px solid #00ffc8">
     <label style="display:block;margin-bottom:8px;color:#fff;font-size:0.9em">To Effect:</label>
-    <select id="sendToEffect" style="width:100%;padding:6px;background:rgba(0,0,0,0.3);border:1px solid #00ffc8;color:#fff;border-radius:4px;font-size:0.9em">
+    <select id="sendToEffect" aria-label="Send-Ziel (Effekt)" style="width:100%;padding:6px;background:rgba(0,0,0,0.3);border:1px solid #00ffc8;color:#fff;border-radius:4px;font-size:0.9em">
       <option value="reverbWet">Reverb Wet</option>
       <option value="delayFeedback">Delay Feedback</option>
       <option value="filterCutoff">Filter Cutoff</option>
@@ -17016,7 +17567,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   <div style="margin:12px 0;padding:10px;background:rgba(0,255,200,0.1);border-radius:6px;border-left:3px solid #00ffc8">
     <label style="display:block;margin-bottom:8px;color:#fff;font-size:0.9em">Send Level: <span id="sendGainValue" style="color:#00ffc8">0.50</span></label>
-    <input type="range" id="sendGainSlider" min="0" max="1" step="0.01" value="0.5" style="width:100%;cursor:pointer">
+    <input type="range" id="sendGainSlider" aria-label="Send-Pegel" min="0" max="1" step="0.01" value="0.5" style="width:100%;cursor:pointer">
   </div>
 
   <button id="createRouteBtn" style="width:100%;padding:8px;margin:12px 0;background:linear-gradient(135deg,rgba(0,255,200,0.2),rgba(0,255,200,0.1));border:1px solid #00ffc8;color:#00ffc8;border-radius:6px;cursor:pointer;font-weight:bold;font-size:0.9em">+ Create Route</button>
@@ -17029,12 +17580,12 @@ document.addEventListener('DOMContentLoaded', () => {
     <label style="display:block;margin-bottom:8px;color:#fff;font-size:0.9em">
       Threshold: <span id="sidechainThreshValue" style="color:#aaff00">-30 dB</span>
     </label>
-    <input type="range" id="sidechainThreshold" min="-60" max="0" step="1" value="-30" style="width:100%;cursor:pointer">
+    <input type="range" id="sidechainThreshold" aria-label="Sidechain-Threshold (dB)" min="-60" max="0" step="1" value="-30" style="width:100%;cursor:pointer">
 
     <label style="display:block;margin-top:12px;margin-bottom:8px;color:#fff;font-size:0.9em">
       Ratio: <span id="sidechainRatioValue" style="color:#aaff00">4.0x</span>
     </label>
-    <input type="range" id="sidechainRatio" min="1" max="8" step="0.1" value="4" style="width:100%;cursor:pointer">
+    <input type="range" id="sidechainRatio" aria-label="Sidechain-Ratio" min="1" max="8" step="0.1" value="4" style="width:100%;cursor:pointer">
   </div>
 
   <div style="margin:12px 0;padding:10px;background:rgba(170,255,0,0.1);border-radius:6px;border-left:3px solid #aaff00">
