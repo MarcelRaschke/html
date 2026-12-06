@@ -14,6 +14,8 @@ npx playwright test specs/07-delivery-encoder.spec.js   # einzelne Spec
 
 Voraussetzungen: Node 20 oder neuer, fuer `07-delivery-encoder` zusaetzlich `ffmpeg` und `ffprobe` im PATH. Fehlt ffmpeg lokal, wird diese Spec uebersprungen; in CI (`CI=true`) ist es Pflicht. Der MP3-Test laedt lamejs von jsDelivr und braucht dafuer Netzzugang.
 
+`13-track-analysis` erzeugt sein Referenzset mit `tests/fixtures/reference-tracks.js` (keine Audiodateien im Repository) und nutzt `tests/fixtures/rekordbox-beispiel.xml` (fiktive Bibliothek).
+
 `09-release-package` braucht fuer die Paket-Tests zusaetzlich `xmllint` (Paket `libxml2-utils`) und `python3`. Das ERN-4.3-Schema und die Allowed-Value-Sets laedt der Test zur Laufzeit von ddex.net und legt sie unter `$TMPDIR/beat-architekt-ddex-ern43` ab; sie liegen bewusst nicht im Repository, weil die DDEX-Standards unter eigener Lizenz stehen.
 
 Der Testserver (`serve.js`) liefert das Demo-Verzeichnis auf `http://127.0.0.1:8090/` aus. Der Port laesst sich mit `BA_TEST_PORT` aendern; ein bereits laufender Server wird lokal wiederverwendet.
@@ -33,6 +35,7 @@ Der Testserver (`serve.js`) liefert das Demo-Verzeichnis auf `http://127.0.0.1:8
 | `09-release-package` | ISRC, UPC/EAN-Pruefziffer, Cover (Groesse, Seitenverhaeltnis, Farbmodell), Pruefliste, ZIP mit CRC-32, SHA-256, ERN-4.3-Schema-Pruefung mit xmllint, Lautheit mit ffmpeg nachgemessen, Resampling 44,1 auf 48 kHz |
 | `10-analytics` | kein `Math.random` im Analytics-Code, leerer Zustand ohne Import, Beispiel-CSV mit unabhaengig berechneten Kennzahlen, deutsches CSV-Format, abgelehnte Zeilen, Duplikat-Schutz, Bericht-Export |
 | `11-performance` | eine `updatePerformanceMetrics`, kuenstliche Worklet-Last gegen Referenz im Haupt-Thread, UI-Last ohne Einfluss auf die Audio-Last, Long Tasks, Dropout-Zaehler, Sondenlogik mit simulierter Uhr (FIFO-Modell, 1/2/4/8 Quanten je Callback) |
+| `13-track-analysis` | Tonart-Notation (Camelot, Open Key, klassisch), zwei Referenzsets mit je 30 synthetischen Tracks (BPM, Tonart, Beatgrid, Taktanfang), Analyse ueber die Oberflaeche, Kurator auf der Bibliothek, Rekordbox-XML Roundtrip (C14N mit xmllint), Ergaenzen ohne Ueberschreiben |
 
 Jeder Test schlaegt zusaetzlich fehl, wenn auf der Seite unerwartete Fehler oder Konsolenfehler auftreten (Fixture `app` in `helpers.js`). Erwartete Fehler meldet ein Test ausdruecklich mit `app.allowErrors(/.../)`.
 
