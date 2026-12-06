@@ -317,6 +317,42 @@ test.describe('Kollaboration (Phase 41)', () => {
     await p2.close();
   });
 
+  test('Rueckkehr aus dem Back-Forward-Cache verbindet den Raum wieder, ohne Verlassen bleibt die Abmeldung', async ({ app, page }) => {
+    // Playwright startet Chromium mit --disable-back-forward-cache; die Seitenereignisse werden deshalb wie beim
+    // Einfrieren und Wiederherstellen ausgeloest (persisted = true)
+    const { p2, errors, benId } = await roomWithEditor(app, page);
+    const pageEvent = (p, type, persisted) => p.evaluate(([type, persisted]) => window.dispatchEvent(new PageTransitionEvent(type, { persisted })), [type, persisted]);
+    await pageEvent(p2, 'pagehide', true);
+    await page.waitForFunction(() => collabRoom.peers.size === 0);
+    expect(await p2.evaluate(() => ({ active: collabRoom.active, hash: location.hash.startsWith('#raum=') }))).toEqual({ active: false, hash: true });
+    // waehrend Ben weg ist, aendert Anna das Pattern
+    await page.click('.ba-cell[data-track="clap"][data-step="6"]');
+    await settle([page], 300);
+    expect(await p2.evaluate(() => grid.clap[6].active)).toBe(false);
+
+    await pageEvent(p2, 'pageshow', true);
+    await p2.waitForFunction(() => collabRoom.active && grid.clap[6].active === true);
+    expect(await p2.evaluate(() => [collabRoom.clientId, collabMyRole()])).toEqual([benId, 'editor']);
+    await page.waitForFunction(id => collabRoom.peers.has(id), benId);
+    // Ben schreibt weiter
+    await p2.click('.ba-cell[data-track="bass"][data-step="7"]');
+    await page.waitForFunction(() => grid.bass[7].active === true);
+    expect(await docOf(p2)).toBe(await docOf(page));
+
+    // Besitzerin allein im Raum: Dokument und Rolle ueberstehen die Rueckkehr
+    await pageEvent(p2, 'pagehide', false);
+    await page.waitForFunction(() => collabRoom.peers.size === 0);
+    await pageEvent(p2, 'pageshow', false);
+    expect(await p2.evaluate(() => collabRoom.active)).toBe(false);
+    const before = await docOf(page);
+    await pageEvent(page, 'pagehide', true);
+    await pageEvent(page, 'pageshow', true);
+    expect(await page.evaluate(() => [collabRoom.active, collabMyRole(), collabRoom.synced])).toEqual([true, 'owner', true]);
+    expect(await docOf(page)).toBe(before);
+    expect(errors).toEqual([]);
+    await p2.close();
+  });
+
   test('dupliziertes Tab mit derselben Client-ID erhaelt eine eigene ID und den Raumzustand', async ({ app, page }) => {
     await app.load();
     await app.openBeatArchitekt();

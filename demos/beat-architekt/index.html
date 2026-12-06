@@ -16448,7 +16448,7 @@ function collabDocOps(doc) {
 // --- Zustand der Instanz ---
 let collabRoom = {
   active: false, roomId: null, clientId: null, nonce: null, name: 'Gast', channel: null,
-  doc: collabCreateDoc(), lamport: 0, synced: false, peers: new Map(), log: [], notice: '',
+  doc: collabCreateDoc(), lamport: 0, synced: false, peers: new Map(), log: [], notice: '', suspended: null,
   tickTimer: null, presenceTimer: null, cursor: null, applying: false
 };
 
@@ -16614,14 +16614,18 @@ function collabPresenceTick() {
 }
 
 // --- Raum oeffnen, beitreten, verlassen ---
-function collabOpenChannel(roomId) {
+// resume: Rueckkehr aus dem Back-Forward-Cache; Dokument, Uhr, Client-ID und Nonce bleiben erhalten
+function collabOpenChannel(roomId, resume = false) {
   const R = collabRoom;
   if (typeof BroadcastChannel === 'undefined') throw new Error('BroadcastChannel fehlt in diesem Browser');
-  R.roomId = roomId; R.active = true; R.doc = collabCreateDoc(); R.peers = new Map(); R.notice = ''; R.lamport = 0;
-  R.nonce = Date.now() + Math.random();
-  let ids = {}; try { ids = JSON.parse(sessionStorage.getItem('baCollabIds') || '{}'); } catch (e) {}
-  R.clientId = ids[roomId] || collabNewId();
-  try { ids[roomId] = R.clientId; sessionStorage.setItem('baCollabIds', JSON.stringify(ids)); } catch (e) {}
+  R.roomId = roomId; R.active = true; R.peers = new Map(); R.notice = ''; R.suspended = null;
+  if (!resume) {
+    R.doc = collabCreateDoc(); R.lamport = 0;
+    R.nonce = Date.now() + Math.random();
+    let ids = {}; try { ids = JSON.parse(sessionStorage.getItem('baCollabIds') || '{}'); } catch (e) {}
+    R.clientId = ids[roomId] || collabNewId();
+    try { ids[roomId] = R.clientId; sessionStorage.setItem('baCollabIds', JSON.stringify(ids)); } catch (e) {}
+  }
   R.channel = new BroadcastChannel('beat-architekt-collab:' + roomId);
   R.channel.onmessage = collabOnMessage;
   clearInterval(R.tickTimer); clearInterval(R.presenceTimer);
@@ -16660,6 +16664,7 @@ function collabJoinRoom(roomId, name) {
 
 function collabLeaveRoom(keepAddress = false) {
   const R = collabRoom;
+  if (!keepAddress) R.suspended = null;
   if (!R.active) return;
   collabSend({ t: 'bye' });
   clearInterval(R.tickTimer); clearInterval(R.presenceTimer);
@@ -16749,6 +16754,29 @@ function collabRenderPanel() {
   collabRenderCursors();
 }
 
+// Back-Forward-Cache: beim Verlassen abmelden und Kanal schliessen (sonst verpasste Nachrichten und
+// gesperrter Cache), den Raum aber merken; bei der Rueckkehr mit demselben Dokument und derselben ID wieder
+// eintreten und den Zustand der anderen anfordern (was inzwischen geschah, kommt per LWW dazu)
+function collabSuspendRoom() {
+  const R = collabRoom;
+  if (!R.active) return;
+  const suspended = { roomId: R.roomId, synced: R.synced };
+  collabLeaveRoom(true);
+  R.suspended = suspended;
+}
+
+function collabResumeRoom() {
+  const R = collabRoom, s = R.suspended;
+  if (!s || R.active) return false;
+  collabOpenChannel(s.roomId, true);
+  R.synced = s.synced;
+  collabSend({ t: 'hello', name: R.name });
+  collabSendPresence();
+  collabLog(`Raum ${s.roomId} nach Rueckkehr wieder verbunden`);
+  collabRenderPanel();
+  return true;
+}
+
 function initPhase41Collaboration() {
   const bg = document.getElementById('beatGrid');
   if (bg) {
@@ -16759,7 +16787,8 @@ function initPhase41Collaboration() {
       collabSendPresence();
     });
   }
-  window.addEventListener('pagehide', () => collabLeaveRoom(true));
+  window.addEventListener('pagehide', e => { if (e.persisted) collabSuspendRoom(); else collabLeaveRoom(true); });
+  window.addEventListener('pageshow', e => { if (e.persisted) collabResumeRoom(); });
   const m = /#raum=(BA-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4})/i.exec(location.hash);
   if (m) { try { collabJoinRoom(m[1]); } catch (e) { console.warn('Raum aus Adresse:', e.message); } }
   collabRenderPanel();
