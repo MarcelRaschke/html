@@ -80,7 +80,21 @@ test.describe('Kollaboration (Phase 41)', () => {
       collabMerge(d2, [{ k: 'member:' + vw, v: { role: 'editor', name: 'V' }, l: 500, c: owner }]);
       const lateGrant = d2.regs.get('s:hihat:2:a')?.v ?? null;
       const tieWinner = JSON.parse(runs[0]).find(([k]) => k === 's:clap:0:v')[1].c;
-      return { noGrant: noGrant.rejected.length, unknownGrant: unknownGrant.pending, afterPromotion, lateGrant, tieWinner, same: new Set(runs).size, viewerWon, early: early.changed.size, pendingBefore, applied: d2.regs.get('s:snare:0:a')?.v,
+      // Besitzer stuft Admin ad herab, waehrend ad gleichzeitig x zum Bearbeiter macht: beide Zustellreihenfolgen
+      // ergeben dieselbe Rolle fuer x (die Vergabe stuetzt sich auf ads Admin-Vergabe l 3)
+      const ad = 'a-4', x = 'x-5';
+      const adminGrant = { k: 'member:' + ad, v: { role: 'admin', name: 'A' }, l: 3, c: owner };
+      const demote = { k: 'member:' + ad, v: { role: 'viewer', name: 'A' }, l: 10, c: owner };
+      const grantX = { k: 'member:' + x, v: { role: 'editor', name: 'X' }, l: 10, c: ad, g: [3, owner] };
+      const concurrent = [[demote, grantX], [grantX, demote]].map(seq => {
+        const d = collabCreateDoc(); collabMerge(d, [base[0], adminGrant]);
+        for (const op of seq) collabMerge(d, [op]);
+        return { x: collabRoleOf(d, x), ad: collabRoleOf(d, ad), state: state(d) };
+      });
+      // nach der Herabstufung stuetzt sich ad auf die neue Vergabe und kann niemanden mehr befoerdern
+      const dAfter = collabCreateDoc(); collabMerge(dAfter, [base[0], adminGrant, demote]);
+      const lateGrant2 = collabMerge(dAfter, [{ k: 'member:' + vw, v: { role: 'editor' }, l: 11, c: ad, g: collabGrantRef(dAfter, ad) }]);
+      return { concurrent: concurrent.map(c => [c.x, c.ad]), concurrentSame: concurrent[0].state === concurrent[1].state, demotedGrant: lateGrant2.rejected.length, noGrant: noGrant.rejected.length, unknownGrant: unknownGrant.pending, afterPromotion, lateGrant, tieWinner, same: new Set(runs).size, viewerWon, early: early.changed.size, pendingBefore, applied: d2.regs.get('s:snare:0:a')?.v,
         forged: forged.rejected.length, owner: d2.regs.get('room:owner').v, roleBefore: forgedRole };
     });
     expect(r.same).toBe(1);
@@ -96,6 +110,9 @@ test.describe('Kollaboration (Phase 41)', () => {
     expect(r.unknownGrant).toBe(1);
     expect(r.afterPromotion).toEqual({ h1: null, h2: null, pending: 1 });
     expect(r.lateGrant).toBe(true);
+    expect(r.concurrent).toEqual([['editor', 'viewer'], ['editor', 'viewer']]);
+    expect(r.concurrentSame).toBe(true);
+    expect(r.demotedGrant).toBe(1);
   });
 
   test('zwei Tabs: Beitritt uebernimmt den Raum, Aenderungen und Praesenz kommen an, Viewer kann nichts schreiben', async ({ app, page }) => {
@@ -253,6 +270,49 @@ test.describe('Kollaboration (Phase 41)', () => {
     expect(await p2.evaluate(() => ({ swing: schedulerCache.cachedSwing, off: schedulerCache.swingOffsets[1], dur: schedulerCache.stepDuration })))
       .toEqual({ swing: 30, off: (60 / 90 / 4) * 0.3 * 0.25, dur: 60 / 90 / 4 });
     await p2.click('#playBtn');
+    expect(errors).toEqual([]);
+    await p2.close();
+  });
+
+  test('KI-Herkunft des Patterns gilt im ganzen Raum: Beitritt, Bearbeitung, menschliches Pattern', async ({ app, page }) => {
+    await app.load();
+    await app.openBeatArchitekt();
+    const { p2, errors } = await openSecondTab(page);
+    // Anna hat ein KI-Pattern, Ben vorher ein anderes KI-Pattern (Remix)
+    await page.evaluate(() => { grid.kick[0].active = true; renderGrid(true); setGridProvenance(aiProvenance('pattern', { title: 'Raum-Test' })); });
+    await p2.evaluate(() => setGridProvenance(aiProvenance('remix', { strategy: 'alt' })));
+    const room = await page.evaluate(() => collabCreateRoom('Anna'));
+    await p2.evaluate(r => collabJoinRoom(r, 'Ben'), room);
+    await p2.waitForFunction(() => collabRoom.synced);
+    await p2.waitForFunction(() => gridProvenance && gridProvenance.system === 'pattern');
+    const annaProv = await page.evaluate(() => JSON.stringify(gridProvenance));
+    expect(await p2.evaluate(() => JSON.stringify(gridProvenance))).toBe(annaProv);
+    expect(await p2.evaluate(() => ({ hidden: document.getElementById('aiPatternBadge').hidden, text: document.getElementById('aiPatternBadge').textContent })))
+      .toEqual({ hidden: false, text: await page.evaluate(() => document.getElementById('aiPatternBadge').textContent) });
+    // gespeichertes Pattern im Beitretenden-Tab traegt die Kennzeichnung
+    const saved = await p2.evaluate(async () => {
+      await savePattern('Ben-Raum');
+      return new Promise((res, rej) => { const q = db.transaction([STORE_NAME]).objectStore(STORE_NAME).get(currentPatternId); q.onsuccess = () => res(q.result.provenance); q.onerror = () => rej(q.error); });
+    });
+    expect(saved && { system: saved.system, title: saved.title }).toEqual({ system: 'pattern', title: 'Raum-Test' });
+
+    // Ben ist Bearbeiter und aendert einen Step: "manuell bearbeitet" erreicht Anna
+    const benId = await p2.evaluate(() => collabRoom.clientId);
+    await page.evaluate(id => collabSetRole(id, 'editor'), benId);
+    await p2.waitForFunction(() => collabMyRole() === 'editor');
+    await p2.click('.ba-cell[data-track="snare"][data-step="4"]');
+    await page.waitForFunction(() => grid.snare[4].active === true && gridProvenance && gridProvenance.editedByUser === true);
+    expect(await page.evaluate(() => document.getElementById('aiPatternBadge').textContent)).toContain('manuell bearbeitet');
+
+    // Anna laedt ein menschliches Pattern (Herkunft null): Bens Kennzeichnung verschwindet
+    await page.evaluate(() => setGridProvenance(null));
+    await p2.waitForFunction(() => gridProvenance === null);
+    expect(await p2.evaluate(() => document.getElementById('aiPatternBadge').hidden)).toBe(true);
+
+    // gefaelschte Herkunft wird abgelehnt
+    const forged = await page.evaluate(() => collabMerge(collabRoom.doc, [{ k: 'm:prov', v: { aiGenerated: false }, l: 99999, c: collabRoom.clientId }]).rejected.length);
+    expect(forged).toBe(1);
+    expect(await docOf(p2)).toBe(await docOf(page));
     expect(errors).toEqual([]);
     await p2.close();
   });

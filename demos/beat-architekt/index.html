@@ -1624,7 +1624,7 @@ const DATA_REGISTRY = {
   ],
   transfers: [
     { recipient: 'Anthropic PBC (api.anthropic.com, USA)', data: 'Prompt-Text; beim Remix zusaetzlich das aktuelle Pattern', trigger: 'Nur bei Klick auf Generate bzw. Remix und nur mit eigenem API-Schluessel', legalBasis: 'Art. 6 Abs. 1 lit. b DSGVO / Art. 31 Abs. 1 revDSG (Anfrage der Person)', thirdCountry: 'USA (Art. 44 ff. DSGVO / Art. 16 revDSG beachten)' },
-    { recipient: 'Andere Tabs dieses Browsers (BroadcastChannel, gleiche Origin)', data: 'Live-Raum: Anzeigename, Rolle, Grid-Aenderungen, Kommentare', trigger: 'Nur nach Erstellen oder Betreten eines Live-Raums', legalBasis: 'keine Uebermittlung an Dritte; die Daten verlassen den Browser nicht', thirdCountry: 'keine' },
+    { recipient: 'Andere Tabs dieses Browsers (BroadcastChannel, gleiche Origin)', data: 'Live-Raum: Anzeigename, Rolle, Grid-Aenderungen, Tempo, Swing, KI-Herkunft des Patterns, Kommentare', trigger: 'Nur nach Erstellen oder Betreten eines Live-Raums', legalBasis: 'keine Uebermittlung an Dritte; die Daten verlassen den Browser nicht', thirdCountry: 'keine' },
     { recipient: 'Google Firebase (eigenes Projekt der Person)', data: 'Pattern-Daten', trigger: 'Nur bei aktiviertem Cloud Sync mit eigener Konfiguration', legalBasis: 'Art. 6 Abs. 1 lit. b DSGVO / Art. 31 Abs. 1 revDSG', thirdCountry: 'abhaengig von der Projektregion', note: 'Daten im eigenen Firebase-Projekt werden durch die lokale Loeschung nicht entfernt.' }
   ],
   notStored: ['Cookies', 'Cache Storage', 'Tracking oder Analyse durch Dritte']
@@ -16294,7 +16294,7 @@ function initPhase33Collaboration() {
 
 // === PHASE 41: KOLLABORATION UEBER TABS (STUFE 1: BROADCASTCHANNEL) ===
 // Gemeinsames Dokument aus Registern (Schluessel -> Wert). Jedes Feld jedes Steps ist ein eigenes Register,
-// dazu Tempo, Laenge, Swing, Raum-Besitzer, Mitglieder-Rollen und Kommentare. Konflikte loest
+// dazu Tempo, Laenge, Swing, KI-Herkunft des Patterns, Raum-Besitzer, Mitglieder-Rollen und Kommentare. Konflikte loest
 // "letzter Schreiber gewinnt" nach Lamport-Uhr, bei Gleichstand nach Client-ID: alle Instanzen, die dieselben
 // Operationen gesehen haben, haben denselben Zustand, egal in welcher Reihenfolge sie eintrafen.
 // Gleichzeitige Aenderungen an verschiedenen Feldern desselben Steps bleiben beide erhalten.
@@ -16361,9 +16361,18 @@ function collabCheck(doc, op, permission) {
   return !!role && collabRolePermits(role, permission);
 }
 
+// KI-Herkunft im Raum: null (vom Menschen) oder ein Herkunftsnachweis wie aus aiProvenance()
+function collabValidProvenance(v) {
+  if (v === null) return true;
+  if (!v || typeof v !== 'object' || Array.isArray(v) || v.aiGenerated !== true) return false;
+  if (typeof v.generator !== 'string' || typeof v.method !== 'string' || typeof v.notice !== 'string') return false;
+  try { return JSON.stringify(v).length <= 4000; } catch (e) { return false; }
+}
+
 // Darf der Absender diese Operation schreiben? Rueckgabe: true, false oder 'later'
 function collabAuthorize(doc, op) {
   const k = op.k;
+  if (k === 'm:prov' && !collabValidProvenance(op.v)) return false;
   if (k === 'room:owner') return !doc.regs.has('room:owner') && op.v === op.c ? true : false;
   if (k.startsWith('member:')) {
     const owner = doc.regs.get('room:owner');
@@ -16470,6 +16479,8 @@ function collabDocStep(track, i) {
   return out;
 }
 
+const collabSameValue = (a, b) => a === b || (typeof a === 'object' && typeof b === 'object' && JSON.stringify(a) === JSON.stringify(b));
+
 // Lokale Aenderungen finden (egal ueber welchen Weg: Klick, Menue, Undo, Pattern laden, Generator)
 function collabDiffLocal() {
   const entries = [], regs = collabRoom.doc.regs;
@@ -16481,12 +16492,13 @@ function collabDiffLocal() {
       if (val !== doc[name]) entries.push([collabStepKey(t.key, i, f), val]);
     }
   }
-  const meta = { 'm:bpm': Number(bpm), 'm:steps': Number(STEPS), 'm:swing': Number(swingAmount) };
-  for (const [k, v] of Object.entries(meta)) { const r = regs.get(k); if (!r || r.v !== v) entries.push([k, v]); }
+  // KI-Herkunft gehoert zum Pattern: Kennzeichnung (Badge, Speichern, Exporte) bleibt im Raum erhalten
+  const meta = { 'm:bpm': Number(bpm), 'm:steps': Number(STEPS), 'm:swing': Number(swingAmount), 'm:prov': gridProvenance ? { ...gridProvenance } : null };
+  for (const [k, v] of Object.entries(meta)) { const r = regs.get(k); if (!r || !collabSameValue(r.v, v)) entries.push([k, v]); }
   return entries;
 }
 
-// Dokument in die App uebernehmen (nur Grid, Tempo, Laenge, Swing; keine Undo-Eintraege)
+// Dokument in die App uebernehmen (nur Grid, Tempo, Laenge, Swing, KI-Herkunft; keine Undo-Eintraege)
 function collabApplyDocToApp() {
   const regs = collabRoom.doc.regs;
   collabRoom.applying = true;
@@ -16509,6 +16521,8 @@ function collabApplyDocToApp() {
     if (sw && sw.v !== swingAmount) { swingAmount = sw.v; const s = document.getElementById('swingSlider'), d = document.getElementById('swingDisplay'); if (s) s.value = swingAmount; if (d) d.textContent = swingAmount + '%'; timing = true; }
     // wie eine lokale Aenderung: Cache neu, laufender Sequencer uebernimmt Tempo und Swing sofort
     if (timing) applySequencerTiming();
+    const prov = regs.get('m:prov');
+    if (prov && collabValidProvenance(prov.v) && !collabSameValue(prov.v, gridProvenance)) setGridProvenance(prov.v);
   } finally { collabRoom.applying = false; }
 }
 

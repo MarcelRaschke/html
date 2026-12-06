@@ -35,7 +35,7 @@ Nicht verwendet: Cookies, Cache Storage, Tracking oder Analyse durch Dritte (sta
 | Empfaenger | Daten | Ausloeser |
 |---|---|---|
 | Anthropic PBC (`api.anthropic.com`, USA) | Prompt-Text, beim Remix zusaetzlich das aktuelle Pattern | nur Klick auf Generate bzw. Remix, nur mit eigenem API-Schluessel |
-| Andere Tabs dieses Browsers (BroadcastChannel, gleiche Origin) | Live-Raum: Anzeigename, Rolle, Grid-Aenderungen, Kommentare | nur nach Erstellen oder Betreten eines Live-Raums; verlaesst den Browser nicht |
+| Andere Tabs dieses Browsers (BroadcastChannel, gleiche Origin) | Live-Raum: Anzeigename, Rolle, Grid-Aenderungen, Tempo, Swing, KI-Herkunft des Patterns, Kommentare | nur nach Erstellen oder Betreten eines Live-Raums; verlaesst den Browser nicht |
 | Google Firebase (eigenes Projekt) | Pattern-Daten | nur bei aktiviertem Cloud Sync mit eigener Konfiguration |
 
 Drittlanduebermittlung in die USA: Art. 44 ff. DSGVO bzw. Art. 16 revDSG sind von der verantwortlichen Stelle zu pruefen. Daten im eigenen Firebase-Projekt werden durch die lokale Loeschung nicht entfernt.
