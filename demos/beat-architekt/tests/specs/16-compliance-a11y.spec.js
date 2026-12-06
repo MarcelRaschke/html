@@ -196,6 +196,16 @@ test.describe('Datenschutz, KI-Transparenz, Barrierefreiheit (Phase 45)', () => 
     const prov = await page.evaluate(() => gridProvenance);
     expect(prov).toMatchObject({ aiGenerated: true, notice: NOTICE, system: 'pattern', editedByUser: false });
 
+    // Bearbeitung ueber das Kontextmenue (Velocity, Pan, Clear) gilt als manuelle Aenderung
+    for (const [sel, value] of [['input[aria-label="Velocity"]', '50'], ['input[aria-label="Pan"]', '-40'], ['button', null]]) {
+      await page.evaluate(() => { setGridProvenance(aiProvenance('pattern')); showStepMenu(new MouseEvent('contextmenu', { clientX: 40, clientY: 40 }), 'kick', 0); });
+      if (value === null) await page.click('#stepMenu button');
+      else await page.locator(`#stepMenu ${sel}`).fill(value);
+      expect(await page.evaluate(() => gridProvenance.editedByUser), sel).toBe(true);
+      await page.evaluate(() => document.getElementById('stepMenu')?.remove());
+    }
+    await page.evaluate(() => setGridProvenance(aiProvenance('pattern')));
+
     // Speichern und alle drei Pattern-Exporte pruefen
     await page.fill('#patternNameInput', 'KI-Export');
     await page.click('button:has-text("💾 Save")');
@@ -274,13 +284,22 @@ test.describe('Datenschutz, KI-Transparenz, Barrierefreiheit (Phase 45)', () => 
       const target = patternLibrary.find(p => p.name === 'Mensch-Export').id;
       currentRemixPair = { original: {}, remixed: Object.fromEntries(Object.entries(grid).map(([k, v]) => [k, v.map(a => ({ active: !!a, velocity: 1, pan: 0 }))])), strategy: 'batch-test' };
       batchSelectedPatterns = new Set([target]);
+      // Ziel als 32-Step-Pattern ablegen: der 16-Step-Remix muss die Step-Anzahl mitnehmen
+      const before = (await privacyReadStore(STORE_NAME)).records.find(r => r.id === target);
+      before.steps = 32;
+      for (const k of Object.keys(before.grid)) before.grid[k] = before.grid[k].concat(before.grid[k]);
+      await new Promise(r => { const tx = db.transaction([STORE_NAME], 'readwrite'); tx.objectStore(STORE_NAME).put(before); tx.oncomplete = r; });
       await applyRemixToBatch();
       await new Promise(r => setTimeout(r, 300));
       const rec = (await privacyReadStore(STORE_NAME)).records.find(r => r.id === target);
-      return { prov: rec.provenance, hats: rec.grid.hihat.filter(s => s.active).length };
+      await loadPatternById(target);
+      return { prov: rec.provenance, hats: rec.grid.hihat.filter(s => s.active).length, steps: rec.steps,
+        loaded: { STEPS, lengths: [...new Set(Object.values(grid).map(t => t.length))] } };
     }, AI_GRID);
     expect(batch.prov).toMatchObject({ aiGenerated: true, system: 'remix', strategy: 'batch-test', notice: NOTICE });
     expect(batch.hats).toBe(16);
+    expect(batch.steps).toBe(16);
+    expect(batch.loaded).toEqual({ STEPS: 16, lengths: [16] });
 
   });
 

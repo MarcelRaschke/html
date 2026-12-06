@@ -9680,14 +9680,14 @@ function showStepMenu(e, track, step) {
 
   menu.innerHTML = `
     <div style="color:#00f0ff;font-size:12px;margin-bottom:8px">VEL: ${(stepData.velocity * 100).toFixed(0)}%</div>
-    <input type="range" min="10" max="100" value="${stepData.velocity * 100}"
-      onchange="grid['${track}'][${step}].velocity = this.value / 100; renderGrid()"
+    <input type="range" min="10" max="100" value="${stepData.velocity * 100}" aria-label="Velocity"
+      onchange="grid['${track}'][${step}].velocity = this.value / 100; markGridEditedByUser(); renderGrid()"
       style="width:100px;cursor:pointer;margin-bottom:8px;display:block">
     <div style="color:#aaff00;font-size:12px;margin-bottom:8px">PAN: ${(stepData.pan * 100).toFixed(0)}%</div>
-    <input type="range" min="-100" max="100" value="${stepData.pan * 100}"
-      onchange="grid['${track}'][${step}].pan = this.value / 100; renderGrid()"
+    <input type="range" min="-100" max="100" value="${stepData.pan * 100}" aria-label="Pan"
+      onchange="grid['${track}'][${step}].pan = this.value / 100; markGridEditedByUser(); renderGrid()"
       style="width:100px;cursor:pointer;margin-bottom:8px;display:block">
-    <button onclick="grid['${track}'][${step}] = {active: false, velocity: 1.0, pan: 0}; renderGrid(); document.getElementById('stepMenu').remove()"
+    <button onclick="grid['${track}'][${step}] = {active: false, velocity: 1.0, pan: 0}; markGridEditedByUser(); renderGrid(); document.getElementById('stepMenu').remove()"
       style="width:100%;padding:4px;background:#ff3355;color:#fff;border:0;border-radius:4px;cursor:pointer;font-size:11px">Clear</button>
   `;
 
@@ -11719,6 +11719,9 @@ async function applyRemixToBatch() {
         const pattern = e.target.result;
         if (pattern) {
           pattern.grid = JSON.parse(JSON.stringify(currentRemixPair.remixed));
+          // Step-Anzahl an das Remix-Grid anpassen, sonst laedt ein 32-Step-Datensatz 16 Zellen je Spur
+          const remixSteps = (Object.values(pattern.grid)[0] || []).length;
+          if (remixSteps) pattern.steps = remixSteps;
           pattern.provenance = aiProvenance('remix', { strategy: currentRemixPair.strategy });
           pattern.lastModified = new Date().toISOString();
           store.put(pattern);
