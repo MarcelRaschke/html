@@ -13233,7 +13233,10 @@ function toggleVideoExportVisualizer(analyzer) {
         <button id="rekordboxExportBtn" onclick="exportRekordboxXml()" style="padding:6px;background:rgba(0,170,255,0.15);border:1px solid rgba(0,170,255,0.5);color:rgba(0,190,255,1);border-radius:4px;cursor:pointer;font-size:10px;font-weight:600">Rekordbox-XML exportieren</button>
       </div>
     </div>
-    <div id="rekordboxStatus" style="font-size:9px;color:var(--text-secondary);margin-bottom:4px"></div>
+    <div style="margin-bottom:6px"><label for="rbMusicFolder" style="font-size:9px;color:var(--text-secondary);text-transform:uppercase">Musikordner fuer den XML-Export (absoluter Pfad)</label>
+      <input type="text" id="rbMusicFolder" placeholder="/Users/dj/Music oder C:\Music" autocomplete="off" spellcheck="false" aria-describedby="rbMusicFolderHint" style="width:100%;padding:6px;background:var(--bg-input);border:1px solid var(--border);color:var(--text);border-radius:4px;font-size:10px;box-sizing:border-box">
+      <div id="rbMusicFolderHint" style="font-size:8px;color:var(--text-secondary);margin-top:2px">Der Browser kennt nur den Dateinamen. Ordner + Dateiname ergeben die Location, unter der Rekordbox die Audiodatei sucht. Wird nicht gespeichert.</div></div>
+    <div id="rekordboxStatus" role="status" style="font-size:9px;color:var(--text-secondary);margin-bottom:4px"></div>
     <div style="max-height:150px;overflow-y:auto;border:1px solid var(--border);border-radius:6px">
       <table style="width:100%;border-collapse:collapse;font-size:10px;color:var(--text)">
         <thead><tr style="background:rgba(0,170,255,0.08);font-size:9px;text-transform:uppercase;color:var(--text-secondary)"><th style="padding:4px 6px;text-align:left">Track</th><th style="padding:4px 6px">BPM</th><th style="padding:4px 6px">Key</th><th style="padding:4px 6px;text-align:left">Status</th></tr></thead>
@@ -17025,12 +17028,15 @@ function taEstimateTempo(env, fps, opts = {}) {
   const fold = bpm => { while (bpm < range[0] - 0.25) bpm *= 2; while (bpm > range[1] + 0.25) bpm /= 2; return bpm; };
   const coarse = [];
   for (let bpm = 60; bpm <= 200; bpm += 0.5) coarse.push({ bpm, s: score(bpm, 8) });
-  const peaks = coarse.filter((c, i) => i > 0 && i < coarse.length - 1 && c.s >= coarse[i - 1].s && c.s >= coarse[i + 1].s);
+  // nur echte Spitzen mit positiver Bewertung: bei Stille (alle Werte 0) oder flachem Verlauf gibt es kein Tempo
+  const peaks = coarse.filter((c, i) => i > 0 && i < coarse.length - 1 && Number.isFinite(c.s) && c.s > 0 &&
+    c.s >= coarse[i - 1].s && c.s >= coarse[i + 1].s && (c.s > coarse[i - 1].s || c.s > coarse[i + 1].s));
   if (!peaks.length) return null;
   // bester Kandidat mit schwacher Vorliebe um 125 BPM, danach nur die Oktave in den Bereich falten
   const prior = bpm => Math.exp(-0.5 * Math.pow(Math.log2(bpm / 125) / 1.0, 2));
   for (const p of peaks) p.w = p.s * prior(p.bpm);
   peaks.sort((a, b) => b.w - a.w);
+  if (!(peaks[0].w > 0) || !Number.isFinite(peaks[0].w)) return null;
   const peaksOut = peaks.map(p => ({ ...p, bpm: fold(p.bpm) }));
   let best = { bpm: fold(peaks[0].bpm), w: peaks[0].w };
   // Feinabgleich auf 0,01 BPM mit langem Kamm (bis 32 Schlaege)
@@ -17202,12 +17208,13 @@ function analyzeTrack(channels, sampleRate, opts = {}) {
   const tempo = taEstimateTempo(on.env, on.fps, opts);
   const grid = tempo ? taBeatGrid(on, tempo.bpm, sr, x) : null;
   const ch = taChroma(x, sr);
-  const key = taEstimateKey(ch);
+  // ohne Teiltoene (Stille, reines Rauschen ohne Spitzen) keine Tonart: sonst stuende dort C-Dur
+  const key = ch.chroma.reduce((s, v) => s + v, 0) > 0 ? taEstimateKey(ch) : null;
   const en = taEnergy(x, on.env, on.fps);
   return {
     duration, bpm: tempo ? tempo.bpm : null, bpmConfidence: tempo ? tempo.confidence : 0, bpmCandidates: tempo ? tempo.candidates : [],
     firstBeat: grid ? grid.firstBeat : null, firstDownbeat: grid ? grid.firstDownbeat : null,
-    key: taCamelot(key.tonic, key.mode), keyName: taKeyName(key.tonic, key.mode), keyConfidence: key.confidence,
+    key: key ? taCamelot(key.tonic, key.mode) : null, keyName: key ? taKeyName(key.tonic, key.mode) : null, keyConfidence: key ? key.confidence : 0,
     energy: en.energy, rmsDb: en.rmsDb, method: 'onset-acf-v1 / chroma-as-v1'
   };
 }
@@ -17268,6 +17275,20 @@ async function decodeForAnalysis(file) {
 // fehlen oder Ueberschreiben gewaehlt ist), TEMPO und Memory-Cue nur bei Tracks ganz ohne Beatgrid bzw. Cues.
 const rbBaseName = loc => { const s = String(loc || ''); const last = s.split('/').pop() || s; try { return decodeURIComponent(last); } catch (e) { return last; } };
 
+// Werte eines TRACK-Elements, immer aus dem aktuellen Element gelesen (nach jeder Aenderung neu)
+function rbTrackValues(el) {
+  const bpm = parseFloat(el.getAttribute('AverageBpm'));
+  const ton = el.getAttribute('Tonality') || '';
+  const k = taParseKey(ton);
+  return {
+    el, trackId: el.getAttribute('TrackID'), name: el.getAttribute('Name') || '', artist: el.getAttribute('Artist') || '',
+    location: el.getAttribute('Location') || '', file: rbBaseName(el.getAttribute('Location')),
+    bpm: bpm > 0 ? bpm : null, tonality: ton, key: k ? taCamelot(k.tonic, k.mode) : null,
+    totalTime: parseFloat(el.getAttribute('TotalTime')) || null,
+    tempos: el.getElementsByTagName('TEMPO').length, marks: el.getElementsByTagName('POSITION_MARK').length
+  };
+}
+
 function rbParse(text) {
   const doc = new DOMParser().parseFromString(String(text), 'application/xml');
   const err = doc.getElementsByTagName('parsererror')[0];
@@ -17275,68 +17296,92 @@ function rbParse(text) {
   if (!doc.documentElement || doc.documentElement.nodeName !== 'DJ_PLAYLISTS') throw new Error('Keine Rekordbox-Bibliothek (Wurzelelement DJ_PLAYLISTS fehlt)');
   const coll = doc.getElementsByTagName('COLLECTION')[0];
   const els = coll ? Array.from(coll.children).filter(e => e.nodeName === 'TRACK') : [];
-  const tracks = els.map(el => {
-    const bpm = parseFloat(el.getAttribute('AverageBpm'));
-    const ton = el.getAttribute('Tonality') || '';
-    const k = taParseKey(ton);
-    return {
-      el, trackId: el.getAttribute('TrackID'), name: el.getAttribute('Name') || '', artist: el.getAttribute('Artist') || '',
-      location: el.getAttribute('Location') || '', file: rbBaseName(el.getAttribute('Location')),
-      bpm: bpm > 0 ? bpm : null, tonality: ton, key: k ? taCamelot(k.tonic, k.mode) : null,
-      totalTime: parseFloat(el.getAttribute('TotalTime')) || null,
-      tempos: el.getElementsByTagName('TEMPO').length, marks: el.getElementsByTagName('POSITION_MARK').length
-    };
-  });
+  const tracks = els.map(rbTrackValues);
   const camelotStyle = tracks.filter(t => /^\d{1,2}[AB]$/i.test(t.tonality)).length > tracks.filter(t => t.tonality && !/^\d{1,2}[AB]$/i.test(t.tonality)).length;
-  return { doc, tracks, camelotStyle };
+  return { doc, coll, tracks, camelotStyle };
 }
 
 function rbFmtBpm(b) { return Number(b).toFixed(2); }
 
+// Ergaenzt fehlende Werte im TRACK-Element; geprueft wird der aktuelle Stand des Elements, nicht der Stand beim Import.
+// Danach werden die Werte in t aktualisiert, damit eine zweite Analyse keine zweite TEMPO-Zeile oder Cue anlegt.
 function rbApplyAnalysis(lib, t, a, overwrite = false) {
-  const el = t.el, changes = [];
-  if (a.bpm && (!t.bpm || overwrite)) { el.setAttribute('AverageBpm', rbFmtBpm(a.bpm)); changes.push('AverageBpm'); }
-  if (a.key && (!t.tonality || overwrite)) {
+  const el = t.el, changes = [], cur = rbTrackValues(el);
+  if (a.bpm && (!cur.bpm || overwrite)) { el.setAttribute('AverageBpm', rbFmtBpm(a.bpm)); changes.push('AverageBpm'); }
+  if (a.key && (!cur.tonality || overwrite)) {
     const k = taParseKey(a.key);
     el.setAttribute('Tonality', lib.camelotStyle ? a.key : taKeyName(k.tonic, k.mode)); changes.push('Tonality');
   }
   const doc = el.ownerDocument;
-  if (!t.tempos && a.bpm && a.firstDownbeat != null) {
+  if (!cur.tempos && a.bpm && a.firstDownbeat != null) {
     const te = doc.createElement('TEMPO');
     te.setAttribute('Inizio', a.firstDownbeat.toFixed(3)); te.setAttribute('Bpm', rbFmtBpm(a.bpm)); te.setAttribute('Metro', '4/4'); te.setAttribute('Battito', '1');
     el.appendChild(te); changes.push('TEMPO');
   }
-  if (!t.marks && a.firstDownbeat != null) {
+  if (!cur.marks && a.firstDownbeat != null) {
     const pm = doc.createElement('POSITION_MARK');
     pm.setAttribute('Name', 'Beat Architekt: erster Taktanfang'); pm.setAttribute('Type', '0'); pm.setAttribute('Start', a.firstDownbeat.toFixed(3)); pm.setAttribute('Num', '-1');
     el.appendChild(pm); changes.push('POSITION_MARK');
   }
   if (!el.getAttribute('TotalTime') && a.duration) { el.setAttribute('TotalTime', String(Math.round(a.duration))); changes.push('TotalTime'); }
+  Object.assign(t, rbTrackValues(el));
   return changes;
 }
 
+// Location fuer Rekordbox: file://localhost/ + absoluter Ordner + Dateiname, jedes Segment prozentkodiert.
+// Ohne absoluten Ordner gibt es keine Location (ein erfundener Pfad wuerde auf die Wurzel des Dateisystems zeigen).
+function rbLocation(folder, file) {
+  const f = String(folder || '').trim().replace(/\\/g, '/');
+  if (!f || !(f.startsWith('/') || /^[A-Za-z]:(\/|$)/.test(f)) || !file) return null;
+  const segs = f.split('/').filter(Boolean).map((seg, i) => i === 0 && /^[A-Za-z]:$/.test(seg) ? seg.toUpperCase() : encodeURIComponent(seg));
+  return 'file://localhost/' + [...segs, encodeURIComponent(file)].join('/');
+}
+
+function rbMusicFolder() { return (document.getElementById('rbMusicFolder')?.value || '').trim(); }
+
+function rbNewTrackEl(doc, t, trackId, folder) {
+  const el = doc.createElement('TRACK');
+  el.setAttribute('TrackID', String(trackId)); el.setAttribute('Name', t.title || ''); el.setAttribute('Artist', t.artist || '');
+  el.setAttribute('Kind', (t.file || '').split('.').pop().toUpperCase() + ' File');
+  el.setAttribute('TotalTime', String(Math.round(t.duration || 0)));
+  el.setAttribute('Location', rbLocation(folder, t.file));
+  return el;
+}
+
 // Neue Bibliothek aus analysierten Tracks (wenn keine Rekordbox-XML importiert wurde), mit Playlist der Setlist
-function rbBuild(tracks, playlist) {
+function rbBuild(tracks, playlist, folder) {
   const doc = document.implementation.createDocument(null, 'DJ_PLAYLISTS', null);
   const root = doc.documentElement; root.setAttribute('Version', '1.0.0');
   const prod = doc.createElement('PRODUCT'); prod.setAttribute('Name', 'Beat Architekt'); prod.setAttribute('Version', 'Phase 42'); prod.setAttribute('Company', 'DJ Jesse Jay'); root.appendChild(prod);
   const coll = doc.createElement('COLLECTION'); coll.setAttribute('Entries', String(tracks.length)); root.appendChild(coll);
   const lib = { doc, camelotStyle: false };
   tracks.forEach((t, i) => {
-    const el = doc.createElement('TRACK');
-    el.setAttribute('TrackID', String(i + 1)); el.setAttribute('Name', t.title); el.setAttribute('Artist', t.artist || '');
-    el.setAttribute('Kind', (t.file || '').split('.').pop().toUpperCase() + ' File');
-    el.setAttribute('TotalTime', String(Math.round(t.duration || 0)));
-    el.setAttribute('Location', 'file://localhost/' + encodeURIComponent(t.file || t.title).replace(/%2F/g, '/'));
+    const el = rbNewTrackEl(doc, t, i + 1, folder);
     coll.appendChild(el);
     t.rbTrackId = String(i + 1);
-    rbApplyAnalysis(lib, { el, bpm: null, tonality: '', tempos: 0, marks: 0 }, { bpm: t.bpm, key: t.key, firstDownbeat: t.firstDownbeat, duration: t.duration });
+    rbApplyAnalysis(lib, { el }, { bpm: t.bpm, key: t.key, firstDownbeat: t.firstDownbeat, duration: t.duration });
   });
   const pls = doc.createElement('PLAYLISTS'); root.appendChild(pls);
   const rootNode = doc.createElement('NODE'); rootNode.setAttribute('Type', '0'); rootNode.setAttribute('Name', 'ROOT'); rootNode.setAttribute('Count', '1'); pls.appendChild(rootNode);
   const pl = doc.createElement('NODE'); pl.setAttribute('Name', playlist.name); pl.setAttribute('Type', '1'); pl.setAttribute('KeyType', '0'); pl.setAttribute('Entries', String(playlist.ids.length)); rootNode.appendChild(pl);
   for (const id of playlist.ids) { const r = doc.createElement('TRACK'); r.setAttribute('Key', id); pl.appendChild(r); }
   return doc;
+}
+
+// Analysierte Tracks, die in der importierten XML fehlen, in deren COLLECTION aufnehmen (neue TrackIDs)
+function rbAppendTracks(lib, entries, folder) {
+  let coll = lib.coll || lib.doc.getElementsByTagName('COLLECTION')[0];
+  if (!coll) { coll = lib.doc.createElement('COLLECTION'); lib.doc.documentElement.insertBefore(coll, lib.doc.getElementsByTagName('PLAYLISTS')[0] || null); lib.coll = coll; }
+  let next = lib.tracks.reduce((m, t) => Math.max(m, parseInt(t.trackId, 10) || 0), 0) + 1;
+  for (const e of entries) {
+    const el = rbNewTrackEl(lib.doc, e, next++, folder);
+    coll.appendChild(el);
+    const t = rbTrackValues(el);
+    e.rbChanges = rbApplyAnalysis(lib, t, e.analysis || e, false);
+    lib.tracks.push(t);
+    e.rbTrackId = t.trackId;
+  }
+  coll.setAttribute('Entries', String(lib.tracks.length));
 }
 
 function rbSerialize(doc) {
@@ -17346,6 +17391,7 @@ function rbSerialize(doc) {
 
 // ---------- Bibliothek fuer den Kurator ----------
 // Quelle je Track: 'analyse' (gemessen), 'rekordbox' (aus der XML), Beispiel-Pool bleibt als fiktiv markiert
+let trackLibrarySeq = 0;
 function trackFromFileName(name) {
   const base = String(name).replace(/\.[^.]+$/, ''), m = /^(.+?)\s+-\s+(.+)$/.exec(base);
   return m ? { artist: m[1].trim(), title: m[2].trim() } : { artist: '', title: base.trim() };
@@ -17356,30 +17402,41 @@ function activeSetlistPool() {
   return setlistState.trackPool;
 }
 
+function taStatus(a) {
+  const missing = [!a.bpm && 'Tempo', !a.key && 'Tonart'].filter(Boolean);
+  return missing.length ? `gemessen; ${missing.join(' und ')} nicht erkennbar` : 'gemessen';
+}
+
+// Analyse mit einem Track der importierten XML verbinden. Danach gilt der Stand der XML: ohne Ueberschreiben bleiben
+// vorhandene Werte (sie koennen von Hand korrigiert sein), fehlende werden aus der Messung ergaenzt.
+function rbLinkEntry(entry, rb, a, overwrite) {
+  const had = !overwrite && (rb.bpm || rb.key);
+  entry.rbTrackId = rb.trackId;
+  entry.title = rb.name || entry.title; entry.artist = rb.artist || entry.artist;
+  entry.rbChanges = rbApplyAnalysis(setlistState.rekordbox, rb, a, overwrite);
+  entry.bpm = rb.bpm; entry.key = rb.key; entry.keyName = rb.key && rb.key === a.key ? a.keyName : (rb.tonality || null);
+  entry.status = taStatus(a) + (had ? '; Rekordbox-Werte behalten' : '');
+}
+
 async function analyzeTrackFiles(files) {
   const range = (document.getElementById('trackBpmRange')?.value || '88-175').split('-').map(Number);
   const overwrite = !!document.getElementById('rbOverwrite')?.checked;
   const out = [];
   for (const file of Array.from(files || [])) {
-    const rb = setlistState.rekordbox && setlistState.rekordbox.tracks.find(t => t.file.toLowerCase() === file.name.toLowerCase());
-    // Track aus der Rekordbox-XML wiederverwenden statt doppelt fuehren
-    let entry = rb && setlistState.library.find(e => e.rbTrackId === rb.trackId);
-    if (!entry) { entry = { id: 'lib_' + (setlistState.library.length + 1), file: file.name, ...trackFromFileName(file.name) }; setlistState.library.push(entry); }
-    Object.assign(entry, { status: 'analysiere ...', source: 'analyse' });
+    const same = e => (e.file || '').toLowerCase() === file.name.toLowerCase();
+    const rb = setlistState.rekordbox && setlistState.rekordbox.tracks.find(same);
+    // Track aus der Rekordbox-XML oder eine fruehere Analyse derselben Datei wiederverwenden statt doppelt fuehren
+    let entry = rb ? setlistState.library.find(e => e.rbTrackId === rb.trackId) : setlistState.library.find(e => e.source === 'analyse' && same(e));
+    if (!entry) { entry = { id: 'lib_' + (++trackLibrarySeq), file: file.name, ...trackFromFileName(file.name) }; setlistState.library.push(entry); }
+    Object.assign(entry, { status: 'analysiere ...', source: 'analyse', file: file.name });
     if (rb) { entry.title = rb.name || entry.title; entry.artist = rb.artist || entry.artist; }
     renderTrackLibrary();
     try {
       const dec = await decodeForAnalysis(file);
       const a = await analyzeTrackAsync(dec.channels, dec.sampleRate, { bpmRange: range });
       Object.assign(entry, { bpm: a.bpm, key: a.key, keyName: a.keyName, energy: a.energy, duration: a.duration, firstDownbeat: a.firstDownbeat,
-        bpmConfidence: a.bpmConfidence, keyConfidence: a.keyConfidence, status: 'gemessen', analysis: a });
-      if (rb) {
-        entry.rbChanges = rbApplyAnalysis(setlistState.rekordbox, rb, a, overwrite); entry.rbTrackId = rb.trackId;
-        // ohne Ueberschreiben gelten vorhandene Rekordbox-Werte weiter (sie koennen von Hand korrigiert sein)
-        if (!overwrite && rb.bpm) entry.bpm = rb.bpm;
-        if (!overwrite && rb.key) { entry.key = rb.key; entry.keyName = rb.tonality; }
-        if (!overwrite && (rb.bpm || rb.key)) entry.status = 'gemessen; Rekordbox-Werte behalten';
-      }
+        bpmConfidence: a.bpmConfidence, keyConfidence: a.keyConfidence, status: taStatus(a), analysis: a });
+      if (rb) rbLinkEntry(entry, rb, a, overwrite);
     } catch (err) { entry.status = 'Fehler: ' + err.message; }
     out.push(entry);
     renderTrackLibrary();
@@ -17392,14 +17449,21 @@ async function importRekordboxXml(file) {
   const msg = document.getElementById('rekordboxStatus');
   try {
     const lib = rbParse(await file.text());
+    const overwrite = !!document.getElementById('rbOverwrite')?.checked;
     setlistState.rekordbox = lib;
-    // Rekordbox-Tracks mit BPM und Tonart direkt in die Bibliothek (Quelle: rekordbox)
+    const withValues = lib.tracks.filter(t => t.bpm && t.key).length;
+    // TrackIDs gelten nur innerhalb einer Bibliothek: Eintraege der vorigen XML entfernen, Analysen neu zuordnen
+    const library = setlistState.library;
+    for (let i = library.length - 1; i >= 0; i--) if (library[i].source === 'rekordbox') library.splice(i, 1);
+    for (const e of library) { delete e.rbTrackId; delete e.rbChanges; }
+    let linked = 0;
     for (const t of lib.tracks) {
-      if (setlistState.library.some(e => e.rbTrackId === t.trackId)) continue;
-      setlistState.library.push({ id: 'rb_' + t.trackId, rbTrackId: t.trackId, file: t.file, title: t.name || t.file, artist: t.artist, bpm: t.bpm, key: t.key,
+      const e = library.find(x => x.source === 'analyse' && x.analysis && !x.rbTrackId && (x.file || '').toLowerCase() === t.file.toLowerCase());
+      if (e) { rbLinkEntry(e, t, e.analysis, overwrite); linked++; continue; }
+      library.push({ id: 'rb_' + (++trackLibrarySeq) + '_' + t.trackId, rbTrackId: t.trackId, file: t.file, title: t.name || t.file, artist: t.artist, bpm: t.bpm, key: t.key,
         keyName: t.tonality, duration: t.totalTime, energy: null, source: 'rekordbox', status: t.bpm && t.key ? 'aus Rekordbox' : 'BPM/Tonart fehlt' });
     }
-    if (msg) msg.textContent = `${file.name}: ${lib.tracks.length} Tracks, ${lib.tracks.filter(t => t.bpm && t.key).length} mit BPM und Tonart`;
+    if (msg) msg.textContent = `${file.name}: ${lib.tracks.length} Tracks, ${withValues} mit BPM und Tonart` + (linked ? `, ${linked} mit vorhandener Analyse verbunden` : '');
     renderTrackLibrary();
     if (setlistState.library.some(t => t.bpm && t.key)) setSetlistPool('bibliothek');
     return lib;
@@ -17407,14 +17471,20 @@ async function importRekordboxXml(file) {
 }
 
 function exportRekordboxXml() {
-  const list = setlistState.currentSetlist;
+  const list = setlistState.currentSetlist, msg = document.getElementById('rekordboxStatus');
+  const folder = rbMusicFolder(), folderOk = !!rbLocation(folder, 'x');
+  const needFolder = n => { if (msg) msg.textContent = `Export angehalten: ${n} analysierte Tracks brauchen einen Pfad. Bitte den Musikordner als absoluten Pfad angeben (z. B. /Users/dj/Music oder C:\\Music).`; return null; };
   let doc;
   if (setlistState.rekordbox) {
+    // analysierte Tracks ohne Gegenstueck in der XML nicht stillschweigend weglassen
+    const extra = setlistState.library.filter(e => e.source === 'analyse' && e.analysis && !e.rbTrackId);
+    if (extra.length) { if (!folderOk) return needFolder(extra.length); rbAppendTracks(setlistState.rekordbox, extra, folder); renderTrackLibrary(); }
     doc = setlistState.rekordbox.doc;
   } else {
     const tracks = setlistState.library.filter(t => t.source === 'analyse' && t.bpm);
     if (!tracks.length) return null;
-    doc = rbBuild(tracks, { name: 'Beat Architekt Setlist', ids: [] });
+    if (!folderOk) return needFolder(tracks.length);
+    doc = rbBuild(tracks, { name: 'Beat Architekt Setlist', ids: [] }, folder);
     const ids = list.map(t => t.rbTrackId).filter(Boolean);
     const pl = doc.getElementsByTagName('NODE')[1];
     pl.setAttribute('Entries', String(ids.length));
@@ -17426,6 +17496,7 @@ function exportRekordboxXml() {
   a.download = setlistState.rekordbox ? 'rekordbox-beat-architekt.xml' : 'beat-architekt-rekordbox.xml';
   document.body.appendChild(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  if (msg && setlistState.rekordbox) msg.textContent = `Exportiert: ${setlistState.rekordbox.tracks.length} Tracks`;
   return xml;
 }
 
@@ -17556,9 +17627,9 @@ function renderSetlistTable() {
       ? `${t.bpm - prev.bpm >= 0 ? '+' : ''}${Math.round((t.bpm - prev.bpm) * 10) / 10} BPM · Key ${rel(camelotDistance(prev.key, t.key))}`
       : 'Opener';
     return `<tr style="border-bottom:1px solid var(--border)">
-      <td style="padding:6px 8px">${i + 1}. ${t.artist ? t.artist + ' — ' : ''}${t.title} <span style="font-size:8px;color:var(--text-secondary)">${t.source === 'analyse' ? 'gemessen' : t.source === 'rekordbox' ? 'Rekordbox' : 'Beispiel'}</span></td>
+      <td style="padding:6px 8px">${i + 1}. ${collabEsc(t.artist ? t.artist + ' — ' : '')}${collabEsc(t.title)} <span style="font-size:8px;color:var(--text-secondary)">${t.source === 'analyse' ? 'gemessen' : t.source === 'rekordbox' ? 'Rekordbox' : 'Beispiel'}</span></td>
       <td style="padding:6px 8px;text-align:center">${Number.isInteger(t.bpm) ? t.bpm : Number(t.bpm).toFixed(1)}</td>
-      <td style="padding:6px 8px;text-align:center">${t.key}</td>
+      <td style="padding:6px 8px;text-align:center">${collabEsc(t.key)}</td>
       <td style="padding:6px 8px;text-align:center">${t.energy == null ? '–' : '▮'.repeat(Math.round(t.energy / 2))}</td>
       <td style="padding:6px 8px;font-size:9px;color:var(--text-secondary)">${trans}</td>
     </tr>`;

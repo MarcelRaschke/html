@@ -104,15 +104,57 @@ test.describe('Track-Analyse (Phase 42)', () => {
     expect(set.length).toBeGreaterThanOrEqual(3);
     expect(set.every(s => s === 'analyse')).toBe(true);
     await expect(page.locator('#setlistTableBody')).toContainText('gemessen');
+    // ohne Musikordner kein Export: der Browser kennt nur den Dateinamen, ein erfundener Pfad zeigt ins Leere
+    let downloads = 0; page.on('download', () => downloads++);
+    await page.click('#rekordboxExportBtn');
+    await expect(page.locator('#rekordboxStatus')).toContainText('4 analysierte Tracks brauchen einen Pfad');
+    await page.fill('#rbMusicFolder', 'Music/relativ');
+    await page.click('#rekordboxExportBtn');
+    expect(downloads).toBe(0);
     // ohne Rekordbox-Import: neue Bibliothek mit den analysierten Tracks und der Setlist als Playlist
+    await page.fill('#rbMusicFolder', '/Users/dj/Music/Beat Architekt');
     const [dl] = await Promise.all([page.waitForEvent('download'), page.click('#rekordboxExportBtn')]);
     const out = testInfo.outputPath('neu.xml'); await dl.saveAs(out);
     const xml = fs.readFileSync(out, 'utf8');
     expect(xml).toMatch(/^<\?xml version="1.0" encoding="UTF-8"\?>/);
     expect((xml.match(/<TRACK TrackID=/g) || []).length).toBe(4);
-    expect(xml).toContain('Location="file://localhost/Kaleido%20Flux%20-%20Nachtfalter.wav"');
+    expect(xml).toContain('Location="file://localhost/Users/dj/Music/Beat%20Architekt/Kaleido%20Flux%20-%20Nachtfalter.wav"');
+    expect(await page.evaluate(() => [rbLocation('C:\\Musik\\Set 1\\', 'A & B.wav'), rbLocation('c:/', 'x.wav'), rbLocation('', 'x.wav'), rbLocation('Musik', 'x.wav')]))
+      .toEqual(['file://localhost/C:/Musik/Set%201/A%20%26%20B.wav', 'file://localhost/C:/x.wav', null, null]);
     expect((xml.match(/<TEMPO /g) || []).length).toBe(4);
     if (XMLLINT) expect(spawnSync('xmllint', ['--noout', out]).status).toBe(0);
+  });
+
+  test('Stille: kein Tempo, keine Tonart, nicht im Kurator, nichts in die XML', async ({ app, page }) => {
+    await app.load();
+    const r = await page.evaluate(() => { const a = analyzeTrack([new Float32Array(110250)], 11025); return [a.bpm, a.key, a.keyName, a.firstDownbeat, Number.isFinite(a.bpmConfidence)]; });
+    expect(r).toEqual([null, null, null, null, true]);
+    await page.evaluate(() => { document.getElementById('phase34SetlistPanel').style.display = 'block'; });
+    await page.setInputFiles('#rekordboxInput', RB_SAMPLE);
+    await expect(page.locator('#rekordboxStatus')).toContainText('4 Tracks');
+    await page.setInputFiles('#trackAnalysisInput', [{ name: 'Tram 13 - Hardbrücke Nights.wav', mimeType: 'audio/wav', buffer: wav16(new Float32Array(44100 * 5), 44100) }]);
+    await page.waitForFunction(() => setlistState.library.find(t => t.rbTrackId === '102')?.status?.startsWith('gemessen'));
+    const s = await page.evaluate(() => { const e = setlistState.library.find(t => t.rbTrackId === '102'); const el = setlistState.rekordbox.tracks.find(t => t.trackId === '102').el;
+      return { status: e.status, bpm: e.bpm, key: e.key, inPool: activeSetlistPool().includes(e), xml: [el.getAttribute('AverageBpm'), el.getAttribute('Tonality'), el.children.length], changes: e.rbChanges }; });
+    expect(s).toEqual({ status: 'gemessen; Tempo und Tonart nicht erkennbar', bpm: null, key: null, inPool: false, xml: ['0.00', '', 0], changes: [] });
+  });
+
+  test('Importierte Titel werden in Bibliothek und Setlist nur als Text angezeigt', async ({ app, page }) => {
+    await app.load();
+    await page.evaluate(() => { document.getElementById('phase34SetlistPanel').style.display = 'block'; });
+    const evil = '&lt;img src=x onerror=&quot;window.__xss=1&quot;&gt;';
+    const xml = `<?xml version="1.0" encoding="UTF-8"?><DJ_PLAYLISTS Version="1.0.0"><COLLECTION Entries="2">` +
+      `<TRACK TrackID="1" Name="${evil}" Artist="&lt;b&gt;Fett&lt;/b&gt;" AverageBpm="124.00" Tonality="8A" TotalTime="300" Location="file://localhost/a.wav"/>` +
+      `<TRACK TrackID="2" Name="Zwei" Artist="X" AverageBpm="124.50" Tonality="&lt;i&gt;9A" TotalTime="300" Location="file://localhost/b.wav"/></COLLECTION></DJ_PLAYLISTS>`;
+    await page.setInputFiles('#rekordboxInput', { name: 'xss.xml', mimeType: 'application/xml', buffer: Buffer.from(xml) });
+    await expect(page.locator('#rekordboxStatus')).toContainText('2 Tracks');
+    await page.evaluate(() => { setlistState.library[1].key = '<i>9A'; setlistState.targetLength = 2; generateSetlist(); });
+    const body = page.locator('#setlistTableBody');
+    await expect(body).toContainText('<b>Fett</b> — <img src=x onerror="window.__xss=1">');
+    await expect(body).toContainText('<i>9A');
+    expect(await body.locator('img, b, i').count()).toBe(0);
+    expect(await page.locator('#trackLibraryBody').locator('img, b, i').count()).toBe(0);
+    expect(await page.evaluate(() => window.__xss)).toBeUndefined();
   });
 
   test('Rekordbox-XML: Roundtrip ohne Verlust, Analyse ergaenzt nur Fehlendes', async ({ app, page }, testInfo) => {
@@ -163,12 +205,65 @@ test.describe('Track-Analyse (Phase 42)', () => {
     expect(parsed.playlists).toBe(orig.playlists);
     expect(spawnSync('xmllint', ['--noout', out2]).status).toBe(0);
 
+    // 2b) dieselbe Datei noch einmal analysieren (ohne Ueberschreiben): keine zweite TEMPO-Zeile, kein zweiter Cue,
+    // die beim ersten Mal ergaenzten Werte bleiben stehen
+    const before102 = await page.evaluate(() => { const el = setlistState.rekordbox.tracks.find(t => t.trackId === '102').el; return [el.getAttribute('AverageBpm'), el.getAttribute('Tonality')]; });
+    await page.setInputFiles('#trackAnalysisInput', [mk(2, 'Tram 13 - Hardbrücke Nights.wav')]);
+    await page.waitForFunction(() => setlistState.library.every(t => t.status !== 'analysiere ...'));
+    const again = await page.evaluate(() => { const el = setlistState.rekordbox.tracks.find(t => t.trackId === '102').el; const e = setlistState.library.find(x => x.rbTrackId === '102');
+      return { kids: Array.from(el.children, c => c.nodeName), attrs: [el.getAttribute('AverageBpm'), el.getAttribute('Tonality')], changes: e.rbChanges, bpm: e.bpm }; });
+    expect(again.kids).toEqual(['TEMPO', 'POSITION_MARK']);
+    expect(again.attrs).toEqual(before102);
+    expect(again.changes).toEqual([]);
+    expect(again.bpm).toBe(parseFloat(before102[0]));
+
     // 3) mit Ueberschreiben: Limmat Lights erhaelt die gemessenen Werte (REF_SET[0]: 124 BPM, a-Moll)
     await page.check('#rbOverwrite');
     await page.setInputFiles('#trackAnalysisInput', [mk(0, 'Aqua Verde - Limmat Lights.wav')]);
     await page.waitForFunction(() => setlistState.library.every(t => t.status !== 'analysiere ...'));
     const t101 = await page.evaluate(() => setlistState.rekordbox.tracks.find(t => t.trackId === '101').el.getAttribute('AverageBpm'));
     expect(Math.abs(parseFloat(t101) - 124)).toBeLessThanOrEqual(0.5);
+    // danach ohne Ueberschreiben: Bibliothek und XML bleiben beim ueberschriebenen Wert (nicht beim Importstand 122)
+    await page.uncheck('#rbOverwrite');
+    await page.setInputFiles('#trackAnalysisInput', [mk(0, 'Aqua Verde - Limmat Lights.wav')]);
+    await page.waitForFunction(() => setlistState.library.every(t => t.status !== 'analysiere ...'));
+    const after = await page.evaluate(() => [setlistState.library.find(t => t.rbTrackId === '101').bpm, setlistState.rekordbox.tracks.find(t => t.trackId === '101').el.getAttribute('AverageBpm')]);
+    expect(after).toEqual([parseFloat(t101), t101]);
+
+    // 4) andere Bibliothek mit derselben TrackID 101: keine alten Eintraege, Analysen nach Dateiname neu zugeordnet
+    const other = `<?xml version="1.0" encoding="UTF-8"?><DJ_PLAYLISTS Version="1.0.0"><PRODUCT Name="rekordbox" Version="6.8.5" Company="AlphaTheta"/><COLLECTION Entries="2">` +
+      `<TRACK TrackID="101" Name="Fremder Track" Artist="Andere" AverageBpm="128.00" Tonality="5A" TotalTime="300" Location="file://localhost/Volumes/USB/Andere%20-%20Fremder%20Track.wav"/>` +
+      `<TRACK TrackID="7" Name="Hardbrücke Nights (Edit)" Artist="Tram 13" AverageBpm="0.00" Tonality="" Location="file://localhost/Volumes/USB/Tram%2013%20-%20Hardbr%C3%BCcke%20Nights.wav"/>` +
+      `</COLLECTION><PLAYLISTS><NODE Type="0" Name="ROOT" Count="0"/></PLAYLISTS></DJ_PLAYLISTS>`;
+    await page.setInputFiles('#rekordboxInput', { name: 'andere.xml', mimeType: 'application/xml', buffer: Buffer.from(other) });
+    await expect(page.locator('#rekordboxStatus')).toContainText('andere.xml: 2 Tracks, 1 mit BPM und Tonart, 1 mit vorhandener Analyse verbunden');
+    const re = await page.evaluate(() => setlistState.library.map(t => [t.title, t.source, t.rbTrackId || null]));
+    expect(re).toEqual([['Limmat Lights', 'analyse', null], ['Hardbrücke Nights (Edit)', 'analyse', '7'], ['Fremder Track', 'rekordbox', '101']]);
+    await expect(page.locator('#trackLibraryBody')).not.toContainText('Signal to Dawn');
+    const t7 = await page.evaluate(() => { const el = setlistState.rekordbox.tracks.find(t => t.trackId === '7').el; return [el.getAttribute('AverageBpm'), Array.from(el.children, c => c.nodeName)]; });
+    expect(t7[0]).toBe(again.attrs[0]);
+    expect(t7[1]).toEqual(['TEMPO', 'POSITION_MARK']);
+
+    // 5) Limmat Lights fehlt in dieser XML: Export haelt ohne Musikordner an, danach mit neuer TrackID in der Sammlung
+    let dlCount = 0; page.on('download', () => dlCount++);
+    await page.click('#rekordboxExportBtn');
+    await expect(page.locator('#rekordboxStatus')).toContainText('1 analysierte Tracks brauchen einen Pfad');
+    expect(dlCount).toBe(0);
+    await page.fill('#rbMusicFolder', '/Users/dj/Music');
+    const [dl3] = await Promise.all([page.waitForEvent('download'), page.click('#rekordboxExportBtn')]);
+    const out3 = testInfo.outputPath('ergaenzt.xml'); await dl3.saveAs(out3);
+    const merged = await page.evaluate(x => {
+      const d = new DOMParser().parseFromString(x, 'application/xml'), c = d.querySelector('COLLECTION');
+      return { entries: c.getAttribute('Entries'), tracks: Array.from(c.children, t => [t.getAttribute('TrackID'), t.getAttribute('Name'), t.getAttribute('Location'), Array.from(t.children, k => k.nodeName)]) };
+    }, fs.readFileSync(out3, 'utf8'));
+    expect(merged.entries).toBe('3');
+    expect(merged.tracks[2]).toEqual(['102', 'Limmat Lights', 'file://localhost/Users/dj/Music/Aqua%20Verde%20-%20Limmat%20Lights.wav', ['TEMPO', 'POSITION_MARK']]);
+    expect(await page.evaluate(() => setlistState.library.find(t => t.title === 'Limmat Lights').rbTrackId)).toBe('102');
+    // erneuter Export fuegt nichts doppelt ein
+    const [dl4] = await Promise.all([page.waitForEvent('download'), page.click('#rekordboxExportBtn')]);
+    const out4 = testInfo.outputPath('ergaenzt2.xml'); await dl4.saveAs(out4);
+    expect((fs.readFileSync(out4, 'utf8').match(/<TRACK TrackID=/g) || []).length).toBe(3);
+    expect(spawnSync('xmllint', ['--noout', out3]).status).toBe(0);
 
     // kaputte Datei: klare Meldung
     await page.setInputFiles('#rekordboxInput', { name: 'kaputt.xml', mimeType: 'application/xml', buffer: Buffer.from('<DJ_PLAYLISTS><COLLECTION>') });
