@@ -76,7 +76,12 @@ test.describe('Performance-Messung (Phase 40)', () => {
     expect(idle.loadPct).toBeLessThan(20);
     expect(mid.loadPct).toBeGreaterThan(idle.loadPct);
     expect(high.loadPct).toBeGreaterThan(mid.loadPct);
-    expect(high.loadPct - idle.loadPct).toBeGreaterThan(30);
+    // Der Anstieg in Prozent haengt von der CPU des Runners ab (dieselbe Schleife kostete in CI 0,86 bis 1,47 ms).
+    // Erwartet wird daher ein Anstieg relativ zur Referenz im Haupt-Thread, gemessen am Budget je Quantum.
+    const { quantumMs, sampleRate } = await page.evaluate(() => ({ quantumMs: audioLoadState.quantumMs, sampleRate: audioCtx.sampleRate }));
+    expect(quantumMs).toBeCloseTo(128 / sampleRate * 1000, 6);
+    const expectedPct = ref / quantumMs * 100;
+    expect(high.loadPct - idle.loadPct).toBeGreaterThan(0.4 * expectedPct);
     expect(added / ref).toBeGreaterThan(0.4);
     expect(added / ref).toBeLessThan(2.5);
     // Anzeige im Panel folgt dem Messwert

@@ -10,10 +10,10 @@ const NOTICE = 'KI-generierter Inhalt — Transparenz gemäss EU AI Act Art. 50'
 const NOTICE_ASCII = 'KI-generierter Inhalt - Transparenz gemaess EU AI Act Art. 50';
 const FAKE_KEY = 'sk-ant-test-0123456789abcdef';
 
-// Alle localStorage-Schluessel, die der Quelltext schreibt (Literale und benannte Konstanten)
-function writtenStorageKeys(src) {
+// Alle Schluessel, die der Quelltext in localStorage bzw. sessionStorage schreibt (Literale und benannte Konstanten)
+function writtenStorageKeys(src, storage = 'localStorage') {
   const keys = new Set();
-  const re = /localStorage\.setItem\(\s*([^,]+?)\s*,/g;
+  const re = new RegExp(`(?<![A-Za-z])${storage}\\.setItem\\(\\s*([^,]+?)\\s*,`, 'g');
   let m;
   while ((m = re.exec(src))) {
     const arg = m[1];
@@ -65,6 +65,7 @@ async function seedData(page) {
     setAIMixBalanceProfile('neutral');
     createWorkspace('Datenschutz-Test', 'Phase 45');
     generateSetlist();
+    if (typeof collabCreateRoom === 'function') collabCreateRoom('Datenschutz-Test');
     if (!db) await initDB();
     await savePattern('Phase45-Mensch', 'techno');
   });
@@ -75,11 +76,16 @@ test.describe('Datenschutz, KI-Transparenz, Barrierefreiheit (Phase 45)', () => 
     const src = fs.readFileSync(INDEX, 'utf8');
     const written = writtenStorageKeys(src);
     expect(written.size).toBeGreaterThan(8);
-    expect(src).not.toMatch(/sessionStorage\.|document\.cookie\s*=|caches\.open\(/);
+    expect(src).not.toMatch(/document\.cookie\s*=|caches\.open\(/);
     await app.load();
     const registry = await app.page.evaluate(() => DATA_REGISTRY);
     const registered = new Set(registry.localStorage.map(e => e.key));
     expect([...written].filter(k => !registered.has(k)), 'nicht registrierte Schluessel').toEqual([]);
+    // sessionStorage: ebenso jeder geschriebene Schluessel registriert; kein Zugriff ohne setItem-Registrierung
+    const writtenSession = writtenStorageKeys(src, 'sessionStorage');
+    const registeredSession = new Set(registry.sessionStorage.map(e => e.key));
+    expect([...writtenSession].filter(k => !registeredSession.has(k)), 'nicht registrierte sessionStorage-Schluessel').toEqual([]);
+    expect(registry.notStored).not.toContain('sessionStorage');
     // Jeder geheime Eintrag ist als Zugangsdatum markiert
     for (const k of ['anthropicApiKey', 'claudeApiKey', 'firebaseApiKey']) {
       expect(registry.localStorage.find(e => e.key === k).secret).toBe(true);
@@ -99,6 +105,10 @@ test.describe('Datenschutz, KI-Transparenz, Barrierefreiheit (Phase 45)', () => 
     const registered = await page.evaluate(() => DATA_REGISTRY.localStorage.map(e => e.key));
     expect(keysNow.filter(k => !registered.includes(k))).toEqual([]);
     expect(keysNow.length).toBeGreaterThanOrEqual(5);
+    const sessionNow = await page.evaluate(() => Object.keys(sessionStorage));
+    const registeredSession = await page.evaluate(() => DATA_REGISTRY.sessionStorage.map(e => e.key));
+    expect(sessionNow.filter(k => !registeredSession.includes(k))).toEqual([]);
+    expect(sessionNow).toContain('baCollabIds');
 
     await page.click('#privacyToggleBtn');
     await expect(page.locator('#privacyPanel')).toBeVisible();
@@ -120,6 +130,12 @@ test.describe('Datenschutz, KI-Transparenz, Barrierefreiheit (Phase 45)', () => 
       if (entry.secret) expect(entry.value).toBe(`[geschwaerzt: ${value.length} Zeichen]`);
       else expect(JSON.stringify(entry.value)).toBe(JSON.stringify((() => { try { return JSON.parse(value); } catch { return value; } })()));
     }
+    const storedSession = await page.evaluate(() => Object.fromEntries(Object.keys(sessionStorage).map(k => [k, sessionStorage.getItem(k)])));
+    for (const [key, value] of Object.entries(storedSession)) {
+      const entry = data.sessionStorage.find(e => e.key === key);
+      expect(entry, key).toBeTruthy();
+      expect(entry).toMatchObject({ present: true, bytes: value.length, value: JSON.parse(value) });
+    }
     const absent = data.localStorage.filter(e => !(e.key in stored));
     for (const e of absent) expect(e.present, e.key).toBe(false);
     // IndexedDB: jeder Datensatz ist im Export
@@ -129,7 +145,8 @@ test.describe('Datenschutz, KI-Transparenz, Barrierefreiheit (Phase 45)', () => 
     expect(patterns.records.map(r => r.id).sort()).toEqual(dbRecords);
     expect(patterns.records.some(r => r.name === 'Phase45-Mensch')).toBe(true);
     expect(data.indexedDB[0].stores.map(s => s.name)).toEqual(['patterns', 'automation']);
-    expect(data.transfers.map(t => t.recipient).join(' ')).toMatch(/Anthropic.*Firebase/);
+    expect(data.transfers.map(t => t.recipient).join(' ')).toMatch(/Anthropic.*BroadcastChannel.*Firebase/);
+    await expect(page.locator('#privacyInventory')).toContainText('sessionStorage: baCollabIds');
     await expect(page.locator('#privacyStatus')).toContainText('Zugangsdaten geschwaerzt');
 
     // Opt-in: Zugangsdaten im Klartext
@@ -160,6 +177,7 @@ test.describe('Datenschutz, KI-Transparenz, Barrierefreiheit (Phase 45)', () => 
 
     const after = await page.evaluate(async () => ({
       keys: Object.keys(localStorage).sort(),
+      sessionKeys: Object.keys(sessionStorage),
       log: JSON.parse(localStorage.getItem(PRIVACY_LOG_KEY)),
       export: await privacyCollect()
     }));
@@ -170,6 +188,9 @@ test.describe('Datenschutz, KI-Transparenz, Barrierefreiheit (Phase 45)', () => 
     expect(after.log.localStorageKeys).toEqual(expect.arrayContaining(['anthropicApiKey', 'beatArchitekt.aiMixBalanceProfile',
       'collaborationWorkspaces', 'phase34Setlist']));
     expect(after.log.localStorageKeys).not.toContain('fremdeApp.einstellung');
+    // sessionStorage ueberlebt das Neuladen im selben Tab; die Loeschung muss ihn daher selbst leeren
+    expect(after.log.sessionStorageKeys).toEqual(['baCollabIds']);
+    expect(after.sessionKeys).toEqual([]);
     expect(JSON.stringify(after.log)).not.toContain(FAKE_KEY);
     // Neu angelegte Datenbank ist leer
     for (const store of after.export.indexedDB[0].stores) expect(store.count, store.name).toBe(0);
