@@ -623,6 +623,23 @@ body::before {
 .ai-badge{display:inline-block;padding:1px 6px;border:1px solid rgba(255,204,0,0.6);border-radius:3px;background:rgba(255,204,0,0.12);color:#ffd84d;font-size:9px;font-weight:600;letter-spacing:0.02em;white-space:nowrap}
 .ai-badge[hidden]{display:none}
 [role="dialog"]:focus{outline:2px solid var(--cyan);outline-offset:2px}
+/* Artwork-Galerie: Herkunft je Bild sichtbar, Grossansicht als modaler Dialog */
+.gal-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:16px;margin-top:16px}
+.gal-item{margin:0;background:var(--bg-card);border:1px solid var(--border);border-radius:14px;overflow:hidden;display:flex;flex-direction:column}
+.gal-item img{width:100%;height:190px;object-fit:cover;display:block;cursor:zoom-in;background:#05080d}
+.gal-item img.gal-wide{object-fit:contain}
+.gal-item figcaption{padding:10px 12px 12px;font-size:11px;color:var(--text-secondary);line-height:1.5;display:flex;flex-direction:column;gap:6px;flex:1}
+.gal-item .gal-title{color:var(--text);font-weight:600;font-size:12px}
+.gal-src{display:inline-block;padding:1px 6px;border:1px solid var(--border);border-radius:3px;font-size:9px;white-space:nowrap}
+.gal-row{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:auto}
+.gal-open{margin-left:auto;padding:4px 10px;background:rgba(0,240,255,0.08);border:1px solid rgba(0,240,255,0.45);color:var(--cyan);border-radius:4px;font-size:10px;cursor:pointer}
+#galleryDialog{max-width:min(1200px,94vw);width:94vw;padding:0;background:#05080d;color:var(--text);border:1px solid var(--border);border-radius:12px}
+#galleryDialog::backdrop{background:rgba(0,0,0,0.85)}
+#galleryDialog img{display:block;width:auto;height:auto;max-width:100%;max-height:72vh;margin:0 auto;background:#000}
+#galleryDialog .gal-dlg-body{padding:12px 16px;font-size:12px;color:var(--text-secondary);line-height:1.6}
+#galleryDialog h2{margin:0 0 4px;font-size:15px;color:var(--text)}
+#galleryDialog .gal-dlg-nav{display:flex;gap:8px;justify-content:flex-end;padding:0 16px 14px}
+#galleryDialog .gal-dlg-nav button{padding:6px 12px;background:var(--bg-card);border:1px solid var(--border);color:var(--text);border-radius:4px;cursor:pointer;font-size:11px}
 button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
 @media (prefers-reduced-motion: reduce){*,::before,::after{animation-duration:0.01ms!important;animation-iteration-count:1!important;transition-duration:0.01ms!important;scroll-behavior:auto!important}}
 </style>
@@ -759,6 +776,25 @@ button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-vis
         </figcaption>
       </figure>
     </div>
+
+    <!-- ARTWORK-GALERIE -->
+    <section aria-labelledby="galleryHeading" style="margin-top:32px">
+      <h2 class="section-title" id="galleryHeading" style="margin-top:0">Artwork-Galerie</h2>
+      <p style="font-size:12px;color:var(--text-secondary);margin:6px 0 0;line-height:1.6">Visuals rund um Blue Dimension und Zürich Underground. Jedes Bild nennt seine Herkunft: <span class="ai-badge">KI-generiert</span> steht dort, wo die Originaldatei einen Herkunftsnachweis (C2PA, IPTC) oder ein sichtbares Wasserzeichen trägt (EU AI Act Art. 50).</p>
+      <div class="gal-grid" id="galleryGrid"></div>
+    </section>
+    <dialog id="galleryDialog" aria-labelledby="galleryDialogTitle">
+      <img id="galleryDialogImg" src="assets/galerie/guestlist.webp" alt="">
+      <div class="gal-dlg-body">
+        <h2 id="galleryDialogTitle">Artwork</h2>
+        <div id="galleryDialogText"></div>
+      </div>
+      <div class="gal-dlg-nav">
+        <button type="button" id="galleryPrev"><span aria-hidden="true">←</span> Vorheriges Bild</button>
+        <button type="button" id="galleryNext">Nächstes Bild <span aria-hidden="true">→</span></button>
+        <button type="button" id="galleryClose">Schliessen</button>
+      </div>
+    </dialog>
   </div>
 
   <!-- FEATURES PANEL -->
@@ -3320,6 +3356,42 @@ function buildZip(files, date = new Date()) {
 async function sha256Hex(bytes) {
   const d = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));
   return Array.from(d, x => x.toString(16).padStart(2, '0')).join('');
+}
+
+// Phase 44: IPFS-CID einer Datei, wie "ipfs add --cid-version=1 --raw-leaves --chunker=size-262144" sie bildet
+// (UnixFS, Bloecke zu 256 KiB, ausgeglichener Baum mit hoechstens 174 Links je Knoten, SHA-256). Damit steht der
+// Inhalts-Hash schon im Paket und laesst sich nach dem Hochladen gegen die Antwort des Knotens pruefen.
+const IPFS_CHUNK = 262144, IPFS_MAX_LINKS = 174;
+function ipfsVarint(n) { const out = []; while (n >= 0x80) { out.push((n % 0x80) | 0x80); n = Math.floor(n / 0x80); } out.push(n); return out; }
+function ipfsConcat(parts) { const out = new Uint8Array(parts.reduce((s, p) => s + p.length, 0)); let o = 0; for (const p of parts) { out.set(p, o); o += p.length; } return out; }
+function ipfsField(tag, bytes) { return ipfsConcat([Uint8Array.from([tag, ...ipfsVarint(bytes.length)]), bytes]); }
+function ipfsBase32(bytes) {
+  const A = 'abcdefghijklmnopqrstuvwxyz234567'; let out = '', bits = 0, val = 0;
+  for (const b of bytes) { val = ((val << 8) | b) & 0xFFFF; bits += 8; while (bits >= 5) { out += A[(val >>> (bits - 5)) & 31]; bits -= 5; } }
+  if (bits > 0) out += A[(val << (5 - bits)) & 31];
+  return out;
+}
+async function ipfsCidForBytes(bytes) {
+  const cidOf = async (codec, block) => Uint8Array.from([0x01, codec, 0x12, 0x20, ...new Uint8Array(await crypto.subtle.digest('SHA-256', block))]);
+  let level = [];
+  // Blaetter: rohe Bloecke (Codec raw 0x55); eine Datei bis 256 KiB ist selbst der Wurzelblock
+  for (let o = 0; o === 0 || o < bytes.length; o += IPFS_CHUNK) {
+    const chunk = bytes.subarray(o, Math.min(bytes.length, o + IPFS_CHUNK));
+    level.push({ cid: await cidOf(0x55, chunk), tsize: chunk.length, filesize: chunk.length });
+  }
+  // Innere Knoten: dag-pb (0x70) mit UnixFS-Daten (Typ Datei, Groesse, Blockgroessen); Links vor Daten (kanonische Form)
+  while (level.length > 1) {
+    const next = [];
+    for (let i = 0; i < level.length; i += IPFS_MAX_LINKS) {
+      const kids = level.slice(i, i + IPFS_MAX_LINKS), filesize = kids.reduce((s, k) => s + k.filesize, 0);
+      const unixfs = ipfsConcat([Uint8Array.from([0x08, 0x02, 0x18, ...ipfsVarint(filesize)]), ...kids.map(k => Uint8Array.from([0x20, ...ipfsVarint(k.filesize)]))]);
+      const links = kids.map(k => ipfsField(0x12, ipfsConcat([ipfsField(0x0a, k.cid), Uint8Array.from([0x12, 0x00, 0x18, ...ipfsVarint(k.tsize)])])));
+      const node = ipfsConcat([...links, ipfsField(0x0a, unixfs)]);
+      next.push({ cid: await cidOf(0x70, node), tsize: node.length + kids.reduce((s, k) => s + k.tsize, 0), filesize });
+    }
+    level = next;
+  }
+  return 'b' + ipfsBase32(level[0].cid);
 }
 
 // Phase 23: Sample Library
@@ -12854,6 +12926,24 @@ function toggleVideoExportVisualizer(analyzer) {
     <div id="deliveryQueueDisplay" style="font-size:9px;color:var(--text-secondary);max-height:80px;overflow-y:auto;padding:6px;background:rgba(100,100,100,0.1);border-radius:2px">Noch kein Paket erstellt.</div>
   </div>
 
+  <form id="ipfsPublishForm" onsubmit="event.preventDefault(); ipfsPublishRelease().catch(err => console.warn('IPFS-Auslieferung:', err.message))" style="margin-bottom:12px;padding:10px;background:rgba(0,229,255,0.06);border-radius:6px;border:1px solid rgba(0,229,255,0.25)">
+    <div style="font-size:11px;font-weight:600;color:rgba(0,229,255,1);margin-bottom:6px">🛰️ Eigener IPFS-Knoten</div>
+    <div style="font-size:8px;color:var(--text-secondary);margin-bottom:6px">Ueber den Auslieferungs-Proxy (deploy/ipfs). Die RPC-API des Knotens bleibt intern; Zugangsdaten werden nicht gespeichert.</div>
+    <label for="ipfsEndpoint" style="display:block;font-size:8px;color:var(--text-secondary)">Adresse des Proxys</label>
+    <input type="url" id="ipfsEndpoint" placeholder="https://ipfs.example.ch" autocomplete="url" spellcheck="false" style="width:100%;padding:6px;margin-bottom:6px;background:rgba(0,229,255,0.06);border:1px solid rgba(0,229,255,0.3);color:var(--text);border-radius:4px;font-size:9px;box-sizing:border-box">
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px">
+      <div><label for="ipfsUser" style="display:block;font-size:8px;color:var(--text-secondary)">Benutzer</label>
+        <input type="text" id="ipfsUser" autocomplete="username" spellcheck="false" style="width:100%;padding:6px;margin-bottom:6px;background:rgba(0,229,255,0.06);border:1px solid rgba(0,229,255,0.3);color:var(--text);border-radius:4px;font-size:9px;box-sizing:border-box"></div>
+      <div><label for="ipfsPassword" style="display:block;font-size:8px;color:var(--text-secondary)">Passwort</label>
+        <input type="password" id="ipfsPassword" autocomplete="current-password" style="width:100%;padding:6px;margin-bottom:6px;background:rgba(0,229,255,0.06);border:1px solid rgba(0,229,255,0.3);color:var(--text);border-radius:4px;font-size:9px;box-sizing:border-box"></div>
+    </div>
+    <label for="ipfsGatewayToken" style="display:block;font-size:8px;color:var(--text-secondary)">Gateway-Token (nur wenn der Proxy eines verlangt)</label>
+    <input type="password" id="ipfsGatewayToken" autocomplete="off" style="width:100%;padding:6px;margin-bottom:6px;background:rgba(0,229,255,0.06);border:1px solid rgba(0,229,255,0.3);color:var(--text);border-radius:4px;font-size:9px;box-sizing:border-box">
+    <div id="ipfsPackageInfo" style="font-size:8px;color:var(--text-secondary);margin-bottom:6px;word-break:break-all">Erst ein Release-Paket erstellen.</div>
+    <button type="submit" id="ipfsPublishBtn" disabled style="width:100%;padding:8px;background:rgba(0,229,255,0.15);border:1px solid rgba(0,229,255,0.5);color:rgba(0,229,255,1);border-radius:4px;cursor:pointer;font-size:10px;font-weight:600">🛰️ Veroeffentlichen und pruefen</button>
+    <div id="ipfsPublishStatus" role="status" aria-live="polite" style="font-size:9px;color:var(--text-secondary);margin-top:6px;word-break:break-all"></div>
+  </form>
+
   <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px">
     <button id="releasePackageBtn" onclick="createReleasePackage().catch(err => console.warn('Release-Paket:', err.message))" disabled style="padding:8px;background:rgba(0,255,150,0.2);border:1px solid rgba(0,255,150,0.5);color:rgba(0,255,150,1);border-radius:4px;cursor:pointer;font-size:10px;font-weight:600">📦 Release-Paket erstellen</button>
     <button onclick="document.getElementById('phase30DistributionPanel').style.display='none'" style="padding:8px;background:rgba(100,120,140,0.1);border:1px solid var(--border);color:var(--text-secondary);border-radius:4px;cursor:pointer;font-size:10px;font-weight:600">✕ Schliessen</button>
@@ -14790,8 +14880,8 @@ function releaseDatasheet(m, files, mastered, ernIncluded, warnings) {
     line('Limiter', mastered.limitedDb < -0.05 ? `${mastered.limitedDb.toFixed(1)} dB` : 'nicht eingegriffen'), '',
     'COVER', '-----',
     line('Format', `${files.cover.format.toUpperCase()} ${files.cover.width}x${files.cover.height} px, ${files.cover.colorModel}`), '',
-    'DATEIEN (SHA-256)', '-----------------',
-    ...files.list.map(f => `${f.path}\n  ${f.size} Bytes  ${f.sha256}`), '',
+    'DATEIEN (SHA-256, IPFS-CID)', '---------------------------',
+    ...files.list.map(f => `${f.path}\n  ${f.size} Bytes  ${f.sha256}\n  ipfs://${f.cid}`), '',
     ernIncluded ? `DDEX ERN 4.3 (AVS ${RELEASE_PACKAGE.AVS_VERSION}): ${files.xmlPath}, Absender ${m.senderDpid}, Empfaenger ${m.recipientDpid}`
       : 'DDEX ERN: nicht enthalten (DPID von Absender und Empfaenger fehlen)',
     ...(warnings.length ? ['', 'HINWEISE', '--------', ...warnings.map(w => `- ${w}`)] : []),
@@ -14821,9 +14911,9 @@ async function createReleasePackage(opts = {}) {
     say('Pruefsummen berechnen ...');
     const root = m.upc, audioPath = `resources/${m.isrc}.wav`, coverPath = `resources/${m.upc}_cover.${cover.ext}`, xmlPath = `${m.upc}.xml`;
     const files = {
-      audio: { uri: audioPath, sha256: await sha256Hex(wavBytes), size: wavBytes.length, channels: buffer.numberOfChannels,
+      audio: { uri: audioPath, sha256: await sha256Hex(wavBytes), cid: await ipfsCidForBytes(wavBytes), size: wavBytes.length, channels: buffer.numberOfChannels,
         sampleRate: buffer.sampleRate, bitDepth: 24, duration: buffer.length / buffer.sampleRate },
-      cover: { ...cover, uri: coverPath, sha256: await sha256Hex(coverBytes), size: coverBytes.length },
+      cover: { ...cover, uri: coverPath, sha256: await sha256Hex(coverBytes), cid: await ipfsCidForBytes(coverBytes), size: coverBytes.length },
       xmlPath: `${root}/${xmlPath}`
     };
     files.list = [{ path: `${root}/${audioPath}`, ...files.audio }, { path: `${root}/${coverPath}`, ...files.cover }];
@@ -14839,6 +14929,9 @@ async function createReleasePackage(opts = {}) {
     entries.push({ name: `${root}/Datenblatt.txt`, data: releaseDatasheet(m, files, mastered, !!xml, warnings) });
     const zip = buildZip(entries);
     const filename = `${m.upc}_${m.isrc}.zip`;
+    // Pruefsumme und Inhalts-Hash des ganzen Pakets (Phase 44): Grundlage fuer die Pruefung nach dem Veroeffentlichen
+    const zipBytes = new Uint8Array(await zip.arrayBuffer());
+    const zipSha256 = await sha256Hex(zipBytes), zipCid = await ipfsCidForBytes(zipBytes);
     if (opts.download !== false) {
       const url = URL.createObjectURL(zip), a = document.createElement('a');
       a.href = url; a.download = filename; document.body.appendChild(a); a.click(); a.remove();
@@ -14848,7 +14941,8 @@ async function createReleasePackage(opts = {}) {
     distributionState.deliveryHistory.push({ id: `pkg_${Date.now()}`, platform: 'release-paket', kind: 'release-package', title: m.title,
       artist: m.artist, status: 'delivered', timestamp: new Date().toISOString(), deliveryId: filename, bytes: zip.size,
       durationMs: Math.round(performance.now() - startedAt) });
-    const summary = { filename, bytes: zip.size, ern: !!xml, xml, files: entries.map(e => e.name), lufs: mastered.lufs,
+    const summary = { filename, bytes: zip.size, sha256: zipSha256, cid: zipCid, ern: !!xml, xml, files: entries.map(e => e.name),
+      contents: files.list.map(f => ({ path: f.path, size: f.size, sha256: f.sha256, cid: f.cid })), lufs: mastered.lufs,
       truePeak: mastered.truePeak, targetLUFS: mastered.targetLUFS, warnings, blob: zip };
     distributionState.lastPackage = summary;
     updateDeliveryQueueUI();
@@ -14872,6 +14966,109 @@ function updateDeliveryQueueUI() {
   display.innerHTML = (last ? `<div style="color:rgba(0,255,150,1);font-weight:600;margin-bottom:4px">${xmlEsc(last.filename)} · ${(last.bytes / 1048576).toFixed(1)} MB · ${last.lufs.toFixed(1)} LUFS · ${last.truePeak.toFixed(1)} dBTP${last.ern ? ' · ERN 4.3' : ' · ohne ERN'}</div>` : '') +
     (last && last.warnings.length ? last.warnings.map(w => `<div class="export-warning" style="color:rgba(255,210,80,1);margin-bottom:2px">Hinweis: ${xmlEsc(w)}</div>`).join('') : '') +
     pkgs.slice(-5).reverse().map(d => `<div style="font-size:8px;margin:2px 0">✓ ${xmlEsc(d.deliveryId)} · ${new Date(d.timestamp).toLocaleTimeString()}</div>`).join('');
+  ipfsRenderPublish();
+}
+
+// ========== PHASE 44: AUSLIEFERUNG UEBER EIGENEN IPFS-KNOTEN ==========
+// Die App spricht nie direkt mit Kubo (RPC-API 5001 bleibt intern), sondern nur mit dem Auslieferungs-Proxy
+// (deploy/ipfs/delivery-proxy.cjs): hochladen und Pin pruefen mit Basic-Auth, lesen ueber das Gateway, optional mit Token.
+// Zugangsdaten bleiben in den Eingabefeldern; sie werden weder gespeichert noch ins Protokoll geschrieben.
+const ipfsDeliveryState = { busy: false, last: null, error: null };
+
+function ipfsEndpoint(raw) {
+  let u;
+  try { u = new URL(String(raw || '').trim()); } catch { throw new Error('Adresse des Proxys ungueltig'); }
+  const local = ['127.0.0.1', 'localhost', '[::1]'].includes(u.hostname);
+  if (u.protocol !== 'https:' && !(u.protocol === 'http:' && local)) throw new Error('Proxy nur ueber https erreichbar machen (http nur fuer 127.0.0.1 und localhost)');
+  if (u.username || u.password || u.search || u.hash) throw new Error('Adresse ohne Zugangsdaten, Parameter und Anker angeben');
+  return u.origin + u.pathname.replace(/\/+$/, '');
+}
+
+function ipfsBasicAuth(user, password) {
+  if (!user || !password) throw new Error('Benutzer und Passwort fuer den Proxy fehlen');
+  if (user.includes(':')) throw new Error('Benutzername darf keinen Doppelpunkt enthalten');
+  let s = '';
+  for (const b of new TextEncoder().encode(`${user}:${password}`)) s += String.fromCharCode(b);
+  return 'Basic ' + btoa(s);
+}
+
+// Paket hochladen, CID gegen die eigene Berechnung pruefen, Pin pruefen, ueber das Gateway zuruecklesen und SHA-256 vergleichen.
+// Liefert das Auslieferungs-Manifest (auch fuer Tests); jede Abweichung ist ein Fehler, kein Hinweis.
+async function ipfsPublishRelease(opts = {}) {
+  const pkg = distributionState.lastPackage;
+  const val = id => document.getElementById(id)?.value ?? '';
+  const say = (text, state = 'busy') => { const el = document.getElementById('ipfsPublishStatus'); if (el) { el.textContent = text; el.dataset.state = state; } };
+  if (!pkg) throw new Error('Erst ein Release-Paket erstellen');
+  if (ipfsDeliveryState.busy) throw new Error('Veroeffentlichung laeuft bereits');
+  ipfsDeliveryState.busy = true; ipfsDeliveryState.error = null; ipfsRenderPublish();
+  const startedAt = performance.now();
+  try {
+    const base = ipfsEndpoint(opts.endpoint ?? val('ipfsEndpoint'));
+    const auth = ipfsBasicAuth(String(opts.user ?? val('ipfsUser')).trim(), opts.password ?? val('ipfsPassword'));
+    const token = String(opts.gatewayToken ?? val('ipfsGatewayToken')).trim();
+    const bytes = new Uint8Array(await pkg.blob.arrayBuffer());
+    const sha256 = pkg.sha256 || await sha256Hex(bytes), cid = pkg.cid || await ipfsCidForBytes(bytes);
+    const call = async (url, init, what) => {
+      let r;
+      try { r = await fetch(url, { cache: 'no-store', credentials: 'omit', redirect: 'error', ...init }); }
+      catch (e) { throw new Error(`${what}: Proxy nicht erreichbar (${e.message})`); }
+      if (r.status === 401) throw new Error(`${what}: Anmeldung abgelehnt (HTTP 401)`);
+      if (r.status === 429) throw new Error(`${what}: zu viele Fehlversuche, spaeter erneut (HTTP 429)`);
+      if (r.status === 413) throw new Error(`${what}: Paket groesser als auf dem Proxy erlaubt (HTTP 413)`);
+      if (!r.ok) throw new Error(`${what}: HTTP ${r.status}`);
+      return r;
+    };
+
+    say(`Hochladen: ${(bytes.length / 1048576).toFixed(1)} MB ...`);
+    const form = new FormData();
+    form.append('file', new Blob([bytes], { type: 'application/zip' }), pkg.filename);
+    const added = await (await call(`${base}/api/v0/add`, { method: 'POST', body: form, headers: { Authorization: auth } }, 'Hochladen')).json();
+    if (added.Hash !== cid) throw new Error(`CID weicht ab: Knoten meldet ${added.Hash}, im Paket berechnet ${cid}`);
+
+    say('Pin pruefen ...');
+    const pins = await (await call(`${base}/api/v0/pin/ls?arg=${encodeURIComponent(cid)}`, { method: 'POST', headers: { Authorization: auth } }, 'Pin-Status')).json();
+    const pinned = pins && pins.Keys && pins.Keys[cid] ? pins.Keys[cid].Type : null;
+    if (pinned !== 'recursive') throw new Error(`Paket ist auf dem Knoten nicht gepinnt (${pinned || 'kein Pin'})`);
+
+    say('Ueber das Gateway zuruecklesen ...');
+    const gateway = `${base}/ipfs/${cid}?filename=${encodeURIComponent(pkg.filename)}`;
+    const got = new Uint8Array(await (await call(gateway, { headers: token ? { Authorization: `Bearer ${token}` } : {} }, 'Gateway')).arrayBuffer());
+    const gotSha = await sha256Hex(got);
+    if (got.length !== bytes.length || gotSha !== sha256)
+      throw new Error(`Gateway liefert andere Daten: ${got.length} Bytes, SHA-256 ${gotSha}; erwartet ${bytes.length} Bytes, SHA-256 ${sha256}`);
+
+    const manifest = { schema: 'beat-architekt/ipfs-auslieferung@1', filename: pkg.filename, size: bytes.length, sha256, cid,
+      gateway, gatewayToken: !!token, pin: pinned, verifiedAt: new Date().toISOString(), durationMs: Math.round(performance.now() - startedAt),
+      contents: pkg.contents || [] };
+    ipfsDeliveryState.last = manifest;
+    distributionState.deliveryHistory.push({ id: `ipfs_${Date.now()}`, platform: 'ipfs-eigen', kind: 'ipfs-publish', title: pkg.filename,
+      status: 'delivered', timestamp: manifest.verifiedAt, deliveryId: cid, bytes: bytes.length, durationMs: manifest.durationMs });
+    if (opts.download !== false) {
+      const url = URL.createObjectURL(new Blob([JSON.stringify(manifest, null, 2) + '\n'], { type: 'application/json' })), a = document.createElement('a');
+      a.href = url; a.download = pkg.filename.replace(/\.zip$/, '') + '.ipfs.json'; document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+    say(`Veroeffentlicht und geprueft: ${cid} (SHA-256 stimmt, Pin rekursiv, ${(manifest.durationMs / 1000).toFixed(1)} s)`, 'ok');
+    if (typeof calculateAnalytics === 'function') calculateAnalytics();
+    return manifest;
+  } catch (err) {
+    ipfsDeliveryState.error = err.message;
+    distributionState.deliveryHistory.push({ id: `ipfs_${Date.now()}`, platform: 'ipfs-eigen', kind: 'ipfs-publish', title: pkg.filename,
+      status: 'failed', timestamp: new Date().toISOString(), deliveryId: pkg.cid || pkg.filename, error: err.message,
+      durationMs: Math.round(performance.now() - startedAt) });
+    say(`Fehler: ${err.message}`, 'err');
+    throw err;
+  } finally {
+    ipfsDeliveryState.busy = false;
+    ipfsRenderPublish();
+  }
+}
+
+function ipfsRenderPublish() {
+  const btn = document.getElementById('ipfsPublishBtn'), info = document.getElementById('ipfsPackageInfo');
+  const pkg = distributionState.lastPackage;
+  if (btn) btn.disabled = !pkg || ipfsDeliveryState.busy;
+  if (info) info.textContent = pkg ? `${pkg.filename} · SHA-256 ${pkg.sha256} · CID ${pkg.cid}` : 'Erst ein Release-Paket erstellen.';
 }
 
 function initPhase30Distribution() {
@@ -15128,7 +15325,8 @@ function batchUploadTracks() {
 
 // Apply retry policy to failed deliveries
 function applyRetryPolicy() {
-  const failedDeliveries = distributionState.deliveryHistory.filter(d => d.status === 'failed' && !d.retryCount);
+  // Nur Plattformen mit Wiederholungsregel; die eigene IPFS-Auslieferung (Phase 44) wird von Hand erneut gestartet
+  const failedDeliveries = distributionState.deliveryHistory.filter(d => d.status === 'failed' && !d.retryCount && releaseSchedulingState.retryPolicies[d.platform]);
 
   if (failedDeliveries.length === 0) {
     alert('No failed deliveries to retry');
@@ -18009,6 +18207,92 @@ function initA11yPanels() {
 }
 
 window.addEventListener('load', () => setTimeout(initA11yPanels, 300));
+
+// ---------- Artwork-Galerie ----------
+// Herkunft je Bild: 'ki' nur mit Beleg in der Originaldatei (C2PA-Manifest, IPTC DigitalSourceType oder sichtbares
+// Wasserzeichen). Ohne Beleg steht "Herkunft nicht angegeben" - die Galerie behauptet nichts, was sie nicht weiss.
+// Die WebP-Dateien enthalten keine Metadaten der Quelle (EXIF, C2PA); KI-Bilder tragen XMP mit
+// Iptc4xmpExt:DigitalSourceType = trainedAlgorithmicMedia als maschinenlesbare Kennzeichnung.
+const GALLERY_ITEMS = [
+  { id: 'guestlist', title: 'Guestlist', w: 800, h: 524, origin: null,
+    alt: 'Pixel-Art: Ein Türsteher mit blauem Wolkenkopf, Terminal-Gesicht und Klemmbrett steht an der Absperrkordel; davor warten eine Flamme, ein Stein, ein Spross, ein violetter Würfel, ein Roter Panda und ein dunkler Roboter.',
+    text: 'Die Schlange vor dem Club, als Pixel-Art.' },
+  { id: 'cymatic-mandala', title: 'Cymatic Mandala', w: 1024, h: 975, origin: { generator: 'Google AI', evidence: 'IPTC DigitalSourceType trainedAlgorithmicMedia, "Made with Google AI"' },
+    alt: 'Kymatisches Mandala: ein goldenes Sterngitter aus Dreiecken im Zentrum, umhüllt von blau-orangen Wellenschleiern; links und rechts läuft eine Audio-Wellenform hinein.',
+    text: 'Schwingung wird Geometrie: Cymatic als Visual für audioreaktive Sets.' },
+  { id: 'zuerich-klubs-zvv', title: 'Zürich Klubs per ZVV', w: 1254, h: 1254, origin: null,
+    alt: 'Stilisierte Netzkarte „Zürich Klubs per ZVV“: farbige S-Bahn-Linien verbinden Klubs wie Hive, Supermarket, Club Bellevue, Kanzlei, Rote Fabrik und Dynamo mit Bahnhöfen wie Hardbrücke, Zürich HB, Bellevue, Oerlikon und Wollishofen; die Farbe zeigt den Stil (House und Deep House, Techno und Electro, Live, Bar und Lounge, Trance und Progressive).',
+    text: 'Kreative Nachtleben-Karte, keine offizielle ZVV-Karte: Linien und Lagen sind nicht verbindlich.' },
+  { id: 'platine-neon', title: 'Neon Circuit', w: 1600, h: 378, origin: { generator: 'Google Gemini', evidence: 'sichtbares Gemini-Wasserzeichen' },
+    alt: 'Nahaufnahme einer Platine: Leiterbahnen leuchten in Pink, Blau, Grün und Gelb, dazwischen orange glühende Lötpunkte.',
+    text: 'Banner für Technik und Signalfluss.' },
+  { id: 'cymatic-quantum-states', title: 'Cymatic Quantum States', w: 1365, h: 768, origin: { generator: 'Google Generative AI', evidence: 'C2PA-Manifest von Google, SynthID' },
+    alt: 'Tafel „Cymatic Quantum States“ mit acht Feldern CQS-09 bis CQS-16: Echo Super-Position, Granular Tentacle, Harmonic Merge, Decay Conflation, Recursive Glitch, Wave-Form Synthesis, Spatial Entropic Loop und Rhythm-Field Collapse, jeweils mit Visual und Wellenform.',
+    text: 'Acht Zustände für die Visual-Engine, je mit Klangbild.' },
+  { id: 'jesse-jay-mosaik', title: 'Space Night 97,5 MHz', w: 1600, h: 900, origin: { generator: 'OpenAI gpt-image', evidence: 'C2PA-Manifest von OpenAI' },
+    alt: 'DJ Jesse Jay als Figur aus Spiegelmosaik mit Kopfhörern und Brille zwischen Flightcases: links ein Funkgerät „LoRa Core TX-97.5 MHz“ und die Platte „Space Night 97,5 MHz“, rechts ein DJ-Pult mit „On Air 97,5 MHz Blue Dimension“ und Equalizer; überall das JJ-Logo.',
+    text: 'Blue Dimension auf Radio LoRa, Zürich Underground seit 1997.' },
+  { id: 'collage-schnittstelle', title: 'Schnittstelle', w: 1376, h: 768, origin: null,
+    alt: 'Collage im Rasterdruck: links Server, Platinen und ein Netzwerkgraph, in der Mitte ein leuchtender Steckverbinder, rechts Mikroskope, ein Roboterarm, ein Laborgerät und eine Kamera.',
+    text: 'Daten treffen auf Geräte: Computer Vision und Hardware-Anbindung.' },
+  { id: 'twodivision-logo', title: 'designed by TwoDivision &@®t', w: 1600, h: 533, origin: { generator: 'OpenAI gpt-image', evidence: 'C2PA-Manifest von OpenAI' },
+    alt: 'Schriftzug „designed by TwoDivision &@®t“: „TwoDivision“ in Silberlettern, die Zeichen &, @, ® und t in Gold, auf dunkelblauem Raster mit Lichtpunkten.',
+    text: 'Design-Signatur.' }
+];
+
+function galleryOriginHtml(it) {
+  return it.origin
+    ? `<span class="ai-badge" title="${collabEsc(AI_NOTICE)}">KI-generiert</span> <span>${collabEsc(it.origin.generator)} · Beleg: ${collabEsc(it.origin.evidence)}</span>`
+    : '<span class="gal-src">Herkunft nicht angegeben</span>';
+}
+
+function renderGallery() {
+  const grid = document.getElementById('galleryGrid');
+  if (!grid) return;
+  grid.innerHTML = GALLERY_ITEMS.map((it, i) => `<figure class="gal-item" data-gallery-id="${it.id}" data-ai-generated="${it.origin ? 'true' : 'unknown'}">
+      <img src="assets/galerie/${it.id}-640.webp" srcset="assets/galerie/${it.id}-640.webp 640w, assets/galerie/${it.id}.webp ${it.w}w" sizes="(max-width: 700px) 94vw, 320px"
+        width="${it.w}" height="${it.h}" loading="lazy" decoding="async"${it.w / it.h > 2 ? ' class="gal-wide"' : ''} alt="${collabEsc(it.alt)}" data-gallery-index="${i}">
+      <figcaption><span class="gal-title">${collabEsc(it.title)}</span><span>${collabEsc(it.text)}</span>
+        <span class="gal-row">${galleryOriginHtml(it)}<button type="button" class="gal-open" data-gallery-index="${i}" aria-haspopup="dialog" aria-label="Grossansicht: ${collabEsc(it.title)}">Grossansicht</button></span></figcaption>
+    </figure>`).join('');
+}
+
+let galleryIndex = 0, galleryOpener = null;
+function galleryShow(i) {
+  const n = GALLERY_ITEMS.length, it = GALLERY_ITEMS[((i % n) + n) % n];
+  galleryIndex = GALLERY_ITEMS.indexOf(it);
+  const img = document.getElementById('galleryDialogImg');
+  img.src = `assets/galerie/${it.id}.webp`; img.alt = it.alt; img.width = it.w; img.height = it.h;
+  document.getElementById('galleryDialogTitle').textContent = `${it.title} (${galleryIndex + 1} von ${n})`;
+  document.getElementById('galleryDialogText').innerHTML = `<p style="margin:0 0 6px">${collabEsc(it.text)}</p><p style="margin:0">${galleryOriginHtml(it)}</p>`;
+}
+function galleryOpen(i, opener) {
+  const dlg = document.getElementById('galleryDialog');
+  galleryOpener = opener || document.activeElement;
+  galleryShow(i);
+  if (!dlg.open) dlg.showModal();
+  document.getElementById('galleryClose').focus();
+}
+function initGallery() {
+  renderGallery();
+  const grid = document.getElementById('galleryGrid'), dlg = document.getElementById('galleryDialog');
+  if (!grid || !dlg) return;
+  grid.addEventListener('click', e => {
+    const t = e.target.closest('[data-gallery-index]');
+    if (t) galleryOpen(+t.dataset.galleryIndex, t.tagName === 'BUTTON' ? t : t.closest('figure').querySelector('.gal-open'));
+  });
+  document.getElementById('galleryPrev').addEventListener('click', () => galleryShow(galleryIndex - 1));
+  document.getElementById('galleryNext').addEventListener('click', () => galleryShow(galleryIndex + 1));
+  document.getElementById('galleryClose').addEventListener('click', () => dlg.close());
+  dlg.addEventListener('keydown', e => {
+    if (e.key === 'ArrowLeft') { e.preventDefault(); galleryShow(galleryIndex - 1); }
+    else if (e.key === 'ArrowRight') { e.preventDefault(); galleryShow(galleryIndex + 1); }
+  });
+  // Klick auf den Hintergrund schliesst; danach Fokus zurueck auf die ausloesende Schaltflaeche
+  dlg.addEventListener('click', e => { if (e.target === dlg) dlg.close(); });
+  dlg.addEventListener('close', () => { if (galleryOpener && galleryOpener.isConnected) galleryOpener.focus(); galleryOpener = null; });
+}
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', initGallery); else initGallery();
 
 // Initialize toggle buttons
 document.addEventListener('DOMContentLoaded', () => {
