@@ -1,0 +1,56 @@
+# Beat Architekt: Abnahmetests
+
+Browser-Tests (Playwright, Chromium) fuer die Demo unter `demos/beat-architekt/`. Sie pruefen gemessene Werte, nicht nur, ob Funktionen existieren: Lautheit gegen EBU Tech 3341, True Peak, Limiter, Recorder, Crossfade, KI-Mix jede exportierte Datei mit ffprobe/ffmpeg und das Release-Paket mit xmllint gegen das DDEX-ERN-4.3-Schema sowie Datenschutz, KI-Kennzeichnung und Barrierefreiheit mit axe-core.
+
+## Ausfuehren
+
+```bash
+cd demos/beat-architekt/tests
+npm ci
+npx playwright install chromium   # einmalig; in CI mit --with-deps
+npx playwright test               # alle Specs
+npx playwright test specs/07-delivery-encoder.spec.js   # einzelne Spec
+```
+
+Voraussetzungen: Node 20 oder neuer, fuer `07-delivery-encoder` zusaetzlich `ffmpeg` und `ffprobe` im PATH. Fehlt ffmpeg lokal, wird diese Spec uebersprungen; in CI (`CI=true`) ist es Pflicht. Der MP3-Test laedt lamejs von jsDelivr und braucht dafuer Netzzugang.
+
+`09-release-package` braucht fuer die Paket-Tests zusaetzlich `xmllint` (Paket `libxml2-utils`) und `python3`. Das ERN-4.3-Schema und die Allowed-Value-Sets laedt der Test zur Laufzeit von ddex.net und legt sie unter `$TMPDIR/beat-architekt-ddex-ern43` ab; sie liegen bewusst nicht im Repository, weil die DDEX-Standards unter eigener Lizenz stehen.
+
+Der Testserver (`serve.js`) liefert das Demo-Verzeichnis auf `http://127.0.0.1:8090/` aus. Der Port laesst sich mit `BA_TEST_PORT` aendern; ein bereits laufender Server wird lokal wiederverwendet.
+
+## Aufbau
+
+| Spec | Prueft |
+|---|---|
+| `01-loudness` | K-Filter-Koeffizienten, EBU 3341 Faelle 1 bis 5 bei 44,1 und 48 kHz (+/-0,1 LU), Normalisierung, Live-Meter |
+| `02-true-peak` | True-Peak-Fehler bis 20 kHz, Inter-Sample-Peaks, Export-Limiter auf -1 dBTP |
+| `03-export-worker` | Worker-Ergebnis identisch zum Haupt-Thread, Reaktionszeit der Oberflaeche, Fallback ohne Worker |
+| `04-live-meter-limiter` | Live-True-Peak (Halten, Abfall, Clipping), Live-Limiter offline und im Master-Pfad |
+| `05-master-path` | Sample-Player ueber Limiter und Meter, Master-Recorder (Worklet und ScriptProcessor), Video-Export |
+| `06-crossfade-aimix` | Crossfade-Rampe, Abbruch, MIDI im Fade, KI-Pause, Gain-Trennung, Frequenzbalance und Bass-Toleranz |
+| `07-delivery-encoder` | WAV/AIFF/MP3/Opus mit ffprobe und Rueckdecodierung, AAC-Fehlerpfad, M4A-Muxer, Export ueber die Oberflaeche |
+| `08-loudness-target` | Lautheitsziel auf 0,15 LU bei PLR 8/14/20 dB, Limiting-Grenze 12 dB, Warnungen, Anzeige in der Export-Queue |
+| `09-release-package` | ISRC, UPC/EAN-Pruefziffer, Cover (Groesse, Seitenverhaeltnis, Farbmodell), Pruefliste, ZIP mit CRC-32, SHA-256, ERN-4.3-Schema-Pruefung mit xmllint, Lautheit mit ffmpeg nachgemessen, Resampling 44,1 auf 48 kHz |
+| `10-analytics` | kein `Math.random` im Analytics-Code, leerer Zustand ohne Import, Beispiel-CSV mit unabhaengig berechneten Kennzahlen, deutsches CSV-Format, abgelehnte Zeilen, Duplikat-Schutz, Bericht-Export |
+| `11-performance` | eine `updatePerformanceMetrics`, kuenstliche Worklet-Last gegen Referenz im Haupt-Thread, UI-Last ohne Einfluss auf die Audio-Last, Long Tasks, Dropout-Zaehler, Sondenlogik mit simulierter Uhr (FIFO-Modell, 1/2/4/8 Quanten je Callback) |
+| `16-compliance-a11y` | Datenverzeichnis vollstaendig (statisch und Laufzeit), JSON-Datenexport mit Schwaerzung und Opt-in, zweistufige Loeschung inkl. IndexedDB und Loeschnachweis, KI-Kennzeichnung in Grid, Bibliothek, JSON, MIDI, Rekordbox-XML, Remix, Mix-Snapshot und M3U8, axe-core auf Seite und allen Panels, Tastaturbedienung mit Fokus-Rueckgabe, verdeckte Toggles |
+
+Jeder Test schlaegt zusaetzlich fehl, wenn auf der Seite unerwartete Fehler oder Konsolenfehler auftreten (Fixture `app` in `helpers.js`). Erwartete Fehler meldet ein Test ausdruecklich mit `app.allowErrors(/.../)`.
+
+## Grundsaetze
+
+- Ein Worker, keine automatischen Wiederholungen: Die Tests messen Zeitverlaeufe; ein roter Test ist ein Befund.
+- Toleranzen stammen aus Normen (EBU 3341: +/-0,1 LU) oder aus dokumentierten Eigenschaften (MP3-Encoderverzoegerung 1105 Samples, Dither hoechstens 1,6 LSB).
+- Neue Phasen bringen ihre Abnahmekriterien als Spec in diesem Verzeichnis mit.
+
+## CI-Artefakte
+
+Der Workflow `.github/workflows/beat-architekt-tests.yml` laedt je Lauf hoch (Actions-Seite des Laufs, Abschnitt "Artifacts"):
+
+| Artefakt | Wann | Inhalt | Aufbewahrung |
+| --- | --- | --- | --- |
+| `beat-architekt-demo-<sha>` | nur bei gruenem Lauf | `index.html`, `assets/`, `docs/`, `BUILD-INFO.txt` (Commit, Lauf, SHA-256 je Datei) | 30 Tage |
+| `beat-architekt-release-paket-beispiel-<sha>` | nur bei gruenem Lauf | Release-Paket (ZIP) aus `09-release-package`, ERN-XML schema-geprueft | 30 Tage |
+| `beat-architekt-testbericht-<run>-<versuch>` | immer | Playwright-HTML-Bericht, `reports/junit.xml`, Testausgaben | 14 Tage |
+
+Die Job-Zusammenfassung zeigt die Testzahlen aus dem JUnit-Bericht und die Namen der Artefakte. Pruefen eines heruntergeladenen Demo-Pakets: im entpackten Ordner `grep -E '^[0-9a-f]{64}' BUILD-INFO.txt | sha256sum -c`.

@@ -1,0 +1,134 @@
+name: Beat Architekt Tests
+
+# Phase 36: Browser-Abnahmetests der Beat-Architekt-Demo (Playwright + Chromium, ffmpeg fuer die Format-Pruefung, xmllint fuer DDEX ERN 4.3).
+# Laeuft nur, wenn sich die Demo, ihre Tests oder dieser Workflow aendern.
+on:
+  pull_request:
+    branches:
+      - main
+    paths:
+      - 'demos/beat-architekt/**'
+      - '.github/workflows/beat-architekt-tests.yml'
+  push:
+    branches:
+      - main
+    paths:
+      - 'demos/beat-architekt/**'
+      - '.github/workflows/beat-architekt-tests.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: beat-architekt-tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Beat Architekt (Chromium)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: demos/beat-architekt/tests
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: demos/beat-architekt/tests/package-lock.json
+
+      - name: ffmpeg und xmllint installieren
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg libxml2-utils
+
+      - name: Abhaengigkeiten installieren
+        run: npm ci
+
+      - name: Chromium installieren
+        run: npx playwright install --with-deps chromium
+
+      - name: Tests
+        run: npx playwright test
+        env:
+          CI: 'true'
+
+      # Artefakte: Testbericht immer, Demo und Beispiel-Release-Paket nur nach gruenem Lauf
+      - name: Demo-Paket zusammenstellen
+        if: success()
+        working-directory: demos/beat-architekt
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/beat-architekt-demo"
+          mkdir -p "$out"
+          cp index.html "$out/"
+          cp -r assets docs "$out/"
+          {
+            echo "Beat Architekt Demo"
+            echo "Commit:      $GITHUB_SHA"
+            echo "Ref:         $GITHUB_REF"
+            echo "Workflow:    $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+            echo "Erstellt:    $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+            echo "Tests:       alle Playwright-Abnahmetests bestanden"
+            echo
+            echo "SHA-256"
+            (cd "$out" && find . -type f ! -name BUILD-INFO.txt -print0 | sort -z | xargs -0 sha256sum)
+          } > "$out/BUILD-INFO.txt"
+          echo "SHORT_SHA=${GITHUB_SHA::8}" >> "$GITHUB_ENV"
+
+      - name: Demo hochladen
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: beat-architekt-demo-${{ env.SHORT_SHA }}
+          path: ${{ runner.temp }}/beat-architekt-demo
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Beispiel-Release-Paket hochladen
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: beat-architekt-release-paket-beispiel-${{ env.SHORT_SHA }}
+          path: demos/beat-architekt/tests/test-results/**/036000291452_CHJJY2600038.zip
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Testbericht hochladen
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: beat-architekt-testbericht-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            demos/beat-architekt/tests/playwright-report
+            demos/beat-architekt/tests/reports
+            demos/beat-architekt/tests/test-results
+          if-no-files-found: warn
+          retention-days: 14
+
+      - name: Zusammenfassung
+        if: always()
+        run: |
+          f=reports/junit.xml
+          {
+            echo "### Beat Architekt: Abnahmetests"
+            if [ -f "$f" ]; then
+              tests=$(grep -o 'tests="[0-9]*"' "$f" | head -1 | tr -dc 0-9)
+              failures=$(grep -o 'failures="[0-9]*"' "$f" | head -1 | tr -dc 0-9)
+              skipped=$(grep -o 'skipped="[0-9]*"' "$f" | head -1 | tr -dc 0-9)
+              errors=$(grep -o 'errors="[0-9]*"' "$f" | head -1 | tr -dc 0-9)
+              echo "| Tests | Fehlgeschlagen | Fehler | Uebersprungen |"
+              echo "| --- | --- | --- | --- |"
+              echo "| ${tests:-0} | ${failures:-0} | ${errors:-0} | ${skipped:-0} |"
+            else
+              echo "Kein JUnit-Bericht gefunden (Lauf vor den Tests abgebrochen)."
+            fi
+            echo
+            echo "Artefakte dieses Laufs:"
+            if [ "${{ job.status }}" = "success" ]; then
+              echo "- \`beat-architekt-demo-${SHORT_SHA}\`: index.html, Assets, Doku, BUILD-INFO.txt mit SHA-256"
+              echo "- \`beat-architekt-release-paket-beispiel-${SHORT_SHA}\`: Release-Paket aus dem ERN-4.3-Test (schema-geprueft)"
+            fi
+            echo "- \`beat-architekt-testbericht-${{ github.run_id }}-${{ github.run_attempt }}\`: Playwright-HTML-Bericht, JUnit-XML, Testausgaben"
+          } >> "$GITHUB_STEP_SUMMARY"
