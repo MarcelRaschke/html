@@ -618,6 +618,7 @@ body::before {
   .feature-grid { grid-template-columns: 1fr; }
   .ba-grid { min-width: 600px; }
 }
+  #beatGrid.collab-readonly .ba-cell { cursor: not-allowed; }
 /* Phase 45: KI-Kennzeichnung (EU AI Act Art. 50) und Fokusindikator */
 .ai-badge{display:inline-block;padding:1px 6px;border:1px solid rgba(255,204,0,0.6);border-radius:3px;background:rgba(255,204,0,0.12);color:#ffd84d;font-size:9px;font-weight:600;letter-spacing:0.02em;white-space:nowrap}
 .ai-badge[hidden]{display:none}
@@ -1654,6 +1655,9 @@ const DATA_REGISTRY = {
     { key: 'phase34Setlist', purpose: 'Letzte KI-Setlist', category: 'Inhalt, KI-generiert', secret: false },
     { key: PRIVACY_LOG_KEY, purpose: 'Loeschnachweis (Zeitpunkt und Umfang, keine Inhalte)', category: 'Nachweis', secret: false, retainedAfterDelete: true }
   ],
+  sessionStorage: [
+    { key: 'baCollabIds', purpose: 'Technische Client-ID je Live-Raum (zufaellig, kein Name); gilt nur fuer diesen Tab und endet mit ihm', category: 'Technisch', secret: false }
+  ],
   indexedDB: [
     { name: DB_NAME, stores: [
       { name: STORE_NAME, purpose: 'Pattern-Bibliothek inkl. Herkunftsnachweis KI' },
@@ -1662,9 +1666,10 @@ const DATA_REGISTRY = {
   ],
   transfers: [
     { recipient: 'Anthropic PBC (api.anthropic.com, USA)', data: 'Prompt-Text; beim Remix zusaetzlich das aktuelle Pattern', trigger: 'Nur bei Klick auf Generate bzw. Remix und nur mit eigenem API-Schluessel', legalBasis: 'Art. 6 Abs. 1 lit. b DSGVO / Art. 31 Abs. 1 revDSG (Anfrage der Person)', thirdCountry: 'USA (Art. 44 ff. DSGVO / Art. 16 revDSG beachten)' },
+    { recipient: 'Andere Tabs dieses Browsers (BroadcastChannel, gleiche Origin)', data: 'Live-Raum: Anzeigename, Rolle, Grid-Aenderungen, Tempo, Swing, KI-Herkunft des Patterns, Kommentare', trigger: 'Nur nach Erstellen oder Betreten eines Live-Raums', legalBasis: 'keine Uebermittlung an Dritte; die Daten verlassen den Browser nicht', thirdCountry: 'keine' },
     { recipient: 'Google Firebase (eigenes Projekt der Person)', data: 'Pattern-Daten', trigger: 'Nur bei aktiviertem Cloud Sync mit eigener Konfiguration', legalBasis: 'Art. 6 Abs. 1 lit. b DSGVO / Art. 31 Abs. 1 revDSG', thirdCountry: 'abhaengig von der Projektregion', note: 'Daten im eigenen Firebase-Projekt werden durch die lokale Loeschung nicht entfernt.' }
   ],
-  notStored: ['Cookies', 'sessionStorage', 'Cache Storage', 'Tracking oder Analyse durch Dritte']
+  notStored: ['Cookies', 'Cache Storage', 'Tracking oder Analyse durch Dritte']
 };
 
 function privacyRegisteredKeys() {
@@ -1698,6 +1703,13 @@ async function privacyCollect({ includeSecrets = false } = {}) {
     }
     return { key: entry.key, purpose: entry.purpose, category: entry.category, secret: entry.secret, present: raw !== null, bytes: raw === null ? 0 : raw.length, value };
   });
+  const sessionEntries = DATA_REGISTRY.sessionStorage.map(entry => {
+    let raw = null;
+    try { raw = sessionStorage.getItem(entry.key); } catch (e) { /* Speicher gesperrt */ }
+    let value = raw;
+    if (raw !== null) { try { value = JSON.parse(raw); } catch (e) { value = raw; } }
+    return { key: entry.key, purpose: entry.purpose, category: entry.category, secret: entry.secret, present: raw !== null, bytes: raw === null ? 0 : raw.length, value };
+  });
   let foreignKeys = [];
   try { foreignKeys = Object.keys(localStorage).filter(k => !registered.has(k)).sort(); } catch (e) { /* Speicher gesperrt */ }
   const indexed = [];
@@ -1716,6 +1728,7 @@ async function privacyCollect({ includeSecrets = false } = {}) {
     scope: 'Alle Daten, die Beat Architekt in diesem Browser speichert (Art. 15 und 20 DSGVO / Art. 25 und 28 revDSG)',
     secretsIncluded: !!includeSecrets,
     localStorage: localEntries,
+    sessionStorage: sessionEntries,
     indexedDB: indexed,
     foreignLocalStorageKeys: foreignKeys,
     transfers: DATA_REGISTRY.transfers,
@@ -1771,6 +1784,16 @@ async function privacyDelete({ reload = true } = {}) {
       }
     } catch (e) { /* Speicher gesperrt */ }
   }
+  // Live-Raum verlassen und Raum-ID aus der Adresse nehmen: sonst tritt die Seite nach dem Neuladen
+  // automatisch wieder bei und schreibt die Client-ID erneut
+  try { if (typeof collabLeaveRoom === 'function') collabLeaveRoom(false); } catch (e) { /* Raum bereits geschlossen */ }
+  try { if (/#raum=/i.test(location.hash)) history.replaceState(null, '', location.pathname + location.search); } catch (e) { /* ohne History-API */ }
+  const removedSession = [];
+  for (const entry of DATA_REGISTRY.sessionStorage) {
+    try {
+      if (sessionStorage.getItem(entry.key) !== null) { sessionStorage.removeItem(entry.key); removedSession.push(entry.key); }
+    } catch (e) { /* Speicher gesperrt */ }
+  }
   try { if (db) db.close(); } catch (e) { /* bereits geschlossen */ }
   db = null;
   const databases = [];
@@ -1778,6 +1801,7 @@ async function privacyDelete({ reload = true } = {}) {
   const log = {
     deletedAt: new Date().toISOString(),
     localStorageKeys: removed,
+    sessionStorageKeys: removedSession,
     indexedDB: databases,
     complete: databases.every(d => d.deleted),
     note: 'Daten in einem eigenen Firebase-Projekt muessen dort geloescht werden.'
@@ -5626,9 +5650,18 @@ function toggleCell(track, step, cell) {
 function setBPM(val) {
   bpm = parseInt(val);
   document.getElementById('bpmDisplay').textContent = val;
-  updateSchedulerCache(); // Recompute step duration when BPM changes
   pushUndoState('Change BPM');
-  if (isPlaying) { clearInterval(intervalId); startSequencer(); }
+  applySequencerTiming();
+}
+
+// Tempo/Swing neu berechnen und einen laufenden Sequencer mit den neuen Werten neu starten.
+// startSequencer() haelt die Schrittdauer in einer Konstanten und beendet die vorherige Schleife selbst.
+// Gemeinsamer Weg fuer lokale Regler und Aenderungen aus dem Live-Raum (Phase 41).
+function applySequencerTiming() {
+  updateSchedulerCache();
+  if (!isPlaying) return;
+  clearInterval(intervalId);
+  startSequencer();
 }
 
 function togglePlay() {
@@ -10951,8 +10984,20 @@ function pushUndoState(label = 'Edit') {
   }
 }
 
+// Gleicher Zustand wie ein Schnappschuss? (Bezeichnung und Zeitstempel zaehlen nicht)
+function undoSameState(s, cur) {
+  return s.bpm === cur.bpm && s.steps === cur.steps && s.swing === cur.swing &&
+    JSON.stringify(s.grid) === JSON.stringify(cur.grid) && JSON.stringify(s.provenance || null) === JSON.stringify(cur.provenance || null);
+}
+
 function undo() {
   if (undoStack.length === 0) return;
+  // Die meisten Aktionen legen den Zustand nach der Aenderung ab: oben liegt dann der aktuelle Zustand.
+  // Ihn zurueckzuholen aendert nichts (erstes Undo blieb wirkungslos); deshalb solche Eintraege ueberspringen.
+  const now = { grid, bpm, steps: STEPS, swing: swingAmount, provenance: gridProvenance };
+  // Der unterste Eintrag bleibt als Ausgangspunkt erhalten, auch wenn er dem aktuellen Zustand entspricht.
+  while (undoStack.length > 1 && undoSameState(undoStack[undoStack.length - 1], now)) undoStack.pop();
+  if (undoSameState(undoStack[undoStack.length - 1], now)) return;
 
   const currentState = {
     label: 'Redo',
@@ -13158,7 +13203,7 @@ function toggleVideoExportVisualizer(analyzer) {
 
 <!-- Phase 33: Collaboration Panel -->
 <div id="collaborationPanel" style="position:fixed;bottom:440px;right:20px;width:420px;background:var(--bg-card);border:1px solid rgba(200,100,255,0.3);border-radius:12px;padding:16px;box-shadow:0 20px 60px rgba(0,0,0,0.5);z-index:900;max-height:calc(100vh - 460px);overflow-y:auto;display:none">
-  <div style="font-size:13px;font-weight:700;color:rgba(200,100,255,1);margin-bottom:12px">👥 Phase 33: Collaboration & Multi-User Workspaces</div>
+  <div style="font-size:13px;font-weight:700;color:rgba(200,100,255,1);margin-bottom:12px">👥 Kollaboration (Phase 33 / 41)</div>
 
   <!-- Workspace Selector -->
   <div style="margin-bottom:16px;padding:12px;background:rgba(200,100,255,0.1);border-radius:8px">
@@ -13171,13 +13216,21 @@ function toggleVideoExportVisualizer(analyzer) {
     </div>
   </div>
 
-  <!-- User Presence -->
+  <!-- Phase 41: Live-Raum ueber Tabs -->
   <div style="margin-bottom:16px;padding:12px;background:rgba(200,100,255,0.1);border-radius:8px">
-    <div style="font-size:11px;font-weight:600;color:var(--text-secondary);text-transform:uppercase;margin-bottom:8px">👥 User Presence</div>
-    <div id="presenceList" style="font-size:10px;color:var(--text-secondary);max-height:120px;overflow-y:auto">
-      <div style="color:rgba(100,200,100,1)">● You (online)</div>
+    <div style="font-size:11px;font-weight:600;color:var(--text-secondary);text-transform:uppercase;margin-bottom:6px">Live-Raum (Phase 41, Tabs dieses Browsers)</div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:6px">
+      <input id="collabName" placeholder="Dein Name" maxlength="40" value="" style="padding:6px;background:var(--bg-input);border:1px solid var(--border);color:var(--text);border-radius:4px;font-size:10px" oninput="collabRoom.name = this.value.trim() || 'Gast'">
+      <button id="collabCreateBtn" onclick="collabCreateRoom(document.getElementById('collabName').value.trim() || 'Gast')" style="padding:6px;border-radius:4px;cursor:pointer;font-size:10px;font-weight:600;background:rgba(200,100,255,0.2);border:1px solid rgba(200,100,255,0.5);color:#e0b3ff">Raum erstellen</button>
+      <input id="collabRoomInput" placeholder="BA-XXXX-XXXX-XXXX" maxlength="17" style="padding:6px;background:var(--bg-input);border:1px solid var(--border);color:var(--text);border-radius:4px;font-size:10px;font-family:monospace">
+      <button id="collabJoinBtn" onclick="try { collabJoinRoom(document.getElementById('collabRoomInput').value, document.getElementById('collabName').value.trim() || 'Gast'); } catch (e) { collabSetNotice(e.message); }" style="padding:6px;border-radius:4px;cursor:pointer;font-size:10px;font-weight:600;background:rgba(100,200,100,0.2);border:1px solid rgba(100,200,100,0.5);color:rgba(100,200,100,1)">Beitreten</button>
     </div>
-    <button onclick="joinSession('current_user', 'You')" style="width:100%;margin-top:8px;padding:6px;background:rgba(100,200,100,0.2);border:1px solid rgba(100,200,100,0.5);color:rgba(100,200,100,1);border-radius:4px;cursor:pointer;font-size:10px;font-weight:600">Join Collaboration Session</button>
+    <div style="font-size:10px;margin-bottom:4px">Raumcode: <span id="collabRoomCode" style="font-family:monospace;user-select:all">–</span>
+      <button onclick="collabLeaveRoom()" style="float:right;padding:6px;border-radius:4px;cursor:pointer;font-size:10px;font-weight:600;background:rgba(255,100,100,0.12);border:1px solid rgba(255,100,100,0.4);color:rgba(255,130,130,1)">Verlassen</button></div>
+    <div id="collabStatus" style="font-size:9px;color:var(--text-secondary);margin-bottom:4px">Kein Raum</div>
+    <div id="collabNotice" style="font-size:9px;color:rgba(255,210,80,1);margin-bottom:4px"></div>
+    <div id="presenceList" style="font-size:10px;color:var(--text-secondary);max-height:120px;overflow-y:auto"><div>Nicht verbunden</div></div>
+    <div style="font-size:8px;color:var(--text-secondary);margin-top:6px">Neue Teilnehmer sind Viewer, bis Besitzer oder Admin eine Rolle vergibt. Uebertragung nur zwischen Tabs desselben Browsers; Geraete-uebergreifend folgt in Stufe 2.</div>
   </div>
 
   <!-- Version Control -->
@@ -13198,7 +13251,7 @@ function toggleVideoExportVisualizer(analyzer) {
   <div style="margin-bottom:16px;padding:12px;background:rgba(200,100,255,0.1);border-radius:8px">
     <div style="font-size:11px;font-weight:600;color:var(--text-secondary);text-transform:uppercase;margin-bottom:8px">💬 Comments</div>
     <textarea id="commentInput" placeholder="Add a comment..." style="width:100%;padding:6px;background:var(--bg-input);border:1px solid var(--border);color:var(--text);border-radius:4px;font-size:10px;resize:vertical;height:60px"></textarea>
-    <button onclick="addComment('current_track', document.getElementById('commentInput').value, 'You'); document.getElementById('commentInput').value='';" style="width:100%;margin-top:8px;padding:6px;background:rgba(100,150,255,0.2);border:1px solid rgba(100,150,255,0.5);color:#a8c4ff;border-radius:4px;cursor:pointer;font-size:10px;font-weight:600">📝 Add Comment</button>
+    <button id="collabCommentBtn" onclick="collabAddComment(document.getElementById('commentInput').value); document.getElementById('commentInput').value='';" style="width:100%;margin-top:8px;padding:6px;background:rgba(100,150,255,0.2);border:1px solid rgba(100,150,255,0.5);color:#a8c4ff;border-radius:4px;cursor:pointer;font-size:10px;font-weight:600">📝 Add Comment</button>
     <div id="commentsList" style="font-size:9px;color:var(--text-secondary);margin-top:8px;max-height:100px;overflow-y:auto">
       No comments yet
     </div>
@@ -16330,6 +16383,540 @@ function initPhase33Collaboration() {
   console.log('✓ Phase 33 Collaboration initialized');
 }
 
+// === PHASE 41: KOLLABORATION UEBER TABS (STUFE 1: BROADCASTCHANNEL) ===
+// Gemeinsames Dokument aus Registern (Schluessel -> Wert). Jedes Feld jedes Steps ist ein eigenes Register,
+// dazu Tempo, Laenge, Swing, KI-Herkunft des Patterns, Raum-Besitzer, Mitglieder-Rollen und Kommentare. Konflikte loest
+// "letzter Schreiber gewinnt" nach Lamport-Uhr, bei Gleichstand nach Client-ID: alle Instanzen, die dieselben
+// Operationen gesehen haben, haben denselben Zustand, egal in welcher Reihenfolge sie eintrafen.
+// Gleichzeitige Aenderungen an verschiedenen Feldern desselben Steps bleiben beide erhalten.
+// Rollen aus Phase 33 gelten fuer jede empfangene Operation, nicht nur fuer die eigene Oberflaeche.
+// Stufe 2 (Yjs-Dokument ueber WebSocket-Relay hinter Reverse Proxy mit Anmeldung) ersetzt nur den Transport.
+
+const COLLAB_FIELDS = { a: 'active', v: 'velocity', p: 'pan' };
+const COLLAB_DEFAULT_STEP = { active: false, velocity: 1.0, pan: 0 };
+const COLLAB_PRESENCE_TIMEOUT_MS = 5000;
+const COLLAB_HELLO_RETRY_MS = 2000;
+
+// --- Dokument (rein, ohne DOM; auch fuer Stufe 2 wiederverwendbar) ---
+// regs: Gewinner je Schluessel { v, l, c, g }. members: alle angenommenen Rollenvergaben je Client
+// (nicht nur die aktuelle), origins: die letzte Fassung jedes Kommentars durch seinen Autor.
+// Jede Operation verweist mit g = [l, c] auf die Rollenvergabe, auf die sich der Schreiber stuetzt.
+// Geprueft wird gegen genau diese Vergabe, nicht gegen die aktuelle Rolle: Die Entscheidung haengt nur
+// von unveraenderlichen Daten ab und ist damit unabhaengig von Reihenfolge und spaeteren Rollenwechseln.
+// Ohne g gilt die Rolle Viewer (endgueltig); eine spaetere Befoerderung macht eine unberechtigte
+// Operation nicht nachtraeglich gueltig. Fehlt die referenzierte Vergabe noch, bleibt die Operation vorgemerkt.
+// Grenze von Stufe 1: l, c und g sind Angaben des Absenders; alle Tabs gehoeren demselben Browser.
+// Stufe 2 muss Rollen serverseitig pruefen.
+function collabCreateDoc() { return { regs: new Map(), pending: [], members: new Map(), origins: new Map() }; }
+
+// Gewinnt Operation a gegen Register b?
+function collabBeats(a, b) { return !b || a.l > b.l || (a.l === b.l && a.c > b.c); }
+
+// aktuelle Rolle (Anzeige und lokale Pruefung vor dem Senden)
+function collabRoleOf(doc, clientId) {
+  const owner = doc.regs.get('room:owner');
+  if (owner && owner.v === clientId) return 'owner';
+  const m = doc.regs.get('member:' + clientId);
+  return m && m.v && m.v.role ? m.v.role : 'viewer';
+}
+
+function collabRolePermits(role, permission) {
+  const perms = (typeof collaborationState !== 'undefined' && collaborationState.roles[role]) || [];
+  return perms.includes(permission);
+}
+
+function collabCan(doc, clientId, permission) { return collabRolePermits(collabRoleOf(doc, clientId), permission); }
+
+// Vergabe, auf die sich eine neue eigene Operation stuetzt
+function collabGrantRef(doc, clientId) {
+  const m = doc.regs.get('member:' + clientId);
+  return m ? [m.l, m.c] : null;
+}
+
+// Rolle, mit der eine Operation geschrieben wurde: 'owner', Rolle aus der referenzierten Vergabe,
+// 'viewer' ohne Vergabe, oder 'later', wenn Besitzer oder Vergabe noch unbekannt sind
+function collabRoleForOp(doc, op) {
+  const owner = doc.regs.get('room:owner');
+  if (!owner) return 'later';
+  if (owner.v === op.c) return 'owner';
+  if (op.g == null) return 'viewer';
+  if (!Array.isArray(op.g) || typeof op.g[0] !== 'number' || typeof op.g[1] !== 'string') return null;
+  const hist = doc.members.get(op.c);
+  const grant = hist && hist.get(op.g[0] + '|' + op.g[1]);
+  if (!grant) return 'later';
+  return grant.v && grant.v.role;
+}
+
+function collabCheck(doc, op, permission) {
+  const role = collabRoleForOp(doc, op);
+  if (role === 'later') return 'later';
+  return !!role && collabRolePermits(role, permission);
+}
+
+// KI-Herkunft im Raum: null (vom Menschen) oder ein Herkunftsnachweis wie aus aiProvenance()
+function collabValidProvenance(v) {
+  if (v === null) return true;
+  if (!v || typeof v !== 'object' || Array.isArray(v) || v.aiGenerated !== true) return false;
+  if (typeof v.generator !== 'string' || typeof v.method !== 'string' || typeof v.notice !== 'string') return false;
+  try { return JSON.stringify(v).length <= 4000; } catch (e) { return false; }
+}
+
+// Darf der Absender diese Operation schreiben? Rueckgabe: true, false oder 'later'
+function collabAuthorize(doc, op) {
+  const k = op.k;
+  if (k === 'm:prov' && !collabValidProvenance(op.v)) return false;
+  if (k === 'room:owner') return !doc.regs.has('room:owner') && op.v === op.c ? true : false;
+  if (k.startsWith('member:')) {
+    const owner = doc.regs.get('room:owner');
+    if (!owner) return 'later';
+    if (!op.v || !['admin', 'editor', 'viewer'].includes(op.v.role) || k === 'member:' + owner.v) return false;
+    return op.c === owner.v ? true : collabCheck(doc, op, 'admin');
+  }
+  if (k.startsWith('s:') || k.startsWith('m:')) return collabCheck(doc, op, 'edit');
+  if (k.startsWith('c:')) {
+    if (!op.v || typeof op.v.text !== 'string' || op.v.text.length > 2000) return false;
+    const may = collabCheck(doc, op, 'comment');
+    if (may !== true) return may;
+    const origin = doc.origins.get(k);
+    // eigener Kommentar (kein fremder unter demselben Schluessel)
+    if (op.v.author === op.c) return !origin || origin.c === op.c;
+    // Erledigt-Markierung durch Besitzer/Admin: Text und Autor wie im Original
+    if (!origin) return 'later';
+    const admin = collabCheck(doc, op, 'admin');
+    if (admin !== true) return admin;
+    return origin.v.text === op.v.text && origin.v.author === op.v.author;
+  }
+  return false;
+}
+
+// Operationen einmischen (vorgemerkte werden jedes Mal mitgeprueft); Rueckgabe: geaenderte Schluessel,
+// abgelehnte Operationen, Zahl der vorgemerkten
+function collabMerge(doc, ops) {
+  const changed = new Set(), rejected = [];
+  const order = op => (op && op.k === 'room:owner' ? 0 : op && typeof op.k === 'string' && op.k.startsWith('member:') ? 1 : 2);
+  let queue = [...ops, ...doc.pending].sort((a, b) => order(a) - order(b) || ((a && a.l) || 0) - ((b && b.l) || 0));
+  doc.pending = [];
+  for (let pass = 0; pass < 6 && queue.length; pass++) {
+    const retry = []; let unlocked = false;
+    for (const op of queue) {
+      if (!op || typeof op.k !== 'string' || typeof op.l !== 'number' || typeof op.c !== 'string') { rejected.push({ op, reason: 'ungueltig' }); continue; }
+      const auth = collabAuthorize(doc, op);
+      if (auth === 'later') { retry.push(op); continue; }
+      if (auth !== true) { rejected.push({ op, reason: 'keine Berechtigung' }); continue; }
+      const rec = { v: op.v, l: op.l, c: op.c, g: op.g == null ? null : op.g };
+      if (op.k === 'room:owner') unlocked = true;
+      if (op.k.startsWith('member:')) {
+        const id = op.k.slice(7);
+        if (!doc.members.has(id)) doc.members.set(id, new Map());
+        const hist = doc.members.get(id), hk = op.l + '|' + op.c;
+        if (!hist.has(hk)) { hist.set(hk, rec); unlocked = true; }
+      }
+      if (op.k.startsWith('c:') && op.v.author === op.c && collabBeats(op, doc.origins.get(op.k))) { doc.origins.set(op.k, rec); unlocked = true; }
+      if (collabBeats(op, doc.regs.get(op.k))) { doc.regs.set(op.k, rec); changed.add(op.k); }
+    }
+    queue = retry;
+    if (!unlocked) break;
+  }
+  // was noch von einer unbekannten Vergabe abhaengt, bleibt vorgemerkt
+  doc.pending = queue;
+  if (doc.pending.length > 5000) doc.pending.splice(0, doc.pending.length - 5000);
+  return { changed, rejected, pending: queue.length };
+}
+
+// Vorgemerkte Operationen erneut pruefen
+function collabRetryPending(doc) { return collabMerge(doc, []); }
+
+// Raumzustand fuer Beitretende: Gewinner, alle Rollenvergaben und die Kommentar-Originale,
+// damit jede Operation beim Empfaenger gegen dieselbe Vergabe geprueft werden kann
+function collabDocOps(doc) {
+  const out = [], seen = new Set();
+  const add = (k, r) => { const id = k + '|' + r.l + '|' + r.c; if (seen.has(id)) return; seen.add(id); out.push({ k, v: r.v, l: r.l, c: r.c, ...(r.g ? { g: r.g } : {}) }); };
+  for (const [id, hist] of doc.members) for (const r of hist.values()) add('member:' + id, r);
+  for (const [k, r] of doc.origins) add(k, r);
+  for (const [k, r] of doc.regs) add(k, r);
+  return out;
+}
+
+// --- Zustand der Instanz ---
+let collabRoom = {
+  active: false, roomId: null, clientId: null, nonce: null, name: 'Gast', channel: null,
+  doc: collabCreateDoc(), lamport: 0, synced: false, peers: new Map(), log: [], notice: '', suspended: null,
+  tickTimer: null, presenceTimer: null, cursor: null, applying: false
+};
+
+function collabNewId() { return (crypto.randomUUID ? crypto.randomUUID() : Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, '0')).join('')); }
+function collabNewRoomId() { const b = crypto.getRandomValues(new Uint8Array(6)); const h = Array.from(b, x => x.toString(16).padStart(2, '0')).join('').toUpperCase(); return `BA-${h.slice(0, 4)}-${h.slice(4, 8)}-${h.slice(8)}`; }
+function collabMyRole() { return collabRoom.active ? collabRoleOf(collabRoom.doc, collabRoom.clientId) : null; }
+function collabLog(text) { collabRoom.log.push({ t: Date.now(), text }); if (collabRoom.log.length > 50) collabRoom.log.shift(); }
+
+function collabSend(msg) { if (collabRoom.channel) collabRoom.channel.postMessage({ ...msg, room: collabRoom.roomId, from: collabRoom.clientId, nonce: collabRoom.nonce }); }
+
+function collabLocalOps(entries) {
+  const g = collabGrantRef(collabRoom.doc, collabRoom.clientId);
+  const ops = entries.map(([k, v]) => ({ k, v, l: ++collabRoom.lamport, c: collabRoom.clientId, ...(g ? { g } : {}) }));
+  const res = collabMerge(collabRoom.doc, ops);
+  if (res.changed.size) collabSend({ t: 'ops', ops: ops.filter(o => res.changed.has(o.k)) });
+  // eine eigene Rollenvergabe kann vorgemerkte Operationen anderer freigeben: ins Grid uebernehmen
+  const own = new Set(ops.map(o => o.k));
+  if (collabRoom.synced && [...res.changed].some(k => !own.has(k) && (k.startsWith('s:') || k.startsWith('m:')))) collabApplyDocToApp();
+  return res;
+}
+
+// --- Abgleich Grid <-> Dokument ---
+const collabStepKey = (track, i, f) => `s:${track}:${i}:${f}`;
+
+function collabDocStep(track, i) {
+  const out = { ...COLLAB_DEFAULT_STEP };
+  for (const [f, name] of Object.entries(COLLAB_FIELDS)) { const r = collabRoom.doc.regs.get(collabStepKey(track, i, f)); if (r) out[name] = r.v; }
+  return out;
+}
+
+const collabSameValue = (a, b) => a === b || (typeof a === 'object' && typeof b === 'object' && JSON.stringify(a) === JSON.stringify(b));
+
+// Lokale Aenderungen finden (egal ueber welchen Weg: Klick, Menue, Undo, Pattern laden, Generator)
+function collabDiffLocal() {
+  const entries = [], regs = collabRoom.doc.regs;
+  for (const t of TRACKS) for (let i = 0; i < STEPS; i++) {
+    const cell = grid[t.key] && grid[t.key][i]; if (!cell) continue;
+    const doc = collabDocStep(t.key, i);
+    for (const [f, name] of Object.entries(COLLAB_FIELDS)) {
+      const val = name === 'active' ? !!cell[name] : Number(cell[name] ?? COLLAB_DEFAULT_STEP[name]);
+      if (val !== doc[name]) entries.push([collabStepKey(t.key, i, f), val]);
+    }
+  }
+  // KI-Herkunft gehoert zum Pattern: Kennzeichnung (Badge, Speichern, Exporte) bleibt im Raum erhalten
+  const meta = { 'm:bpm': Number(bpm), 'm:steps': Number(STEPS), 'm:swing': Number(swingAmount), 'm:prov': gridProvenance ? { ...gridProvenance } : null };
+  for (const [k, v] of Object.entries(meta)) { const r = regs.get(k); if (!r || !collabSameValue(r.v, v)) entries.push([k, v]); }
+  return entries;
+}
+
+// Undo/Redo-Schnappschuesse enthalten das ganze Grid. Ohne Anpassung wuerde Undo die inzwischen uebernommenen
+// Aenderungen anderer zuruecknehmen und diese Ruecknahme als eigene Bearbeitung senden. Deshalb werden die
+// uebernommenen Felder in jeden Schnappschuss geschrieben: Undo nimmt dann nur eigene Aenderungen zurueck.
+// Bei geaenderter Laenge (anderes Grid-Format) und beim Beitritt (fremdes Pattern) wird der Verlauf verworfen.
+function collabRebaseHistory(cells, meta, reset) {
+  // der Stapel haelt den Zustand nach jeder Aenderung (wie 'Initial state' beim Start): neuer Ausgangspunkt
+  if (reset) { undoStack = []; redoStack = []; pushUndoState('Raumzustand'); return; }
+  for (const s of [...undoStack, ...redoStack]) {
+    if (!s || !s.grid || s.steps !== STEPS) continue;
+    for (const [track, i, fields] of cells) { const row = s.grid[track]; if (row && row[i]) Object.assign(row[i], fields); }
+    for (const [k, v] of Object.entries(meta)) s[k] = k === 'provenance' && v ? { ...v } : v;
+  }
+}
+
+// Dokument in die App uebernehmen (nur Grid, Tempo, Laenge, Swing, KI-Herkunft; keine Undo-Eintraege)
+function collabApplyDocToApp() {
+  const regs = collabRoom.doc.regs;
+  collabRoom.applying = true;
+  try {
+    const stepsBefore = STEPS;
+    const steps = regs.get('m:steps');
+    if (steps && steps.v !== STEPS && steps.v >= STEPS_MIN && steps.v <= STEPS_MAX) { STEPS = steps.v; stepLength = steps.v; initGrid(); const sel = document.getElementById('stepLengthSelect'); if (sel) sel.value = STEPS; renderState.gridCells.clear(); }
+    let full = false;
+    const cells = [], meta = {};
+    for (const t of TRACKS) {
+      if (!grid[t.key] || grid[t.key].length !== STEPS) { grid[t.key] = Array.from({ length: STEPS }, () => ({ ...COLLAB_DEFAULT_STEP })); full = true; }
+      for (let i = 0; i < STEPS; i++) {
+        const d = collabDocStep(t.key, i), c = grid[t.key][i];
+        const fields = {};
+        for (const name of Object.values(COLLAB_FIELDS)) if (c[name] !== d[name]) fields[name] = d[name];
+        if (Object.keys(fields).length) { Object.assign(c, fields); cells.push([t.key, i, fields]); if (!full) markGridDirty(t.key, i); }
+      }
+    }
+    if (full || renderState.gridCells.size === 0) renderGrid(true);
+    let timing = false;
+    const b = regs.get('m:bpm');
+    if (b && b.v !== bpm) { bpm = b.v; meta.bpm = bpm; const s = document.getElementById('bpmSlider'), d = document.getElementById('bpmDisplay'); if (s) s.value = bpm; if (d) d.textContent = bpm; timing = true; }
+    const sw = regs.get('m:swing');
+    if (sw && sw.v !== swingAmount) { swingAmount = sw.v; meta.swing = swingAmount; const s = document.getElementById('swingSlider'), d = document.getElementById('swingDisplay'); if (s) s.value = swingAmount; if (d) d.textContent = swingAmount + '%'; timing = true; }
+    // wie eine lokale Aenderung: Cache neu, laufender Sequencer uebernimmt Tempo und Swing sofort
+    if (timing) applySequencerTiming();
+    const prov = regs.get('m:prov');
+    if (prov && collabValidProvenance(prov.v) && !collabSameValue(prov.v, gridProvenance)) { setGridProvenance(prov.v); meta.provenance = prov.v; }
+    // Undo/Redo nur fuer eigene Aenderungen: uebernommene Aenderungen anderer in alle Schnappschuesse einarbeiten
+    collabRebaseHistory(cells, meta, STEPS !== stepsBefore);
+  } finally { collabRoom.applying = false; }
+}
+
+// Taktgeber: lokale Aenderungen senden; als Viewer zuruecksetzen statt senden
+function collabTick() {
+  if (!collabRoom.active || !collabRoom.synced) return;
+  const entries = collabDiffLocal();
+  if (!entries.length) return;
+  if (!collabCan(collabRoom.doc, collabRoom.clientId, 'edit')) {
+    collabApplyDocToApp();
+    collabSetNotice(`Nur Lesen: Rolle ${collabRoleLabel(collabMyRole())} darf das Pattern nicht aendern`);
+    return;
+  }
+  collabLocalOps(entries);
+  collabRenderPanel();
+}
+
+function collabSetNotice(text) { collabRoom.notice = text; collabLog(text); collabRenderPanel(); }
+const collabRoleLabel = r => ({ owner: 'Besitzer', admin: 'Admin', editor: 'Bearbeiter', viewer: 'Viewer' }[r] || r);
+
+// --- Empfang ---
+function collabOnMessage(e) {
+  const m = e.data, R = collabRoom;
+  if (!R.active || !m || m.room !== R.roomId || typeof m.from !== 'string') return;
+  if (m.from === R.clientId) {
+    // derselbe Client in zwei Tabs (dupliziertes Tab mit kopiertem sessionStorage): der spaetere wechselt die ID.
+    // Jede Nachricht des frueheren Tabs loest das aus; der fruehere antwortet auf ein hello sofort mit 'clash'.
+    if (m.nonce !== R.nonce) {
+      if (R.nonce > m.nonce) collabChangeClientId();
+      else if (m.t === 'hello') collabSend({ t: 'clash' });
+    }
+    return;
+  }
+  if (Array.isArray(m.ops)) for (const op of m.ops) if (op && typeof op.l === 'number') R.lamport = Math.max(R.lamport, op.l);
+  if (m.t === 'hello') {
+    collabTouchPeer(m.from, m.name, null);
+    // nur wer den Raumzustand hat, antwortet; ein frisch geladener, leerer Tab gaebe sonst ein leeres Pattern weiter
+    if (R.synced) collabSend({ t: 'state', to: m.from, ops: collabDocOps(R.doc) });
+    collabSendPresence();
+  } else if (m.t === 'state' || m.t === 'ops') {
+    if (m.t === 'state' && m.to !== R.clientId) return;
+    // eigene, noch nicht gesendete Aenderungen zuerst festhalten; sonst ueberschriebe die Uebernahme sie
+    if (R.synced) collabTick();
+    collabIngest(m.ops || []);
+    if (m.t === 'state' && !R.synced) {
+      R.synced = true; R.notice = '';
+      collabApplyDocToApp();
+      // lokaler Verlauf gehoert zum vorherigen Pattern; Undo darf den Raum nicht damit ueberschreiben
+      collabRebaseHistory(null, null, true);
+      collabLog('Raumzustand uebernommen');
+    }
+  } else if (m.t === 'presence') {
+    collabTouchPeer(m.from, m.name, m.cursor);
+  } else if (m.t === 'bye') {
+    R.peers.delete(m.from); collabRenderCursors();
+  }
+  collabRenderPanel();
+}
+
+function collabChangeClientId() {
+  const R = collabRoom;
+  R.clientId = collabNewId();
+  let ids = {}; try { ids = JSON.parse(sessionStorage.getItem('baCollabIds') || '{}'); } catch (e) {}
+  try { ids[R.roomId] = R.clientId; sessionStorage.setItem('baCollabIds', JSON.stringify(ids)); } catch (e) {}
+  collabLog('Client-ID gewechselt (doppeltes Tab)');
+  // Zustand mit der neuen ID neu anfordern
+  R.synced = false;
+  collabSendHello();
+}
+
+function collabIngest(ops) {
+  const R = collabRoom;
+  const res = collabMerge(R.doc, ops);
+  if (res.rejected.length) collabLog(`${res.rejected.length} Operation(en) abgelehnt: ${res.rejected[0].reason}`);
+  if (R.synced && [...res.changed].some(k => k.startsWith('s:') || k.startsWith('m:'))) collabApplyDocToApp();
+  return res;
+}
+
+function collabTouchPeer(id, name, cursor) {
+  const p = collabRoom.peers.get(id) || {};
+  collabRoom.peers.set(id, { ...p, name: String(name || 'Gast').slice(0, 40), cursor: cursor || null, seen: Date.now() });
+  collabRenderCursors();
+}
+
+function collabSendHello() { collabRoom.lastHello = Date.now(); collabSend({ t: 'hello', name: collabRoom.name }); }
+
+function collabSendPresence() { collabSend({ t: 'presence', name: collabRoom.name, cursor: collabRoom.cursor }); }
+
+function collabPresenceTick() {
+  if (!collabRoom.active) return;
+  collabSendPresence();
+  // noch ohne Raumzustand: Anfrage wiederholen. Sonst bliebe ein Beitretender haengen, wenn der einzige
+  // synchrone Teilnehmer beim ersten hello nicht empfangsbereit war (z. B. im Back-Forward-Cache)
+  if (!collabRoom.synced && Date.now() - (collabRoom.lastHello || 0) >= COLLAB_HELLO_RETRY_MS) collabSendHello();
+  const now = Date.now();
+  let gone = false;
+  for (const [id, p] of collabRoom.peers) if (now - p.seen > COLLAB_PRESENCE_TIMEOUT_MS) { collabRoom.peers.delete(id); gone = true; }
+  if (gone) collabRenderCursors();
+  collabRenderPanel();
+}
+
+// --- Raum oeffnen, beitreten, verlassen ---
+// resume: Rueckkehr aus dem Back-Forward-Cache; Dokument, Uhr, Client-ID und Nonce bleiben erhalten
+function collabOpenChannel(roomId, resume = false) {
+  const R = collabRoom;
+  if (typeof BroadcastChannel === 'undefined') throw new Error('BroadcastChannel fehlt in diesem Browser');
+  R.roomId = roomId; R.active = true; R.peers = new Map(); R.notice = ''; R.suspended = null;
+  if (!resume) {
+    R.doc = collabCreateDoc(); R.lamport = 0;
+    R.nonce = Date.now() + Math.random();
+    let ids = {}; try { ids = JSON.parse(sessionStorage.getItem('baCollabIds') || '{}'); } catch (e) {}
+    R.clientId = ids[roomId] || collabNewId();
+    try { ids[roomId] = R.clientId; sessionStorage.setItem('baCollabIds', JSON.stringify(ids)); } catch (e) {}
+  }
+  R.channel = new BroadcastChannel('beat-architekt-collab:' + roomId);
+  R.channel.onmessage = collabOnMessage;
+  clearInterval(R.tickTimer); clearInterval(R.presenceTimer);
+  R.tickTimer = setInterval(collabTick, 60);
+  R.presenceTimer = setInterval(collabPresenceTick, 1000);
+  try { history.replaceState(null, '', '#raum=' + roomId); } catch (e) {}
+}
+
+function collabCreateRoom(name) {
+  collabLeaveRoom();
+  if (name) collabRoom.name = String(name).slice(0, 40);
+  collabOpenChannel(collabNewRoomId());
+  const R = collabRoom;
+  R.synced = true;
+  collabLocalOps([['room:owner', R.clientId]]);
+  collabLocalOps(collabDiffLocal());
+  collabLog(`Raum ${R.roomId} erstellt`);
+  collabSendPresence();
+  collabRenderPanel();
+  return R.roomId;
+}
+
+function collabJoinRoom(roomId, name) {
+  const id = String(roomId || '').trim().toUpperCase();
+  if (!/^BA-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}$/.test(id)) throw new Error('Raumcode hat das Format BA-XXXX-XXXX-XXXX');
+  collabLeaveRoom();
+  if (name) collabRoom.name = String(name).slice(0, 40);
+  collabOpenChannel(id);
+  collabRoom.synced = false;
+  collabSendHello();
+  collabLog(`Raum ${id} beigetreten, warte auf Zustand`);
+  setTimeout(() => { if (collabRoom.active && collabRoom.roomId === id && !collabRoom.synced) collabSetNotice('Niemand im Raum antwortet; Pattern bleibt lokal, bis ein Teilnehmer erscheint'); }, 1500);
+  collabRenderPanel();
+  return id;
+}
+
+function collabLeaveRoom(keepAddress = false) {
+  const R = collabRoom;
+  if (!keepAddress) R.suspended = null;
+  if (!R.active) return;
+  collabSend({ t: 'bye' });
+  clearInterval(R.tickTimer); clearInterval(R.presenceTimer);
+  try { R.channel.close(); } catch (e) {}
+  Object.assign(R, { active: false, channel: null, roomId: null, synced: false, peers: new Map(), notice: '' });
+  if (!keepAddress) try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {}
+  collabRenderCursors();
+  collabRenderPanel();
+}
+
+// Rolle vergeben (nur Besitzer/Admin; Pruefung beim Empfang in jeder Instanz)
+function collabSetRole(clientId, role) {
+  if (!collabRoom.active) return false;
+  if (!collabCan(collabRoom.doc, collabRoom.clientId, 'admin')) { collabSetNotice('Nur Besitzer oder Admin vergeben Rollen'); return false; }
+  const name = (collabRoom.peers.get(clientId) || {}).name || 'Gast';
+  const res = collabLocalOps([['member:' + clientId, { role, name }]]);
+  if (res.changed.size) { collabIngest([]); collabLog(`${name}: Rolle ${collabRoleLabel(role)}`); }
+  collabRenderPanel();
+  return res.changed.size > 0;
+}
+
+// Kommentare: im Raum ueber das Dokument, sonst lokal wie in Phase 33
+function collabAddComment(text, elementId = 'pattern') {
+  const t = String(text || '').trim();
+  if (!t) return null;
+  if (!collabRoom.active) return addComment(elementId, t, 'You');
+  if (!collabCan(collabRoom.doc, collabRoom.clientId, 'comment')) { collabSetNotice('Diese Rolle darf nicht kommentieren'); return null; }
+  const id = collabNewId().slice(0, 12);
+  collabLocalOps([['c:' + id, { id, text: t.slice(0, 2000), elementId, author: collabRoom.clientId, name: collabRoom.name, ts: Date.now(), resolved: false }]]);
+  collabRenderPanel();
+  return id;
+}
+
+function collabResolveComment(id) {
+  const r = collabRoom.doc.regs.get('c:' + id);
+  if (!r) return false;
+  return collabLocalOps([['c:' + id, { ...r.v, resolved: true }]]).changed.size > 0;
+}
+
+function collabComments() {
+  return [...collabRoom.doc.regs.entries()].filter(([k]) => k.startsWith('c:')).map(([, r]) => r.v).sort((a, b) => a.ts - b.ts || a.id.localeCompare(b.id));
+}
+
+// --- Darstellung ---
+const collabEsc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const COLLAB_COLORS = ['#ff33aa', '#00e5ff', '#ffd000', '#00ff96', '#aa66ff', '#ff8a3d'];
+const collabColor = id => COLLAB_COLORS[[...String(id)].reduce((s, ch) => (s * 31 + ch.charCodeAt(0)) >>> 0, 7) % COLLAB_COLORS.length];
+
+function collabRenderCursors() {
+  document.querySelectorAll('.ba-cell.collab-remote').forEach(el => { el.classList.remove('collab-remote'); el.style.outline = ''; el.title = ''; });
+  const bg = document.getElementById('beatGrid');
+  if (bg) bg.classList.toggle('collab-readonly', collabRoom.active && collabRoom.synced && !collabCan(collabRoom.doc, collabRoom.clientId, 'edit'));
+  if (!collabRoom.active) return;
+  for (const [id, p] of collabRoom.peers) {
+    if (!p.cursor) continue;
+    const el = document.querySelector(`.ba-cell[data-track="${CSS.escape(p.cursor.track)}"][data-step="${Number(p.cursor.step)}"]`);
+    if (el) { el.classList.add('collab-remote'); el.style.outline = `2px solid ${collabColor(id)}`; el.title = p.name; }
+  }
+}
+
+function collabRenderPanel() {
+  const R = collabRoom, status = document.getElementById('collabStatus');
+  if (!status) return;
+  const role = collabMyRole();
+  status.textContent = !R.active ? 'Kein Raum' :
+    `Raum ${R.roomId} · ${R.name} · Rolle ${collabRoleLabel(role)} · ${R.peers.size + 1} im Raum · ${R.synced ? 'synchron' : 'warte auf Zustand'}`;
+  const roomEl = document.getElementById('collabRoomCode'); if (roomEl) roomEl.textContent = R.active ? R.roomId : '–';
+  const notice = document.getElementById('collabNotice'); if (notice) notice.textContent = R.notice || '';
+  const canAdmin = R.active && collabCan(R.doc, R.clientId, 'admin');
+  const list = document.getElementById('presenceList');
+  if (list) {
+    const rows = R.active ? [`<div style="color:${collabColor(R.clientId)}">● ${collabEsc(R.name)} (du, ${collabRoleLabel(role)})</div>`] : ['<div>Nicht verbunden</div>'];
+    for (const [id, p] of R.peers) {
+      const r = collabRoleOf(R.doc, id);
+      const sel = canAdmin && r !== 'owner'
+        ? ` <select data-collab-role="${collabEsc(id)}" onchange="collabSetRole(this.dataset.collabRole, this.value)" style="font-size:9px">${['viewer', 'editor', 'admin'].map(x => `<option value="${x}"${x === r ? ' selected' : ''}>${collabRoleLabel(x)}</option>`).join('')}</select>`
+        : ` (${collabRoleLabel(r)})`;
+      rows.push(`<div style="color:${collabColor(id)};margin-top:2px">● ${collabEsc(p.name)}${sel}${p.cursor ? ` · ${collabEsc(p.cursor.track)} ${Number(p.cursor.step) + 1}` : ''}</div>`);
+    }
+    list.innerHTML = rows.join('');
+  }
+  const cl = document.getElementById('commentsList');
+  if (cl && R.active) {
+    const cs = collabComments();
+    cl.innerHTML = cs.length ? cs.map(c => `<div style="margin:3px 0;${c.resolved ? 'opacity:0.5;text-decoration:line-through' : ''}"><span style="color:${collabColor(c.author)}">${collabEsc(c.name)}</span>: ${collabEsc(c.text)}${!c.resolved && (c.author === R.clientId || canAdmin) ? ` <a href="#" onclick="collabResolveComment('${collabEsc(c.id)}');return false" style="font-size:8px">erledigt</a>` : ''}</div>`).join('') : 'Noch keine Kommentare';
+  }
+  collabRenderCursors();
+}
+
+// Back-Forward-Cache: beim Verlassen abmelden und Kanal schliessen (sonst verpasste Nachrichten und
+// gesperrter Cache), den Raum aber merken; bei der Rueckkehr mit demselben Dokument und derselben ID wieder
+// eintreten und den Zustand der anderen anfordern (was inzwischen geschah, kommt per LWW dazu)
+function collabSuspendRoom() {
+  const R = collabRoom;
+  if (!R.active) return;
+  const suspended = { roomId: R.roomId, synced: R.synced };
+  collabLeaveRoom(true);
+  R.suspended = suspended;
+}
+
+function collabResumeRoom() {
+  const R = collabRoom, s = R.suspended;
+  if (!s || R.active) return false;
+  collabOpenChannel(s.roomId, true);
+  R.synced = s.synced;
+  collabSendHello();
+  collabSendPresence();
+  collabLog(`Raum ${s.roomId} nach Rueckkehr wieder verbunden`);
+  collabRenderPanel();
+  return true;
+}
+
+function initPhase41Collaboration() {
+  const bg = document.getElementById('beatGrid');
+  if (bg) {
+    bg.addEventListener('mouseover', e => {
+      const c = e.target.closest && e.target.closest('.ba-cell');
+      if (!c || !collabRoom.active) return;
+      collabRoom.cursor = { track: c.dataset.track, step: Number(c.dataset.step) };
+      collabSendPresence();
+    });
+  }
+  window.addEventListener('pagehide', e => { if (e.persisted) collabSuspendRoom(); else collabLeaveRoom(true); });
+  window.addEventListener('pageshow', e => { if (e.persisted) collabResumeRoom(); });
+  const m = /#raum=(BA-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4})/i.exec(location.hash);
+  if (m) { try { collabJoinRoom(m[1]); } catch (e) { console.warn('Raum aus Adresse:', e.message); } }
+  collabRenderPanel();
+}
+
 // === PHASE 34: SETLIST INTELLIGENCE & REKORDBOX BRIDGE ===
 
 let setlistState = {
@@ -16621,6 +17208,7 @@ async function renderPrivacyPanel() {
     [store, purpose, category, status].forEach(v => tr.appendChild(privacyEl('td', v, 'padding:3px;color:var(--text-secondary);vertical-align:top;word-break:break-word')));
   };
   data.localStorage.forEach(e => row(`localStorage: ${e.key}`, e.purpose, e.category + (e.secret ? ' (geheim)' : ''), e.present ? `gespeichert, ${e.bytes} Zeichen` : 'leer'));
+  data.sessionStorage.forEach(e => row(`sessionStorage: ${e.key}`, e.purpose, e.category, e.present ? `gespeichert, ${e.bytes} Zeichen` : 'leer'));
   data.indexedDB.forEach(d => d.stores.forEach(s => row(`IndexedDB: ${d.name}/${s.name}`, s.purpose, 'Inhalt', s.available ? `${s.count} Eintraege` : 'nicht verfuegbar')));
   inv.appendChild(table);
   inv.appendChild(privacyEl('div', `Nicht verwendet: ${data.notStored.join(', ')}.`, 'margin-top:6px;color:var(--text-secondary)'));
@@ -16864,6 +17452,7 @@ document.addEventListener('DOMContentLoaded', () => {
   initPhase31Performance();
   initPhase32Analytics();
   initPhase33Collaboration();
+  initPhase41Collaboration();
   initPhase34Setlist();
 
   // Distribution toggle button (Phase 30.3)
@@ -17056,7 +17645,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const collaborationToggleBtn = document.createElement('button');
   collaborationToggleBtn.id = 'phase33CollaborationToggleBtn';
   collaborationToggleBtn.textContent = '👥';
-  collaborationToggleBtn.title = 'Collaboration & Multi-User Workspaces (Phase 33)';
+  collaborationToggleBtn.title = 'Kollaboration: Live-Raum ueber Tabs (Phase 41)';
   collaborationToggleBtn.style.cssText = `
     position: fixed;
     bottom: 380px;

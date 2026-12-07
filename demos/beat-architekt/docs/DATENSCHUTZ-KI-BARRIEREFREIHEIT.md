@@ -24,16 +24,18 @@ Massgeblich ist die Konstante `DATA_REGISTRY` in `index.html`. Der Test prueft, 
 | localStorage | `collaborationActivityLog` | Aktivitaetsprotokoll (Name, Zeitpunkt, Aktion) | Protokoll, personenbezogen |
 | localStorage | `phase34Setlist` | letzte KI-Setlist | Inhalt, KI-generiert |
 | localStorage | `beatArchitekt.privacyLog` | Loeschnachweis ohne Inhalte | Nachweis |
+| sessionStorage | `baCollabIds` | Technische Client-ID je Live-Raum (Phase 41), zufaellig, endet mit dem Tab | Technisch |
 | IndexedDB `iVDJBeatArchitekt` | `patterns` | Pattern-Bibliothek inkl. KI-Herkunft | Inhalt |
 | IndexedDB `iVDJBeatArchitekt` | `automation` | Automationskurven, Modulationsmatrix | Inhalt |
 
-Nicht verwendet: Cookies, `sessionStorage`, Cache Storage, Tracking oder Analyse durch Dritte (statisch geprueft).
+Nicht verwendet: Cookies, Cache Storage, Tracking oder Analyse durch Dritte (statisch geprueft).
 
 ### 1.2 Uebermittlungen an Dritte
 
 | Empfaenger | Daten | Ausloeser |
 |---|---|---|
 | Anthropic PBC (`api.anthropic.com`, USA) | Prompt-Text, beim Remix zusaetzlich das aktuelle Pattern | nur Klick auf Generate bzw. Remix, nur mit eigenem API-Schluessel |
+| Andere Tabs dieses Browsers (BroadcastChannel, gleiche Origin) | Live-Raum: Anzeigename, Rolle, Grid-Aenderungen, Tempo, Swing, KI-Herkunft des Patterns, Kommentare | nur nach Erstellen oder Betreten eines Live-Raums; verlaesst den Browser nicht |
 | Google Firebase (eigenes Projekt) | Pattern-Daten | nur bei aktiviertem Cloud Sync mit eigener Konfiguration |
 
 Drittlanduebermittlung in die USA: Art. 44 ff. DSGVO bzw. Art. 16 revDSG sind von der verantwortlichen Stelle zu pruefen. Daten im eigenen Firebase-Projekt werden durch die lokale Loeschung nicht entfernt.
@@ -43,6 +45,7 @@ Drittlanduebermittlung in die USA: Art. 44 ff. DSGVO bzw. Art. 16 revDSG sind vo
 Panel "Datenschutz & KI-Transparenz" (Schild-Symbol, rechte Leiste), Schaltflaeche "Alle Daten als JSON exportieren". Datei `beat-architekt-datenexport-JJJJ-MM-TT.json`, Schema `beat-architekt/datenexport@1`:
 
 - `localStorage[]`: je registriertem Schluessel Zweck, Kategorie, `present`, Laenge und Wert (JSON-Werte geparst).
+- `sessionStorage[]`: wie `localStorage[]`, fuer den aktuellen Tab.
 - `indexedDB[].stores[]`: alle Datensaetze je Store mit Anzahl.
 - `foreignLocalStorageKeys`: Schluessel anderer Anwendungen derselben Origin (nur Namen, keine Werte).
 - `transfers`, `notStored`, `aiTransparency` (Systeme und Herkunft des aktuellen Patterns).
@@ -53,7 +56,7 @@ Zugangsdaten werden standardmaessig geschwaerzt (`[geschwaerzt: N Zeichen]`). Im
 
 Schaltflaeche "Alle lokalen Daten loeschen", zweistufig im Panel (kein Browser-Dialog). Ablauf von `privacyDelete()`:
 
-1. Alle registrierten localStorage-Schluessel entfernen; fremde Schluessel derselben Origin bleiben unberuehrt.
+1. Alle registrierten localStorage-Schluessel entfernen; fremde Schluessel derselben Origin bleiben unberuehrt. Einen offenen Live-Raum verlassen und die Raum-ID aus der Adresse nehmen (sonst tritt die Seite nach dem Neuladen wieder bei), dann die registrierten sessionStorage-Schluessel dieses Tabs entfernen.
 2. IndexedDB-Verbindung schliessen und `iVDJBeatArchitekt` mit `indexedDB.deleteDatabase` loeschen. Offene Verbindungen in anderen Tabs blockieren das; der Nachweis vermerkt dann `blocked`/`deleted: false` und `complete: false`.
 3. Loeschnachweis `beatArchitekt.privacyLog` schreiben: Zeitpunkt, entfernte Schluessel, Ergebnis je Datenbank, keine Inhalte.
 4. Seite neu laden, damit kein Zustand im Speicher zurueckgeschrieben wird.
