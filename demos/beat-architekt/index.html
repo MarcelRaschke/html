@@ -623,6 +623,23 @@ body::before {
 .ai-badge{display:inline-block;padding:1px 6px;border:1px solid rgba(255,204,0,0.6);border-radius:3px;background:rgba(255,204,0,0.12);color:#ffd84d;font-size:9px;font-weight:600;letter-spacing:0.02em;white-space:nowrap}
 .ai-badge[hidden]{display:none}
 [role="dialog"]:focus{outline:2px solid var(--cyan);outline-offset:2px}
+/* Artwork-Galerie: Herkunft je Bild sichtbar, Grossansicht als modaler Dialog */
+.gal-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:16px;margin-top:16px}
+.gal-item{margin:0;background:var(--bg-card);border:1px solid var(--border);border-radius:14px;overflow:hidden;display:flex;flex-direction:column}
+.gal-item img{width:100%;height:190px;object-fit:cover;display:block;cursor:zoom-in;background:#05080d}
+.gal-item img.gal-wide{object-fit:contain}
+.gal-item figcaption{padding:10px 12px 12px;font-size:11px;color:var(--text-secondary);line-height:1.5;display:flex;flex-direction:column;gap:6px;flex:1}
+.gal-item .gal-title{color:var(--text);font-weight:600;font-size:12px}
+.gal-src{display:inline-block;padding:1px 6px;border:1px solid var(--border);border-radius:3px;font-size:9px;white-space:nowrap}
+.gal-row{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:auto}
+.gal-open{margin-left:auto;padding:4px 10px;background:rgba(0,240,255,0.08);border:1px solid rgba(0,240,255,0.45);color:var(--cyan);border-radius:4px;font-size:10px;cursor:pointer}
+#galleryDialog{max-width:min(1200px,94vw);width:94vw;padding:0;background:#05080d;color:var(--text);border:1px solid var(--border);border-radius:12px}
+#galleryDialog::backdrop{background:rgba(0,0,0,0.85)}
+#galleryDialog img{display:block;width:auto;height:auto;max-width:100%;max-height:72vh;margin:0 auto;background:#000}
+#galleryDialog .gal-dlg-body{padding:12px 16px;font-size:12px;color:var(--text-secondary);line-height:1.6}
+#galleryDialog h2{margin:0 0 4px;font-size:15px;color:var(--text)}
+#galleryDialog .gal-dlg-nav{display:flex;gap:8px;justify-content:flex-end;padding:0 16px 14px}
+#galleryDialog .gal-dlg-nav button{padding:6px 12px;background:var(--bg-card);border:1px solid var(--border);color:var(--text);border-radius:4px;cursor:pointer;font-size:11px}
 button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
 @media (prefers-reduced-motion: reduce){*,::before,::after{animation-duration:0.01ms!important;animation-iteration-count:1!important;transition-duration:0.01ms!important;scroll-behavior:auto!important}}
 </style>
@@ -759,6 +776,25 @@ button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-vis
         </figcaption>
       </figure>
     </div>
+
+    <!-- ARTWORK-GALERIE -->
+    <section aria-labelledby="galleryHeading" style="margin-top:32px">
+      <h2 class="section-title" id="galleryHeading" style="margin-top:0">Artwork-Galerie</h2>
+      <p style="font-size:12px;color:var(--text-secondary);margin:6px 0 0;line-height:1.6">Visuals rund um Blue Dimension und Zürich Underground. Jedes Bild nennt seine Herkunft: <span class="ai-badge">KI-generiert</span> steht dort, wo die Originaldatei einen Herkunftsnachweis (C2PA, IPTC) oder ein sichtbares Wasserzeichen trägt (EU AI Act Art. 50).</p>
+      <div class="gal-grid" id="galleryGrid"></div>
+    </section>
+    <dialog id="galleryDialog" aria-labelledby="galleryDialogTitle">
+      <img id="galleryDialogImg" src="assets/galerie/guestlist.webp" alt="">
+      <div class="gal-dlg-body">
+        <h2 id="galleryDialogTitle">Artwork</h2>
+        <div id="galleryDialogText"></div>
+      </div>
+      <div class="gal-dlg-nav">
+        <button type="button" id="galleryPrev"><span aria-hidden="true">←</span> Vorheriges Bild</button>
+        <button type="button" id="galleryNext">Nächstes Bild <span aria-hidden="true">→</span></button>
+        <button type="button" id="galleryClose">Schliessen</button>
+      </div>
+    </dialog>
   </div>
 
   <!-- FEATURES PANEL -->
@@ -17362,6 +17398,92 @@ function initA11yPanels() {
 }
 
 window.addEventListener('load', () => setTimeout(initA11yPanels, 300));
+
+// ---------- Artwork-Galerie ----------
+// Herkunft je Bild: 'ki' nur mit Beleg in der Originaldatei (C2PA-Manifest, IPTC DigitalSourceType oder sichtbares
+// Wasserzeichen). Ohne Beleg steht "Herkunft nicht angegeben" - die Galerie behauptet nichts, was sie nicht weiss.
+// Die WebP-Dateien enthalten keine Metadaten der Quelle (EXIF, C2PA); KI-Bilder tragen XMP mit
+// Iptc4xmpExt:DigitalSourceType = trainedAlgorithmicMedia als maschinenlesbare Kennzeichnung.
+const GALLERY_ITEMS = [
+  { id: 'guestlist', title: 'Guestlist', w: 800, h: 524, origin: null,
+    alt: 'Pixel-Art: Ein Türsteher mit blauem Wolkenkopf, Terminal-Gesicht und Klemmbrett steht an der Absperrkordel; davor warten eine Flamme, ein Stein, ein Spross, ein violetter Würfel, ein Roter Panda und ein dunkler Roboter.',
+    text: 'Die Schlange vor dem Club, als Pixel-Art.' },
+  { id: 'cymatic-mandala', title: 'Cymatic Mandala', w: 1024, h: 975, origin: { generator: 'Google AI', evidence: 'IPTC DigitalSourceType trainedAlgorithmicMedia, "Made with Google AI"' },
+    alt: 'Kymatisches Mandala: ein goldenes Sterngitter aus Dreiecken im Zentrum, umhüllt von blau-orangen Wellenschleiern; links und rechts läuft eine Audio-Wellenform hinein.',
+    text: 'Schwingung wird Geometrie: Cymatic als Visual für audioreaktive Sets.' },
+  { id: 'zuerich-klubs-zvv', title: 'Zürich Klubs per ZVV', w: 1254, h: 1254, origin: null,
+    alt: 'Stilisierte Netzkarte „Zürich Klubs per ZVV“: farbige S-Bahn-Linien verbinden Klubs wie Hive, Supermarket, Club Bellevue, Kanzlei, Rote Fabrik und Dynamo mit Bahnhöfen wie Hardbrücke, Zürich HB, Bellevue, Oerlikon und Wollishofen; die Farbe zeigt den Stil (House und Deep House, Techno und Electro, Live, Bar und Lounge, Trance und Progressive).',
+    text: 'Kreative Nachtleben-Karte, keine offizielle ZVV-Karte: Linien und Lagen sind nicht verbindlich.' },
+  { id: 'platine-neon', title: 'Neon Circuit', w: 1600, h: 378, origin: { generator: 'Google Gemini', evidence: 'sichtbares Gemini-Wasserzeichen' },
+    alt: 'Nahaufnahme einer Platine: Leiterbahnen leuchten in Pink, Blau, Grün und Gelb, dazwischen orange glühende Lötpunkte.',
+    text: 'Banner für Technik und Signalfluss.' },
+  { id: 'cymatic-quantum-states', title: 'Cymatic Quantum States', w: 1365, h: 768, origin: { generator: 'Google Generative AI', evidence: 'C2PA-Manifest von Google, SynthID' },
+    alt: 'Tafel „Cymatic Quantum States“ mit acht Feldern CQS-09 bis CQS-16: Echo Super-Position, Granular Tentacle, Harmonic Merge, Decay Conflation, Recursive Glitch, Wave-Form Synthesis, Spatial Entropic Loop und Rhythm-Field Collapse, jeweils mit Visual und Wellenform.',
+    text: 'Acht Zustände für die Visual-Engine, je mit Klangbild.' },
+  { id: 'jesse-jay-mosaik', title: 'Space Night 97,5 MHz', w: 1600, h: 900, origin: { generator: 'OpenAI gpt-image', evidence: 'C2PA-Manifest von OpenAI' },
+    alt: 'DJ Jesse Jay als Figur aus Spiegelmosaik mit Kopfhörern und Brille zwischen Flightcases: links ein Funkgerät „LoRa Core TX-97.5 MHz“ und die Platte „Space Night 97,5 MHz“, rechts ein DJ-Pult mit „On Air 97,5 MHz Blue Dimension“ und Equalizer; überall das JJ-Logo.',
+    text: 'Blue Dimension auf Radio LoRa, Zürich Underground seit 1997.' },
+  { id: 'collage-schnittstelle', title: 'Schnittstelle', w: 1376, h: 768, origin: null,
+    alt: 'Collage im Rasterdruck: links Server, Platinen und ein Netzwerkgraph, in der Mitte ein leuchtender Steckverbinder, rechts Mikroskope, ein Roboterarm, ein Laborgerät und eine Kamera.',
+    text: 'Daten treffen auf Geräte: Computer Vision und Hardware-Anbindung.' },
+  { id: 'twodivision-logo', title: 'designed by TwoDivision &@®t', w: 1600, h: 533, origin: { generator: 'OpenAI gpt-image', evidence: 'C2PA-Manifest von OpenAI' },
+    alt: 'Schriftzug „designed by TwoDivision &@®t“: „TwoDivision“ in Silberlettern, die Zeichen &, @, ® und t in Gold, auf dunkelblauem Raster mit Lichtpunkten.',
+    text: 'Design-Signatur.' }
+];
+
+function galleryOriginHtml(it) {
+  return it.origin
+    ? `<span class="ai-badge" title="${collabEsc(AI_NOTICE)}">KI-generiert</span> <span>${collabEsc(it.origin.generator)} · Beleg: ${collabEsc(it.origin.evidence)}</span>`
+    : '<span class="gal-src">Herkunft nicht angegeben</span>';
+}
+
+function renderGallery() {
+  const grid = document.getElementById('galleryGrid');
+  if (!grid) return;
+  grid.innerHTML = GALLERY_ITEMS.map((it, i) => `<figure class="gal-item" data-gallery-id="${it.id}" data-ai-generated="${it.origin ? 'true' : 'unknown'}">
+      <img src="assets/galerie/${it.id}-640.webp" srcset="assets/galerie/${it.id}-640.webp 640w, assets/galerie/${it.id}.webp ${it.w}w" sizes="(max-width: 700px) 94vw, 320px"
+        width="${it.w}" height="${it.h}" loading="lazy" decoding="async"${it.w / it.h > 2 ? ' class="gal-wide"' : ''} alt="${collabEsc(it.alt)}" data-gallery-index="${i}">
+      <figcaption><span class="gal-title">${collabEsc(it.title)}</span><span>${collabEsc(it.text)}</span>
+        <span class="gal-row">${galleryOriginHtml(it)}<button type="button" class="gal-open" data-gallery-index="${i}" aria-haspopup="dialog" aria-label="Grossansicht: ${collabEsc(it.title)}">Grossansicht</button></span></figcaption>
+    </figure>`).join('');
+}
+
+let galleryIndex = 0, galleryOpener = null;
+function galleryShow(i) {
+  const n = GALLERY_ITEMS.length, it = GALLERY_ITEMS[((i % n) + n) % n];
+  galleryIndex = GALLERY_ITEMS.indexOf(it);
+  const img = document.getElementById('galleryDialogImg');
+  img.src = `assets/galerie/${it.id}.webp`; img.alt = it.alt; img.width = it.w; img.height = it.h;
+  document.getElementById('galleryDialogTitle').textContent = `${it.title} (${galleryIndex + 1} von ${n})`;
+  document.getElementById('galleryDialogText').innerHTML = `<p style="margin:0 0 6px">${collabEsc(it.text)}</p><p style="margin:0">${galleryOriginHtml(it)}</p>`;
+}
+function galleryOpen(i, opener) {
+  const dlg = document.getElementById('galleryDialog');
+  galleryOpener = opener || document.activeElement;
+  galleryShow(i);
+  if (!dlg.open) dlg.showModal();
+  document.getElementById('galleryClose').focus();
+}
+function initGallery() {
+  renderGallery();
+  const grid = document.getElementById('galleryGrid'), dlg = document.getElementById('galleryDialog');
+  if (!grid || !dlg) return;
+  grid.addEventListener('click', e => {
+    const t = e.target.closest('[data-gallery-index]');
+    if (t) galleryOpen(+t.dataset.galleryIndex, t.tagName === 'BUTTON' ? t : t.closest('figure').querySelector('.gal-open'));
+  });
+  document.getElementById('galleryPrev').addEventListener('click', () => galleryShow(galleryIndex - 1));
+  document.getElementById('galleryNext').addEventListener('click', () => galleryShow(galleryIndex + 1));
+  document.getElementById('galleryClose').addEventListener('click', () => dlg.close());
+  dlg.addEventListener('keydown', e => {
+    if (e.key === 'ArrowLeft') { e.preventDefault(); galleryShow(galleryIndex - 1); }
+    else if (e.key === 'ArrowRight') { e.preventDefault(); galleryShow(galleryIndex + 1); }
+  });
+  // Klick auf den Hintergrund schliesst; danach Fokus zurueck auf die ausloesende Schaltflaeche
+  dlg.addEventListener('click', e => { if (e.target === dlg) dlg.close(); });
+  dlg.addEventListener('close', () => { if (galleryOpener && galleryOpener.isConnected) galleryOpener.focus(); galleryOpener = null; });
+}
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', initGallery); else initGallery();
 
 // Initialize toggle buttons
 document.addEventListener('DOMContentLoaded', () => {
