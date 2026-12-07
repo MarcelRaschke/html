@@ -353,6 +353,66 @@ test.describe('Kollaboration (Phase 41)', () => {
     await p2.close();
   });
 
+  test('Undo im Raum nimmt nur eigene Aenderungen zurueck; Verlauf vor dem Beitritt wird verworfen', async ({ app, page }) => {
+    await app.load();
+    await app.openBeatArchitekt();
+    const { p2, errors } = await openSecondTab(page);
+    // Ben hat vor dem Beitritt einen eigenen Verlauf
+    await p2.click('.ba-cell[data-track="hihat"][data-step="9"]');
+    expect(await p2.evaluate(() => undoStack.length)).toBeGreaterThan(0);
+    const room = await page.evaluate(() => collabCreateRoom('Anna'));
+    await p2.evaluate(r => collabJoinRoom(r, 'Ben'), room);
+    await p2.waitForFunction(() => collabRoom.synced);
+    expect(await p2.evaluate(() => [undoStack.map(s => s.label), redoStack.length, grid.hihat[9].active])).toEqual([['Raumzustand'], 0, false]);
+    // Undo direkt nach dem Beitritt aendert nichts am Raum
+    const before = await docOf(page);
+    await p2.evaluate(() => undo());
+    await settle([page], 300);
+    expect(await docOf(page)).toBe(before);
+
+    const benId = await p2.evaluate(() => collabRoom.clientId);
+    await page.evaluate(id => collabSetRole(id, 'editor'), benId);
+    await p2.waitForFunction(() => collabMyRole() === 'editor');
+    // Ben: Kick 1 an; danach Anna: Snare 2 an und Bens Velocity-Feld auf Kick 1 unberuehrt
+    await p2.click('.ba-cell[data-track="kick"][data-step="1"]');
+    await page.waitForFunction(() => grid.kick[1].active === true);
+    await page.click('.ba-cell[data-track="snare"][data-step="2"]');
+    await page.evaluate(() => setBPM(131));
+    await p2.waitForFunction(() => grid.snare[2].active === true && bpm === 131);
+    // Ben macht ein Undo: nur sein Kick geht zurueck, Annas Snare und Tempo bleiben in beiden Tabs
+    await p2.evaluate(() => undo());
+    await page.waitForFunction(() => grid.kick[1].active === false);
+    await settle([page], 300);
+    for (const p of [page, p2]) expect(await p.evaluate(() => [grid.kick[1].active, grid.snare[2].active, bpm])).toEqual([false, true, 131]);
+    // Redo stellt nur Bens Aenderung wieder her
+    await p2.evaluate(() => redo());
+    await page.waitForFunction(() => grid.kick[1].active === true);
+    await settle([page], 300);
+    for (const p of [page, p2]) expect(await p.evaluate(() => [grid.kick[1].active, grid.snare[2].active, bpm])).toEqual([true, true, 131]);
+    expect(await docOf(p2)).toBe(await docOf(page));
+    expect(errors).toEqual([]);
+    await p2.close();
+  });
+
+  test('Beitretender bekommt den Zustand, auch wenn der einzige synchrone Tab beim Beitritt im Back-Forward-Cache war', async ({ app, page }) => {
+    await app.load();
+    await app.openBeatArchitekt();
+    await page.evaluate(() => { grid.perc[3].active = true; renderGrid(true); });
+    const room = await page.evaluate(() => collabCreateRoom('Anna'));
+    await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent('pagehide', { persisted: true })));
+    const { p2, errors } = await openSecondTab(page);
+    await p2.evaluate(r => collabJoinRoom(r, 'Cleo'), room);
+    await p2.waitForTimeout(1500);
+    expect(await p2.evaluate(() => collabRoom.synced)).toBe(false);
+    await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true })));
+    // die wiederholte Anfrage des Wartenden erreicht die Zurueckgekehrte
+    await p2.waitForFunction(() => collabRoom.synced && grid.perc[3].active === true, null, { timeout: 5000 });
+    expect(await docOf(p2)).toBe(await docOf(page));
+    expect(await p2.evaluate(() => collabRoom.notice)).toBe('');
+    expect(errors).toEqual([]);
+    await p2.close();
+  });
+
   test('dupliziertes Tab mit derselben Client-ID erhaelt eine eigene ID und den Raumzustand', async ({ app, page }) => {
     await app.load();
     await app.openBeatArchitekt();

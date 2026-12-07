@@ -10913,8 +10913,20 @@ function pushUndoState(label = 'Edit') {
   }
 }
 
+// Gleicher Zustand wie ein Schnappschuss? (Bezeichnung und Zeitstempel zaehlen nicht)
+function undoSameState(s, cur) {
+  return s.bpm === cur.bpm && s.steps === cur.steps && s.swing === cur.swing &&
+    JSON.stringify(s.grid) === JSON.stringify(cur.grid) && JSON.stringify(s.provenance || null) === JSON.stringify(cur.provenance || null);
+}
+
 function undo() {
   if (undoStack.length === 0) return;
+  // Die meisten Aktionen legen den Zustand nach der Aenderung ab: oben liegt dann der aktuelle Zustand.
+  // Ihn zurueckzuholen aendert nichts (erstes Undo blieb wirkungslos); deshalb solche Eintraege ueberspringen.
+  const now = { grid, bpm, steps: STEPS, swing: swingAmount, provenance: gridProvenance };
+  // Der unterste Eintrag bleibt als Ausgangspunkt erhalten, auch wenn er dem aktuellen Zustand entspricht.
+  while (undoStack.length > 1 && undoSameState(undoStack[undoStack.length - 1], now)) undoStack.pop();
+  if (undoSameState(undoStack[undoStack.length - 1], now)) return;
 
   const currentState = {
     label: 'Redo',
@@ -16304,6 +16316,7 @@ function initPhase33Collaboration() {
 const COLLAB_FIELDS = { a: 'active', v: 'velocity', p: 'pan' };
 const COLLAB_DEFAULT_STEP = { active: false, velocity: 1.0, pan: 0 };
 const COLLAB_PRESENCE_TIMEOUT_MS = 5000;
+const COLLAB_HELLO_RETRY_MS = 2000;
 
 // --- Dokument (rein, ohne DOM; auch fuer Stufe 2 wiederverwendbar) ---
 // regs: Gewinner je Schluessel { v, l, c, g }. members: alle angenommenen Rollenvergaben je Client
@@ -16498,31 +16511,51 @@ function collabDiffLocal() {
   return entries;
 }
 
+// Undo/Redo-Schnappschuesse enthalten das ganze Grid. Ohne Anpassung wuerde Undo die inzwischen uebernommenen
+// Aenderungen anderer zuruecknehmen und diese Ruecknahme als eigene Bearbeitung senden. Deshalb werden die
+// uebernommenen Felder in jeden Schnappschuss geschrieben: Undo nimmt dann nur eigene Aenderungen zurueck.
+// Bei geaenderter Laenge (anderes Grid-Format) und beim Beitritt (fremdes Pattern) wird der Verlauf verworfen.
+function collabRebaseHistory(cells, meta, reset) {
+  // der Stapel haelt den Zustand nach jeder Aenderung (wie 'Initial state' beim Start): neuer Ausgangspunkt
+  if (reset) { undoStack = []; redoStack = []; pushUndoState('Raumzustand'); return; }
+  for (const s of [...undoStack, ...redoStack]) {
+    if (!s || !s.grid || s.steps !== STEPS) continue;
+    for (const [track, i, fields] of cells) { const row = s.grid[track]; if (row && row[i]) Object.assign(row[i], fields); }
+    for (const [k, v] of Object.entries(meta)) s[k] = k === 'provenance' && v ? { ...v } : v;
+  }
+}
+
 // Dokument in die App uebernehmen (nur Grid, Tempo, Laenge, Swing, KI-Herkunft; keine Undo-Eintraege)
 function collabApplyDocToApp() {
   const regs = collabRoom.doc.regs;
   collabRoom.applying = true;
   try {
+    const stepsBefore = STEPS;
     const steps = regs.get('m:steps');
     if (steps && steps.v !== STEPS && steps.v >= STEPS_MIN && steps.v <= STEPS_MAX) { STEPS = steps.v; stepLength = steps.v; initGrid(); const sel = document.getElementById('stepLengthSelect'); if (sel) sel.value = STEPS; renderState.gridCells.clear(); }
     let full = false;
+    const cells = [], meta = {};
     for (const t of TRACKS) {
       if (!grid[t.key] || grid[t.key].length !== STEPS) { grid[t.key] = Array.from({ length: STEPS }, () => ({ ...COLLAB_DEFAULT_STEP })); full = true; }
       for (let i = 0; i < STEPS; i++) {
         const d = collabDocStep(t.key, i), c = grid[t.key][i];
-        if (c.active !== d.active || c.velocity !== d.velocity || c.pan !== d.pan) { Object.assign(c, d); if (!full) markGridDirty(t.key, i); }
+        const fields = {};
+        for (const name of Object.values(COLLAB_FIELDS)) if (c[name] !== d[name]) fields[name] = d[name];
+        if (Object.keys(fields).length) { Object.assign(c, fields); cells.push([t.key, i, fields]); if (!full) markGridDirty(t.key, i); }
       }
     }
     if (full || renderState.gridCells.size === 0) renderGrid(true);
     let timing = false;
     const b = regs.get('m:bpm');
-    if (b && b.v !== bpm) { bpm = b.v; const s = document.getElementById('bpmSlider'), d = document.getElementById('bpmDisplay'); if (s) s.value = bpm; if (d) d.textContent = bpm; timing = true; }
+    if (b && b.v !== bpm) { bpm = b.v; meta.bpm = bpm; const s = document.getElementById('bpmSlider'), d = document.getElementById('bpmDisplay'); if (s) s.value = bpm; if (d) d.textContent = bpm; timing = true; }
     const sw = regs.get('m:swing');
-    if (sw && sw.v !== swingAmount) { swingAmount = sw.v; const s = document.getElementById('swingSlider'), d = document.getElementById('swingDisplay'); if (s) s.value = swingAmount; if (d) d.textContent = swingAmount + '%'; timing = true; }
+    if (sw && sw.v !== swingAmount) { swingAmount = sw.v; meta.swing = swingAmount; const s = document.getElementById('swingSlider'), d = document.getElementById('swingDisplay'); if (s) s.value = swingAmount; if (d) d.textContent = swingAmount + '%'; timing = true; }
     // wie eine lokale Aenderung: Cache neu, laufender Sequencer uebernimmt Tempo und Swing sofort
     if (timing) applySequencerTiming();
     const prov = regs.get('m:prov');
-    if (prov && collabValidProvenance(prov.v) && !collabSameValue(prov.v, gridProvenance)) setGridProvenance(prov.v);
+    if (prov && collabValidProvenance(prov.v) && !collabSameValue(prov.v, gridProvenance)) { setGridProvenance(prov.v); meta.provenance = prov.v; }
+    // Undo/Redo nur fuer eigene Aenderungen: uebernommene Aenderungen anderer in alle Schnappschuesse einarbeiten
+    collabRebaseHistory(cells, meta, STEPS !== stepsBefore);
   } finally { collabRoom.applying = false; }
 }
 
@@ -16567,7 +16600,13 @@ function collabOnMessage(e) {
     // eigene, noch nicht gesendete Aenderungen zuerst festhalten; sonst ueberschriebe die Uebernahme sie
     if (R.synced) collabTick();
     collabIngest(m.ops || []);
-    if (m.t === 'state' && !R.synced) { R.synced = true; collabApplyDocToApp(); collabLog('Raumzustand uebernommen'); }
+    if (m.t === 'state' && !R.synced) {
+      R.synced = true; R.notice = '';
+      collabApplyDocToApp();
+      // lokaler Verlauf gehoert zum vorherigen Pattern; Undo darf den Raum nicht damit ueberschreiben
+      collabRebaseHistory(null, null, true);
+      collabLog('Raumzustand uebernommen');
+    }
   } else if (m.t === 'presence') {
     collabTouchPeer(m.from, m.name, m.cursor);
   } else if (m.t === 'bye') {
@@ -16584,7 +16623,7 @@ function collabChangeClientId() {
   collabLog('Client-ID gewechselt (doppeltes Tab)');
   // Zustand mit der neuen ID neu anfordern
   R.synced = false;
-  collabSend({ t: 'hello', name: R.name });
+  collabSendHello();
 }
 
 function collabIngest(ops) {
@@ -16601,11 +16640,16 @@ function collabTouchPeer(id, name, cursor) {
   collabRenderCursors();
 }
 
+function collabSendHello() { collabRoom.lastHello = Date.now(); collabSend({ t: 'hello', name: collabRoom.name }); }
+
 function collabSendPresence() { collabSend({ t: 'presence', name: collabRoom.name, cursor: collabRoom.cursor }); }
 
 function collabPresenceTick() {
   if (!collabRoom.active) return;
   collabSendPresence();
+  // noch ohne Raumzustand: Anfrage wiederholen. Sonst bliebe ein Beitretender haengen, wenn der einzige
+  // synchrone Teilnehmer beim ersten hello nicht empfangsbereit war (z. B. im Back-Forward-Cache)
+  if (!collabRoom.synced && Date.now() - (collabRoom.lastHello || 0) >= COLLAB_HELLO_RETRY_MS) collabSendHello();
   const now = Date.now();
   let gone = false;
   for (const [id, p] of collabRoom.peers) if (now - p.seen > COLLAB_PRESENCE_TIMEOUT_MS) { collabRoom.peers.delete(id); gone = true; }
@@ -16655,7 +16699,7 @@ function collabJoinRoom(roomId, name) {
   if (name) collabRoom.name = String(name).slice(0, 40);
   collabOpenChannel(id);
   collabRoom.synced = false;
-  collabSend({ t: 'hello', name: collabRoom.name });
+  collabSendHello();
   collabLog(`Raum ${id} beigetreten, warte auf Zustand`);
   setTimeout(() => { if (collabRoom.active && collabRoom.roomId === id && !collabRoom.synced) collabSetNotice('Niemand im Raum antwortet; Pattern bleibt lokal, bis ein Teilnehmer erscheint'); }, 1500);
   collabRenderPanel();
@@ -16770,7 +16814,7 @@ function collabResumeRoom() {
   if (!s || R.active) return false;
   collabOpenChannel(s.roomId, true);
   R.synced = s.synced;
-  collabSend({ t: 'hello', name: R.name });
+  collabSendHello();
   collabSendPresence();
   collabLog(`Raum ${s.roomId} nach Rueckkehr wieder verbunden`);
   collabRenderPanel();
