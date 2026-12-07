@@ -104,6 +104,8 @@ Umfang: Stufe 1 `BroadcastChannel` zwischen Tabs; Stufe 2 CRDT-Dokument (Yjs) mi
 
 Abnahme: Gleichzeitige Bearbeitung desselben Steps in zwei Tabs konvergiert ohne Datenverlust; ein Viewer kann nichts schreiben.
 
+Stand: Stufe 1 umgesetzt, Abnahme in `tests/specs/12-collab.spec.js`. Gemeinsames Dokument aus Registern (jedes Feld jedes Steps, Tempo, Laenge, Swing, Besitzer, Rollen, Kommentare); Konflikte loest die hoehere Lamport-Uhr, bei Gleichstand die hoehere Client-ID. Gleichzeitige Aenderungen an verschiedenen Feldern desselben Steps bleiben beide erhalten; bei demselben Feld gewinnt in allen Tabs derselbe Wert. Lokale Aenderungen werden ueber einen Abgleich des Grids erkannt, egal ueber welchen Weg sie entstehen (Klick, Menue, Undo, Pattern laden, Generator). Rollen aus Phase 33 prueft jede Instanz beim Empfang jeder Operation; ein Viewer kann Pattern, Tempo und Rollen nicht aendern (Kommentieren erlaubt die Rollentabelle aus Phase 33). Neue Teilnehmer sind Viewer, bis Besitzer oder Admin eine Rolle vergeben. Praesenz mit Cursor auf dem Grid, Kommentare im Dokument. Offen: Stufe 2 (Yjs ueber WebSocket-Relay hinter Reverse Proxy mit Anmeldung) braucht Server, Domain und eine Entscheidung zur Anmeldung; der Transport ist dafuer austauschbar. Innerhalb eines Browsers ist die Rollenpruefung eine Korrektheitspruefung, keine Sicherheitsgrenze; die liefert erst der Server in Stufe 2.
+
 ### Phase 42: Track-Analyse fuer Setlists
 
 Ziel: Der Kurator arbeitet mit gemessenen BPM- und Tonartwerten.
