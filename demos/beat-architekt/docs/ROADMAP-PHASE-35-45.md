@@ -124,6 +124,8 @@ Umfang: Kleine lokale Bridge (Node) von WebSocket auf OSC/UDP; gesendet werden B
 
 Abnahme: TouchDesigner-Beispiel-TOX reagiert auf Kick-Onsets; End-zu-End-Latenz unter 20 ms im lokalen Netz.
 
+Stand: umgesetzt, Abnahme in `tests/specs/14-visuals-bridge.spec.js`, Anleitung in `bridge/README.md`. Merkmale im AudioWorklet je Render-Quantum: vier Baender, Onsets (Kick, Snare, Hi-Hat), Beat-Phase aus den Zeiten des Sequencers, momentane Lautheit (K-gewichtet, 400 ms), Ausgabe-Latenz. Versand vom Worklet ueber einen Worker mit eigenem WebSocket, nicht ueber den Haupt-Thread. Bridge `bridge/visuals-bridge.cjs` ohne Abhaengigkeiten: WebSocket (RFC 6455) nur auf 127.0.0.1, Token und Origin-Pruefung, OSC 1.0 als Bundles, Latenzstatistik mit Uhrenabgleich. Gemessen im Test (gleicher Rechner): Erkennung bis Ankunft beim OSC-Empfaenger hoechstens 4 ms, auch bei blockiertem Haupt-Thread; 8 von 8 Kicks in 4 s erkannt, Abstaende auf 25 ms genau, keine Kick-Onsets bei reinem Hi-Hat-Pattern. Abweichung: Ein fertiges `.tox` liegt nicht im Repository (binaeres Format, nur in TouchDesigner erzeugbar); stattdessen baut `bridge/touchdesigner/build_beat_architekt_osc.py` das Beispielnetz im TouchDesigner-Textport auf. Dass es in TouchDesigner auf Kicks reagiert, ist hier nicht geprueft; geprueft sind dieselben OSC-Nachrichten mit einem eigenen Empfaenger.
+
 ### Phase 44: Selbst gehostete Auslieferung
 
 Ziel: Release-Pakete auf eigener Infrastruktur bereitstellen.
