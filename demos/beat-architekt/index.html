@@ -5776,6 +5776,7 @@ function togglePlay() {
     btn.classList.remove('playing');
     if (sequencerAnimId) cancelAnimationFrame(sequencerAnimId);
     clearInterval(intervalId);
+    cancelPendingVoices(); // vorausgeplante, noch nicht erklungene Steps nicht mehr spielen
     clearCurrent();
     // Ausklingende Effekte (Delay/Reverb) noch 1 s mitschneiden, dann Take abschliessen
     masterRecorder.stopTimer = setTimeout(() => { masterRecorder.stopTimer = null; stopMasterRecording(); }, 1000);
@@ -5925,7 +5926,7 @@ function startSequencer() {
 
   function scheduleStep(time) {
     currentStep = (currentStep + 1) % STEPS;
-    // Phase 43: Beat-Zeiten fuer die Visuals-Bridge (vor dem Erklingen, mit Audio-Zeit)
+    // Phase 43: Beat-Zeiten fuer die Visuals-Bridge (vor dem Erklingen, mit Audio-Zeit; Instrumente und Slices starten genau dann)
     if (typeof visualsOnStep === 'function') visualsOnStep(currentStep, time);
 
     // Phase 29.1: Update master playhead for stem synchronization
@@ -5965,7 +5966,7 @@ function startSequencer() {
 
         const step = grid[t.key][currentStep];
         if (step.active) {
-          playSound(t.key, step.velocity, step.pan);
+          playSound(t.key, step.velocity, step.pan, time); // zur geplanten Zeit, mit Swing
         }
       }
     }
@@ -8405,12 +8406,37 @@ function createNoiseBuffer() {
   return buffer;
 }
 
-function playSound(track, velocity = 1.0, pan = 0) {
+// Geplante Stimmen, die noch nicht erklungen sind: Stop bricht sie ab, statt sie nach dem Stop noch zu spielen
+const pendingVoices = [];
+
+function cancelPendingVoices() {
+  const t = audioCtx ? audioCtx.currentTime : 0;
+  for (const v of pendingVoices.splice(0)) {
+    if (v.at <= t) continue;
+    for (const src of v.srcs) {
+      try { src.stop(); } catch (e) { /* bereits gestoppt */ }
+      try { src.disconnect(); } catch (e) { /* bereits getrennt */ }
+    }
+  }
+}
+
+// Automation ab t neu setzen, ohne den Verlauf davor zu verlieren: ein wiederverwendeter Pool-Knoten
+// klingt fuer die vorige Stimme bis t normal aus (cancelScheduledValues wuerde deren Abkling-Rampe
+// entfernen und sie bis t auf den Startwert zurueckspringen lassen). Fallback fuer Browser ohne cancelAndHoldAtTime.
+function holdParamAt(param, t) {
+  if (typeof param.cancelAndHoldAtTime === 'function') param.cancelAndHoldAtTime(t);
+  else param.cancelScheduledValues(t);
+}
+
+// when: geplante Audio-Zeit (Sequencer-Lookahead inklusive Swing). Ohne Angabe oder wenn sie schon
+// vorbei ist, klingt der Ton sofort (Vorhoeren beim Setzen eines Steps).
+function playSound(track, velocity = 1.0, pan = 0, when) {
   if (!audioCtx || voicePool.gainNodes.length === 0) return;
 
   // Phase 15e: Use cached instrument parameters (no allocation per call)
   const p = getInstrumentParams(track);
-  const now = audioCtx.currentTime;
+  const ctxNow = audioCtx.currentTime;
+  const now = Number.isFinite(when) && when > ctxNow ? when : ctxNow;
   const scaledVol = p.vol * Math.max(0.1, velocity);
   const stopTime = now + p.decay + 0.01;
 
@@ -8436,12 +8462,12 @@ function playSound(track, velocity = 1.0, pan = 0) {
   const noiseGain = getPooledNode(voicePool.noiseGainNodes);
   const noiseFilter = getPooledNode(voicePool.noiseFilterNodes);
 
-  // Reset pooled nodes to default state for reuse
-  gain.gain.cancelScheduledValues(now);
-  filter.frequency.cancelScheduledValues(now);
-  panner.pan.cancelScheduledValues(now);
-  noiseGain.gain.cancelScheduledValues(now);
-  noiseFilter.frequency.cancelScheduledValues(now);
+  // Reset pooled nodes to default state for reuse (ab dem Start dieser Stimme)
+  holdParamAt(gain.gain, now);
+  holdParamAt(filter.frequency, now);
+  holdParamAt(panner.pan, now);
+  holdParamAt(noiseGain.gain, now);
+  holdParamAt(noiseFilter.frequency, now);
 
   // Configure gain
   gain.gain.setValueAtTime(scaledVol, now);
@@ -8453,6 +8479,9 @@ function playSound(track, velocity = 1.0, pan = 0) {
   // Create new oscillator (Web Audio limitation - can only start once)
   const osc = audioCtx.createOscillator();
   osc.type = p.type;
+  // Grundwert vor dem Start setzen: bei geplantem Start spielt Chrome den ersten Render-Block sonst noch mit
+  // dem Standardwert 440 Hz (Hi-Hat: hoerbarer Klick mit Energie unter 150 Hz)
+  osc.frequency.value = p.freq;
   osc.frequency.setValueAtTime(p.freq, now);
 
   if (track === 'kick') {
@@ -8472,8 +8501,9 @@ function playSound(track, velocity = 1.0, pan = 0) {
   }
 
   // Create and configure noise layer (if needed)
+  let noiseSource = null;
   if (p.noise) {
-    const noiseSource = audioCtx.createBufferSource();
+    noiseSource = audioCtx.createBufferSource();
     noiseSource.buffer = noiseBuffer;
     noiseSource.loop = true;
 
@@ -8498,11 +8528,15 @@ function playSound(track, velocity = 1.0, pan = 0) {
   osc.start(now);
   osc.stop(stopTime);
   trackVoiceAllocation();
+  if (now > ctxNow) {
+    while (pendingVoices.length && pendingVoices[0].at <= ctxNow) pendingVoices.shift();
+    pendingVoices.push({ at: now, srcs: noiseSource ? [osc, noiseSource] : [osc] });
+  }
 
-  // Release voice after decay
+  // Release voice after decay (gerechnet ab dem geplanten Start)
   setTimeout(() => {
     voicePool.activeVoices = Math.max(0, voicePool.activeVoices - 1);
-  }, (p.decay + 0.01) * 1000);
+  }, (now - ctxNow + p.decay + 0.01) * 1000);
 }
 
 // Phase 23f: Time-Stretch via Phase Vocoder (~120 lines)
