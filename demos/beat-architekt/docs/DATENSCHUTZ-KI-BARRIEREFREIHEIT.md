@@ -94,6 +94,7 @@ Einheitlicher Hinweis (`AI_NOTICE`): "KI-generierter Inhalt — Transparenz gem�
 | Remix-Vergleich | Badge "KI-Remix" | `provenance` beim Uebernehmen, auch im Batch-Remix |
 | KI-Mix-Empfehlungen | Badge "KI-Empfehlung" | Mix-Snapshot: `provenance`, Export: `aiTransparency` |
 | Setlist | Hinweis im Panel | M3U8: Kommentarzeilen 2 und 3 |
+| Artwork-Galerie | Badge "KI-generiert" mit Generator und Beleg je Bild; ohne Beleg "Herkunft nicht angegeben" | WebP-Datei: XMP `Iptc4xmpExt:DigitalSourceType` = `trainedAlgorithmicMedia`; Seite: `data-ai-generated` |
 | Datenexport | – | `aiTransparency` |
 
 ### 2.4 Audio-Exporte des Master-Takes

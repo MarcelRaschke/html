@@ -1,0 +1,93 @@
+# Beat Architekt (Phase 44): eigener IPFS-Knoten mit Auslieferungs-Proxy.
+#
+#   ipfs            Kubo; RPC-API 5001 und Gateway 8080 nur im internen Netz, KEINE veroeffentlichten Ports
+#   delivery-proxy  einziger Zugang von aussen: TLS, Basic-Auth fuer das Veroeffentlichen, optional Token fuer das Lesen
+#
+# Start: siehe README.md (Geheimnisse und Zertifikat anlegen, dann "docker compose up -d").
+name: beat-architekt-ipfs
+
+services:
+  ipfs:
+    image: ipfs/kubo:v0.32.1
+    restart: unless-stopped
+    environment:
+      IPFS_PROFILE: server
+      IPFS_SWARM: ${IPFS_SWARM:-off}
+    volumes:
+      - ipfs-data:/data/ipfs
+      - ./kubo-init.sh:/container-init.d/050-beat-architekt.sh:ro
+    secrets:
+      - kubo_api_secret
+    networks:
+      - ipfs-internal
+    # Kein "ports:" -- 5001 und 8080 sind vom Host und aus dem Internet nicht erreichbar.
+    healthcheck:
+      # Identitaets-CID (leerer Inhalt): pruefen, dass das Gateway antwortet, ohne die API zu oeffnen
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:8080/ipfs/bafkqaaa || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 20s
+
+  delivery-proxy:
+    image: node:22-alpine
+    restart: unless-stopped
+    user: node
+    read_only: true
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    working_dir: /app
+    command: ["node", "delivery-proxy.cjs"]
+    environment:
+      PROXY_HOST: 0.0.0.0
+      PROXY_PORT: "8443"
+      TLS_CERT_FILE: /certs/fullchain.pem
+      TLS_KEY_FILE: /certs/privkey.pem
+      KUBO_API_URL: http://ipfs:5001
+      KUBO_GATEWAY_URL: http://ipfs:8080
+      KUBO_API_SECRET_FILE: /run/secrets/kubo_api_secret
+      PUBLISH_USER: ${PUBLISH_USER:?PUBLISH_USER in .env setzen}
+      PUBLISH_PASSWORD_FILE: /run/secrets/publish_password
+      GATEWAY_TOKEN_FILE: /run/secrets/gateway_token
+      ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-}
+      MAX_UPLOAD_MB: ${MAX_UPLOAD_MB:-2048}
+    volumes:
+      - ./delivery-proxy.cjs:/app/delivery-proxy.cjs:ro
+      - ./certs:/certs:ro
+    secrets:
+      - kubo_api_secret
+      - publish_password
+      - gateway_token
+    ports:
+      # Nur der Proxy ist veroeffentlicht, z. B. PROXY_PUBLISH=443 oder 203.0.113.10:443
+      - "${PROXY_PUBLISH:-443}:8443"
+    networks:
+      - ipfs-internal
+      - edge
+    depends_on:
+      ipfs:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "delivery-proxy.cjs", "--healthcheck"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+
+networks:
+  # internal: kein Weg vom internen Netz nach draussen und keine veroeffentlichten Ports
+  ipfs-internal:
+    internal: true
+  edge: {}
+
+volumes:
+  ipfs-data: {}
+
+secrets:
+  kubo_api_secret:
+    file: ./secrets/kubo_api_secret
+  publish_password:
+    file: ./secrets/publish_password
+  gateway_token:
+    # leere Datei: Gateway ohne Token lesbar
+    file: ./secrets/gateway_token
