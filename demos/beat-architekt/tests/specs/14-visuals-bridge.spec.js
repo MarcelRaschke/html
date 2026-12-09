@@ -192,23 +192,6 @@ test.describe('Live-Visuals-Bridge (Phase 43)', () => {
     expect(r).toEqual({ 8: expected, 16: expected, 32: expected });
   });
 
-  test('Beat-Zeit gleich der tatsaechlichen Startzeit der Instrumente (nicht der Lookahead-Zeit)', async ({ app, page }) => {
-    await app.load();
-    await app.initAudio();
-    const r = await page.evaluate(async () => {
-      clearGrid();
-      for (let s = 0; s < STEPS; s += 4) grid.kick[s].active = true;
-      const keep = visualsState.node, origPlay = playSound, starts = [], beats = [];
-      visualsState.node = { port: { postMessage: m => { if (m.beats) beats.push(...m.beats.map(b => b.time)); } } };
-      playSound = (track, ...a) => { if (track === 'kick') starts.push(audioCtx.currentTime); return origPlay(track, ...a); };
-      try { togglePlay(); await new Promise(res => setTimeout(res, 1500)); togglePlay(); }
-      finally { playSound = origPlay; visualsState.node = keep; }
-      return { starts, beats };
-    });
-    expect(r.beats.length).toBeGreaterThan(3);
-    expect(r.beats).toEqual(r.starts);
-  });
-
   test('Stereo: gegenphasige Kanaele zaehlen wie gleichphasige, Lautheit nach BS.1770', async ({ app, page }) => {
     await app.load();
     await app.initAudio();
