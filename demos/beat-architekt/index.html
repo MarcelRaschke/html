@@ -5925,8 +5925,9 @@ function startSequencer() {
 
   function scheduleStep(time) {
     currentStep = (currentStep + 1) % STEPS;
-    // Phase 43: Beat-Zeiten fuer die Visuals-Bridge (vor dem Erklingen, mit Audio-Zeit)
-    if (typeof visualsOnStep === 'function') visualsOnStep(currentStep, time);
+    // Phase 43: Beat-Zeiten fuer die Visuals-Bridge, mit der Audio-Zeit, zu der der Step tatsaechlich erklingt:
+    // Slices starten zur geplanten Zeit, die Instrumente (playSound) sofort mit audioCtx.currentTime.
+    if (typeof visualsOnStep === 'function') visualsOnStep(currentStep, sliceSequencerState.sliceMode ? time : audioCtx.currentTime);
 
     // Phase 29.1: Update master playhead for stem synchronization
     const stepDuration = (60 / bpm) / 4;  // Quarter note duration in seconds

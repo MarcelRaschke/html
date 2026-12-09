@@ -75,10 +75,17 @@ test.describe('Live-Visuals-Bridge (Phase 43)', () => {
       ws.send('kein json'); ws.send(JSON.stringify({ t: 'unbekannt' }));
       ws.send(JSON.stringify({ t: 'o', k: 'kick', s: 3.5, ts: Date.now() }));
       ws.send(JSON.stringify({ t: 'f', ts: Date.now(), b: [0.9, 0.5, 0.25, 0.1], lufs: -9.5, bpm: 125, bar: 2, beat: 1, phase: 0.5 }));
+      // Zeitmarke ohne Zahl (Objekt mit kaputtem toString, Text): leer weitergeben, Verbindung bleibt offen
+      ws.send('{"t":"b","bar":1,"beat":0,"ts":{"toString":null}}');
+      ws.send(JSON.stringify({ t: 'o', k: 'snare', s: 1, ts: 'abc' }));
+      ws.send(JSON.stringify({ t: 'o', k: 'hat', s: 2, ts: Date.now() }));
       await new Promise(r => setTimeout(r, 300));
+      expect(ws.readyState).toBe(WebSocket.OPEN);
       ws.close();
       const addr = rx.msgs.map(m => m.address);
-      expect(addr).toEqual(['/ba/onset/kick', '/ba/ts', '/ba/latency', '/ba/bands', '/ba/loudness', '/ba/beat', '/ba/bpm', '/ba/ts', '/ba/latency']); // ohne ol keine /ba/audio-latency
+      expect(addr).toEqual(['/ba/onset/kick', '/ba/ts', '/ba/latency', '/ba/bands', '/ba/loudness', '/ba/beat', '/ba/bpm', '/ba/ts', '/ba/latency', // ohne ol keine /ba/audio-latency
+        '/ba/beat/tick', '/ba/ts', '/ba/onset/snare', '/ba/ts', '/ba/onset/hat', '/ba/ts', '/ba/latency']);
+      expect([rx.msgs[10].args, rx.msgs[12].args]).toEqual([[''], ['']]);
       expect(rx.msgs[0].args[0]).toBeCloseTo(3.5, 5);
       expect(rx.msgs[3].args.map(v => Math.round(v * 100) / 100)).toEqual([0.9, 0.5, 0.25, 0.1]);
       expect(rx.msgs[5].args[0]).toBe(2); expect(rx.msgs[5].args[1]).toBe(1);
@@ -183,6 +190,23 @@ test.describe('Live-Visuals-Bridge (Phase 43)', () => {
     });
     const expected = Array.from({ length: 16 }, (_, i) => [Math.floor(i / 4) + 1, i % 4]);
     expect(r).toEqual({ 8: expected, 16: expected, 32: expected });
+  });
+
+  test('Beat-Zeit gleich der tatsaechlichen Startzeit der Instrumente (nicht der Lookahead-Zeit)', async ({ app, page }) => {
+    await app.load();
+    await app.initAudio();
+    const r = await page.evaluate(async () => {
+      clearGrid();
+      for (let s = 0; s < STEPS; s += 4) grid.kick[s].active = true;
+      const keep = visualsState.node, origPlay = playSound, starts = [], beats = [];
+      visualsState.node = { port: { postMessage: m => { if (m.beats) beats.push(...m.beats.map(b => b.time)); } } };
+      playSound = (track, ...a) => { if (track === 'kick') starts.push(audioCtx.currentTime); return origPlay(track, ...a); };
+      try { togglePlay(); await new Promise(res => setTimeout(res, 1500)); togglePlay(); }
+      finally { playSound = origPlay; visualsState.node = keep; }
+      return { starts, beats };
+    });
+    expect(r.beats.length).toBeGreaterThan(3);
+    expect(r.beats).toEqual(r.starts);
   });
 
   test('Stereo: gegenphasige Kanaele zaehlen wie gleichphasige, Lautheit nach BS.1770', async ({ app, page }) => {
