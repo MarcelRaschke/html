@@ -97,7 +97,24 @@ Einheitlicher Hinweis (`AI_NOTICE`): "KI-generierter Inhalt — Transparenz gem�
 | Artwork-Galerie | Badge "KI-generiert" mit Generator und Beleg je Bild; ohne Beleg "Herkunft nicht angegeben" | WebP-Datei: XMP `Iptc4xmpExt:DigitalSourceType` = `trainedAlgorithmicMedia`; Seite: `data-ai-generated` |
 | Datenexport | – | `aiTransparency` |
 
-Bekannte Luecke: Audio-Exporte (Recorder, Stems, Release-Paket) tragen keine Kennzeichnung, weil sie nicht an ein einzelnes Pattern gebunden sind. Ein Audio-Wasserzeichen oder ein Herkunftsfeld im Release-Datenblatt ist ein offener Punkt.
+### 2.4 Audio-Exporte des Master-Takes
+
+Ein Take entsteht zwischen Play und Stop (plus 1 s Effektausklang). Waehrend der Aufnahme sammelt `takeNoteProvenance()` jede KI-Herkunft, die im Grid aktiv ist oder waehrend des Takes aktiv wird (Pattern, Remix, auch nach manueller Bearbeitung). Beim Abschluss erzeugt `buildTakeProvenance()` einen Herkunftsnachweis fuer den ganzen Take: `{ aiGenerated, notice, scope: 'Master-Take', systems, generator, method, model, editedByUser, createdAt }`. Der Nachweis ist an genau diesen AudioBuffer gebunden (`currentTakeProvenance()`); ein anders erzeugter Buffer erbt ihn nicht. Ein Take ohne KI-Inhalt traegt keine Kennzeichnung.
+
+Die KI-Mix-Analyse (`mix`) wird auf Audio nicht gekennzeichnet: Sie schlaegt EQ-Einstellungen vor und erzeugt keinen Inhalt; Art. 50 Abs. 2 nimmt unterstuetzende Standardbearbeitung aus.
+
+| Format | Klartext-Hinweis | Maschinenlesbar |
+|---|---|---|
+| WAV | INFO/ICMT (nach der ISRC, getrennt mit " \| ") | eigener RIFF-Chunk `aipv` mit JSON |
+| AIFF | ANNO (letzter ANNO-Chunk, ffmpeg liest ihn als `comment`) | ANNO `AI-PROVENANCE {JSON}` |
+| MP3 (ID3v2.4) | COMM, Sprache `deu` | TXXX `AI_GENERATED` = `true`, TXXX `AI_PROVENANCE` = JSON |
+| Opus (Vorbis-Kommentare) | `COMMENT` | `AI_GENERATED`, `AI_PROVENANCE` |
+| M4A (ilst) | `©cmt` | Freeform `----:com.apple.iTunes:AI_GENERATED` und `:AI_PROVENANCE` |
+| Release-Paket | Datenblatt, Abschnitt "KI-HERKUNFT (EU AI Act Art. 50)" | WAV im Paket mit `aipv` und ICMT; `summary.ai` |
+
+Die Aufnahme-Anzeige meldet "enthaelt KI-generierte Inhalte", die Export-Queue "KI-gekennzeichnet". Das ERN-XML im Release-Paket bleibt unveraendert, weil ERN 4.3 kein Feld fuer KI-Herkunft vorsieht und das Schema geprueft wird. Der Test liest jede Datei mit ffprobe bzw. byteweise (WAV-Chunk, AIFF-ANNO) zurueck und prueft, dass ein menschlicher Take unmarkiert bleibt.
+
+Grenzen: Metadaten lassen sich beim Umkodieren entfernen. Ein robustes Audio-Wasserzeichen ist nicht umgesetzt.
 
 ## 3. Barrierefreiheit (WCAG 2.2, Stufe AA als Ziel)
 
@@ -115,5 +132,5 @@ Pruefung: axe-core 4.14.1 (alle Regeln inkl. Best Practices) auf der Startansich
 
 1. API-Schluessel liegen im Klartext im localStorage. Produktiv: Aufruf ueber einen eigenen Proxy mit Authentifizierung, Schluessel nur serverseitig.
 2. Die direkten Browser-Aufrufe an `api.anthropic.com` senden die Header `anthropic-version` und `anthropic-dangerous-direct-browser-access` nicht; gegen die echte API schlagen sie fehl. Behebung zusammen mit Punkt 1.
-3. Kennzeichnung von Audio-Exporten (siehe 2.3).
+3. Audio: kein Wasserzeichen (siehe 2.4). Video-Export (WebM ueber MediaRecorder) traegt keine Kennzeichnung. Die Funktion "Neural Stem Separation" (`separateSampleToStems`, `createStemBuffer`) trennt nicht, sondern erzeugt skaliertes Rauschen; sie ist weder KI noch gekennzeichnet, ihre Stem-Exporte nutzen einen eigenen WAV-Schreiber ohne Metadaten. Die Bezeichnung ist irrefuehrend und sollte bis zu einer echten Umsetzung geaendert werden.
 4. Bildschirmleser-Test mit NVDA/VoiceOver steht aus; axe deckt nur automatisch pruefbare Kriterien ab.

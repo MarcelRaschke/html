@@ -1,14 +1,17 @@
 // Phase 45: Datenschutz (DSGVO/revDSG), KI-Transparenz (EU AI Act Art. 50) und Barrierefreiheit.
 // Abnahme: Datenexport und Loeschung vollstaendig nachweisbar; axe-core ohne kritische Befunde auf allen Panels.
-const { test, expect } = require('../helpers');
+const { test, expect, hasFfmpeg } = require('../helpers');
+const { probe } = require('../media');
 const fs = require('fs');
 const path = require('path');
+const { execFileSync } = require('child_process');
 
 const INDEX = path.join(__dirname, '..', '..', 'index.html');
 const AXE = require.resolve('axe-core/axe.min.js');
 const NOTICE = 'KI-generierter Inhalt — Transparenz gemäss EU AI Act Art. 50';
 const NOTICE_ASCII = 'KI-generierter Inhalt - Transparenz gemaess EU AI Act Art. 50';
 const FAKE_KEY = 'sk-ant-test-0123456789abcdef';
+const FFMPEG = hasFfmpeg();
 
 // Alle Schluessel, die der Quelltext in localStorage bzw. sessionStorage schreibt (Literale und benannte Konstanten)
 function writtenStorageKeys(src, storage = 'localStorage') {
@@ -214,6 +217,16 @@ test.describe('Datenschutz, KI-Transparenz, Barrierefreiheit (Phase 45)', () => 
     const prov = await page.evaluate(() => gridProvenance);
     expect(prov).toMatchObject({ aiGenerated: true, notice: NOTICE, system: 'pattern', editedByUser: false });
 
+    // Bearbeitung ueber das Kontextmenue (Velocity, Pan, Clear) gilt als manuelle Aenderung
+    for (const [sel, value] of [['input[aria-label="Velocity"]', '50'], ['input[aria-label="Pan"]', '-40'], ['button', null]]) {
+      await page.evaluate(() => { setGridProvenance(aiProvenance('pattern')); showStepMenu(new MouseEvent('contextmenu', { clientX: 40, clientY: 40 }), 'kick', 0); });
+      if (value === null) await page.click('#stepMenu button');
+      else await page.locator(`#stepMenu ${sel}`).fill(value);
+      expect(await page.evaluate(() => gridProvenance.editedByUser), sel).toBe(true);
+      await page.evaluate(() => document.getElementById('stepMenu')?.remove());
+    }
+    await page.evaluate(() => setGridProvenance(aiProvenance('pattern')));
+
     // Speichern und alle drei Pattern-Exporte pruefen
     await page.fill('#patternNameInput', 'KI-Export');
     await page.click('button:has-text("💾 Save")');
@@ -292,13 +305,22 @@ test.describe('Datenschutz, KI-Transparenz, Barrierefreiheit (Phase 45)', () => 
       const target = patternLibrary.find(p => p.name === 'Mensch-Export').id;
       currentRemixPair = { original: {}, remixed: Object.fromEntries(Object.entries(grid).map(([k, v]) => [k, v.map(a => ({ active: !!a, velocity: 1, pan: 0 }))])), strategy: 'batch-test' };
       batchSelectedPatterns = new Set([target]);
+      // Ziel als 32-Step-Pattern ablegen: der 16-Step-Remix muss die Step-Anzahl mitnehmen
+      const before = (await privacyReadStore(STORE_NAME)).records.find(r => r.id === target);
+      before.steps = 32;
+      for (const k of Object.keys(before.grid)) before.grid[k] = before.grid[k].concat(before.grid[k]);
+      await new Promise(r => { const tx = db.transaction([STORE_NAME], 'readwrite'); tx.objectStore(STORE_NAME).put(before); tx.oncomplete = r; });
       await applyRemixToBatch();
       await new Promise(r => setTimeout(r, 300));
       const rec = (await privacyReadStore(STORE_NAME)).records.find(r => r.id === target);
-      return { prov: rec.provenance, hats: rec.grid.hihat.filter(s => s.active).length };
+      await loadPatternById(target);
+      return { prov: rec.provenance, hats: rec.grid.hihat.filter(s => s.active).length, steps: rec.steps,
+        loaded: { STEPS, lengths: [...new Set(Object.values(grid).map(t => t.length))] } };
     }, AI_GRID);
     expect(batch.prov).toMatchObject({ aiGenerated: true, system: 'remix', strategy: 'batch-test', notice: NOTICE });
     expect(batch.hats).toBe(16);
+    expect(batch.steps).toBe(16);
+    expect(batch.loaded).toEqual({ STEPS: 16, lengths: [16] });
 
   });
 
@@ -322,6 +344,155 @@ test.describe('Datenschutz, KI-Transparenz, Barrierefreiheit (Phase 45)', () => 
     expect(lines[0]).toBe('#EXTM3U');
     expect(lines[1]).toBe(`# ${NOTICE}`);
     expect(lines[2]).toBe('# Generator: Beat Architekt KI-Setlist-Kurator (heuristic-camelot-v1)');
+  });
+
+  test('KI-Kennzeichnung: Audio-Exporte des Master-Takes in WAV, AIFF, MP3, Opus, M4A und Release-Datenblatt', async ({ app, page }, testInfo) => {
+    test.skip(!FFMPEG && !process.env.CI, 'ffmpeg/ffprobe nicht installiert');
+    await app.load();
+    await app.initAudio();
+    // Take mit KI-Pattern: Herkunft wird waehrend der Aufnahme erfasst und an den Take gebunden
+    await page.evaluate(grid => applyAIPattern({ name: 'KI Take', genre: 'techno', grid }), AI_GRID);
+    await app.play(); await page.waitForTimeout(1500); await app.stop();
+    await page.waitForFunction(() => !masterRecorder.recording && !!playbackState.audioBuffer && !!currentTakeProvenance(), null, { timeout: 15_000 });
+
+    // ffmpeg-AAC-Frames fuer den M4A-Muxer (der Browser-AAC-Encoder fehlt unter Linux)
+    const src = testInfo.outputPath('src.wav'), adts = testInfo.outputPath('ref.aac');
+    execFileSync('ffmpeg', ['-v', 'error', '-y', '-f', 'lavfi', '-i', 'sine=frequency=440:sample_rate=48000:duration=1', '-ac', '2', src]);
+    execFileSync('ffmpeg', ['-v', 'error', '-y', '-i', src, '-c:a', 'aac', '-b:a', '128k', '-f', 'adts', adts]);
+    const a = fs.readFileSync(adts), frames = [];
+    for (let o = 0; o < a.length;) {
+      const len = ((a[o + 3] & 3) << 11) | (a[o + 4] << 3) | (a[o + 5] >> 5), hdr = (a[o + 1] & 1) ? 7 : 9;
+      frames.push(Array.from(a.subarray(o + hdr, o + len))); o += len;
+    }
+
+    const res = await page.evaluate(async frames => {
+      const b64 = async blob => { const u = new Uint8Array(await blob.arrayBuffer()); let s = ''; for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode(...u.subarray(i, i + 0x8000)); return btoa(s); };
+      const md = deliveryMetadata('KI Take');
+      const out = { ai: md.ai };
+      for (const [name, fmt, extra] of [['wav', 'wav', { bitDepth: 24 }], ['aiff', 'aiff', {}], ['opus', 'opus', {}], ['mp3', 'mp3', {}]]) {
+        const r = await encodeToFormat(playbackState.audioBuffer, fmt, null, md, extra);
+        out[name] = await b64(r.blob);
+      }
+      const m4a = buildM4A({ frames: frames.map(f => Uint8Array.from(f)), asc: Uint8Array.from([0x11, 0x90]), sampleRate: 48000, channels: 2,
+        bitrate: 128000, metadata: md, cover: null, totalSamples: 48000 });
+      out.m4a = btoa(String.fromCharCode(...m4a));
+      // Release-Datenblatt mit der Take-Herkunft
+      out.sheet = releaseDatasheet({ title: 'KI Take', artist: 'DJ Jesse Jay', isrc: 'CHJJY2600045', upc: '036000291452', year: 2026, pLine: 'x', cLine: 'x' },
+        { audio: { bitDepth: 24, sampleRate: 48000, channels: 2, duration: 1 }, cover: { format: 'png', width: 3000, height: 3000, colorModel: 'RGB' }, list: [] },
+        { lufs: -14, targetLUFS: -14, truePeak: -1, limitedDb: 0 }, false, [], currentTakeProvenance());
+      return out;
+    }, frames);
+
+    expect(res.ai).toMatchObject({ aiGenerated: true, notice: NOTICE, scope: 'Master-Take', systems: ['pattern'], editedByUser: false });
+    const files = {};
+    for (const [name, ext] of [['wav', 'wav'], ['aiff', 'aiff'], ['opus', 'opus'], ['mp3', 'mp3'], ['m4a', 'm4a']]) {
+      files[name] = testInfo.outputPath(`ki-take.${ext}`);
+      fs.writeFileSync(files[name], Buffer.from(res[name], 'base64'));
+    }
+    const checkJson = s => { const j = JSON.parse(s); expect(j).toMatchObject({ aiGenerated: true, notice: NOTICE, systems: ['pattern'], generator: 'Beat Architekt KI-Pattern-Generator' }); };
+
+    // WAV: Klartext in INFO/ICMT, JSON im Chunk "aipv"
+    const wav = fs.readFileSync(files.wav);
+    const at = wav.indexOf(Buffer.from('aipv'));
+    expect(at).toBeGreaterThan(12);
+    checkJson(wav.subarray(at + 8, at + 8 + wav.readUInt32LE(at + 4)).toString('utf8'));
+    expect(probe(files.wav).tags.comment).toContain(NOTICE);
+    // AIFF: JSON-ANNO und Klartext-ANNO
+    const aiff = fs.readFileSync(files.aiff).toString('utf8');
+    checkJson(aiff.match(/AI-PROVENANCE (\{[^\0]*?\})/)[1]);
+    expect(probe(files.aiff).tags.comment).toContain(NOTICE);
+    // MP3 (ID3v2.4), Opus (Vorbis-Kommentare), M4A (ilst)
+    for (const f of ['mp3', 'opus', 'm4a']) {
+      const tags = probe(files[f]).tags;
+      expect(tags.ai_generated, f).toBe('true');
+      checkJson(tags.ai_provenance);
+      expect(tags.comment, f).toContain(NOTICE);
+    }
+    expect(res.sheet).toMatch(/KI-HERKUNFT \(EU AI Act Art\. 50\)\n-+\nKennzeichnung: +KI-generierter Inhalt/);
+    expect(res.sheet).toContain('Beat Architekt KI-Pattern-Generator');
+
+    // Ein anders erzeugter AudioBuffer (z. B. Import) erbt die Herkunft des KI-Takes nicht
+    expect(await page.evaluate(() => {
+      const keep = playbackState.audioBuffer;
+      playbackState.audioBuffer = new AudioBuffer({ length: 4800, numberOfChannels: 2, sampleRate: 48000 });
+      const swapped = currentTakeProvenance();
+      playbackState.audioBuffer = keep;
+      return { swapped, restored: !!currentTakeProvenance() };
+    })).toEqual({ swapped: null, restored: true });
+
+    // Menschlicher Take: keine Kennzeichnung
+    await page.evaluate(() => { clearGrid(); window.__kiTake = playbackState.audioBuffer; });
+    await app.fillPattern();
+    await app.play(); await page.waitForTimeout(1200); await app.stop();
+    // Stop schneidet 1 s Effektausklang mit; erst danach liegt der neue Take vor
+    await page.waitForFunction(() => !masterRecorder.recording && playbackState.audioBuffer && playbackState.audioBuffer !== window.__kiTake, null, { timeout: 15_000 });
+    const human = await page.evaluate(async () => {
+      const md = deliveryMetadata('Mensch');
+      const wav = new Uint8Array(await encodeToFormat(playbackState.audioBuffer, 'wav', null, md, {}).then(r => r.blob.arrayBuffer()));
+      const text = new TextDecoder('latin1').decode(wav);
+      const sheet = releaseDatasheet({ title: 'x', artist: 'x', isrc: 'CHJJY2600045', upc: '036000291452', year: 2026, pLine: 'x', cLine: 'x' },
+        { audio: { bitDepth: 24, sampleRate: 48000, channels: 2, duration: 1 }, cover: { format: 'png', width: 3000, height: 3000, colorModel: 'RGB' }, list: [] },
+        { lufs: -14, targetLUFS: -14, truePeak: -1, limitedDb: 0 }, false, [], currentTakeProvenance());
+      return { ai: md.ai, aipv: text.includes('aipv'), notice: text.includes('EU AI Act'), sheet };
+    });
+    expect(human).toMatchObject({ ai: null, aipv: false, notice: false });
+    expect(human.sheet).toContain('keine KI-generierten Inhalte im Master-Take erfasst');
+  });
+
+  test('KI-Kennzeichnung: Herkunft gehoert zum exportierten Take und endet mit der Aufnahmegrenze', async ({ app, page }) => {
+    test.setTimeout(90_000);
+    await app.load();
+    await app.initAudio();
+    // 1) Export: ein waehrend des Masterings fertig gewordener Take aendert die Kennzeichnung des laufenden Exports nicht
+    const race = await page.evaluate(async () => {
+      const mk = () => { const b = new AudioBuffer({ length: 48000, numberOfChannels: 2, sampleRate: 48000 });
+        for (let c = 0; c < 2; c++) { const d = b.getChannelData(c); for (let i = 0; i < d.length; i++) d[i] = 0.3 * Math.sin(2 * Math.PI * 220 * i / 48000); } return b; };
+      const ki = mk(), human = mk();
+      const prov = { aiGenerated: true, notice: AI_NOTICE, scope: 'Master-Take', systems: ['pattern'], generator: 'Test-Generator', method: 'Test', model: null, editedByUser: false };
+      const setTake = b => { playbackState.audioBuffer = b; takeProvenanceRecord = { buffer: b, provenance: b === ki ? prov : null }; };
+      const orig = { enc: encodeToFormat, master: masterForDeliveryAsync, sheet: releaseDatasheet, pre: renderReleasePreflight };
+      const seen = [];
+      encodeToFormat = (buf, fmt, br, meta, o) => { seen.push(!!(meta && meta.ai)); return orig.enc(buf, fmt, br, meta, o); };
+      releaseDatasheet = (...a) => { seen.push(!!a[5]); return orig.sheet(...a); };
+      let next = null;
+      masterForDeliveryAsync = (...a) => { if (next) { setTake(next); next = null; } return orig.master(...a); };
+      const task = () => ({ format: 'wav', sampleRate: 48000, loudness: -14, truePeak: -1, bitDepth: 24, filename: 'race', title: 'race' });
+      const out = {};
+      try {
+        setTake(ki); next = human; const t1 = task(); await performExport(t1);
+        out.kiExport = { meta: seen.splice(0), tagged: t1.result.info.includes('KI-gekennzeichnet') };
+        setTake(human); next = ki; const t2 = task(); await performExport(t2);
+        out.humanExport = { meta: seen.splice(0), tagged: t2.result.info.includes('KI-gekennzeichnet') };
+        // Release-Paket: WAV-Metadaten und Datenblatt aus derselben Momentaufnahme
+        renderReleasePreflight = () => ({ errors: [], warnings: [], ern: false, value: { title: 'Race', artist: 'DJ Jesse Jay', isrc: 'CHJJY2600045',
+          upc: '036000291452', year: 2026, pLine: 'x', cLine: 'x', label: 'x', genre: 'Techno', releaseDate: '2026-12-18' } });
+        distributionState.releaseMetadata.coverInfo = { ext: 'png', format: 'png', width: 3000, height: 3000, colorModel: 'RGB' };
+        distributionState.releaseMetadata.coverBytes = new Uint8Array(64);
+        setTake(ki); next = human; const pkg = await createReleasePackage({ targetLUFS: -14, download: false });
+        out.pkg = { meta: seen.splice(0), ai: !!pkg.ai };
+      } finally {
+        encodeToFormat = orig.enc; masterForDeliveryAsync = orig.master; releaseDatasheet = orig.sheet; renderReleasePreflight = orig.pre;
+      }
+      return out;
+    });
+    expect(race).toEqual({ kiExport: { meta: [true], tagged: true }, humanExport: { meta: [false], tagged: false }, pkg: { meta: [true, true], ai: true } });
+
+    // 2) Aufnahmegrenze: eine KI-Quelle nach der Grenze kennzeichnet den Take nicht, davor schon
+    const take = async (limitSeconds, aiAfterMs) => {
+      await page.evaluate(s => { clearGrid(); masterRecorder.maxSeconds = s; window.__prevTake = playbackState.audioBuffer; }, limitSeconds);
+      await app.fillPattern();
+      await app.play(); await page.waitForTimeout(aiAfterMs);
+      await page.evaluate(grid => applyAIPattern({ name: 'KI spaet', genre: 'techno', grid }), AI_GRID);
+      await page.waitForTimeout(300); await app.stop();
+      await page.waitForFunction(() => !masterRecorder.recording && playbackState.audioBuffer && playbackState.audioBuffer !== window.__prevTake, null, { timeout: 15_000 });
+      return page.evaluate(() => ({ seconds: Math.round(playbackState.audioBuffer.duration * 10) / 10, truncated: masterRecorder.truncated, ai: !!currentTakeProvenance() }));
+    };
+    try {
+      expect(await take(300, 600)).toMatchObject({ truncated: false, ai: true });
+      expect(await take(0.5, 1200)).toEqual({ seconds: 0.5, truncated: true, ai: false });
+    } finally {
+      await page.evaluate(() => { masterRecorder.maxSeconds = 300; });
+    }
   });
 
   test('axe-core: Seite ohne kritische und ernste Befunde', async ({ app }) => {
