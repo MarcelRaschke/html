@@ -1622,8 +1622,11 @@ let takeAiSources = null;      // Map system -> Herkunft, nur waehrend einer Auf
 let takeProvenanceRecord = null; // { buffer, provenance }
 
 function takeNoteProvenance() {
-  // nach Erreichen der Aufnahmegrenze kommt kein Audio mehr in den Take, also auch keine Herkunft
-  if (takeAiSources && !masterRecorderFull() && gridProvenance && gridProvenance.aiGenerated) takeAiSources.set(gridProvenance.system, { ...gridProvenance });
+  // Herkunft zaehlt nur, solange der Sequencer das Grid spielt: nach Stop laeuft die Aufnahme noch 1 s
+  // fuer ausklingende Effekte weiter, ein dann geladenes Pattern wird aber nicht mehr gespielt.
+  // Nach Erreichen der Aufnahmegrenze kommt kein Audio mehr in den Take, also auch keine Herkunft.
+  // Bereits gesammelte Quellen bleiben erhalten, sie gehoeren zum ausklingenden Signal.
+  if (takeAiSources && isPlaying && !masterRecorderFull() && gridProvenance && gridProvenance.aiGenerated) takeAiSources.set(gridProvenance.system, { ...gridProvenance });
 }
 
 function buildTakeProvenance(sources) {
