@@ -227,6 +227,47 @@ test.describe('Track-Analyse (Phase 42)', () => {
     expect(await page.evaluate(() => setlistState.library.find(t => t.file === 'track01.wav' && t.source === 'analyse').rbTrackId)).toBe('2');
   });
 
+  test('Rekordbox-XML: fehlgeschlagene Analyse laesst den Import-Eintrag bestehen; M3U8 mit den Pfaden der XML', async ({ app, page }) => {
+    test.setTimeout(60_000);
+    await app.load();
+    await page.evaluate(() => { document.getElementById('phase34SetlistPanel').style.display = 'block'; });
+    const xmlOf = tracks => `<?xml version="1.0" encoding="UTF-8"?><DJ_PLAYLISTS Version="1.0.0"><COLLECTION Entries="${tracks.length}">${tracks.join('')}</COLLECTION><PLAYLISTS><NODE Type="0" Name="ROOT" Count="0"/></PLAYLISTS></DJ_PLAYLISTS>`;
+    const broken = name => ({ name, mimeType: 'audio/wav', buffer: Buffer.from('RIFF kaputt, kein Audio') });
+    const entries = () => page.evaluate(() => setlistState.library.map(e => [e.file, e.source, e.rbTrackId || null, e.bpm, !!e.analysis]));
+    await page.setInputFiles('#rekordboxInput', RB_SAMPLE);
+    await expect(page.locator('#rekordboxStatus')).toContainText('4 Tracks');
+
+    // 1) defekte Datei zu einem importierten Track: Eintrag bleibt Import mit den Werten der XML
+    await page.setInputFiles('#trackAnalysisInput', [broken('Aqua Verde - Limmat Lights.wav')]);
+    await page.waitForFunction(() => setlistState.library.find(t => t.rbTrackId === '101')?.status?.includes('Analyse fehlgeschlagen'));
+    expect((await entries()).find(e => e[0] === 'Aqua Verde - Limmat Lights.wav')).toEqual(['Aqua Verde - Limmat Lights.wav', 'rekordbox', '101', 122, false]);
+    expect(await page.evaluate(() => activeSetlistPool().some(t => t.rbTrackId === '101'))).toBe(true);
+
+    // 2) waehrend der fehlschlagenden Analyse wird eine andere XML importiert: kein Rest der alten Sammlung bleibt
+    await page.evaluate(() => { const orig = decodeForAnalysis; window.__gate = new Promise(r => { window.__release = r; }); decodeForAnalysis = async (...a) => { await window.__gate; return orig(...a); }; });
+    await page.setInputFiles('#trackAnalysisInput', [broken('Polar North - Signal to Dawn.mp3')]);
+    await page.waitForFunction(() => setlistState.library.some(t => t.status === 'analysiere ...'));
+    await page.setInputFiles('#rekordboxInput', { name: 'andere.xml', mimeType: 'application/xml', buffer: Buffer.from(xmlOf([
+      '<TRACK TrackID="7" Name="Andere" Artist="X" AverageBpm="120.00" Tonality="8A" TotalTime="300" Location="file://localhost/Users/dj/Music/andere.wav"/>'])) });
+    await expect(page.locator('#rekordboxStatus')).toContainText('andere.xml');
+    await page.evaluate(() => window.__release());
+    await page.waitForFunction(() => setlistState.library.every(t => t.status !== 'analysiere ...'));
+    expect(await entries()).toEqual([['andere.wav', 'rekordbox', '7', 120, false]]);
+
+    // 3) M3U8: Pfade aus der XML statt nur Dateinamen; Steuerzeichen erzeugen keine eigene Zeile
+    await page.setInputFiles('#rekordboxInput', { name: 'pfade.xml', mimeType: 'application/xml', buffer: Buffer.from(xmlOf([
+      '<TRACK TrackID="1" Name="A" Artist="" AverageBpm="124.00" Tonality="8A" TotalTime="200" Location="file://localhost/Volumes/USB/AlbumA/track01.wav"/>',
+      '<TRACK TrackID="2" Name="B" Artist="" AverageBpm="125.00" Tonality="9A" TotalTime="200" Location="file://localhost/Volumes/USB/Album%20B/track01.wav"/>',
+      '<TRACK TrackID="3" Name="C" Artist="" AverageBpm="126.00" Tonality="9A" TotalTime="200" Location="file://localhost/C:/Musik/Set%201/A%20%26%20B.wav"/>',
+      '<TRACK TrackID="4" Name="D&#10;#EXTINF:1,boese" Artist="" AverageBpm="126.00" Tonality="10A" TotalTime="200" Location="file://localhost/x/evil%0A%23EXTM3U.wav"/>'])) });
+    await expect(page.locator('#rekordboxStatus')).toContainText('pfade.xml');
+    const m3u = await page.evaluate(() => { setlistState.currentSetlist = setlistState.library.slice(); return exportSetlistM3U8(); });
+    const lines = m3u.trim().split('\n');
+    expect(lines.filter(l => !l.startsWith('#'))).toEqual(['/Volumes/USB/AlbumA/track01.wav', '/Volumes/USB/Album B/track01.wav', 'C:/Musik/Set 1/A & B.wav', 'evil #EXTM3U.wav']);
+    expect(lines.filter(l => l.startsWith('#EXTINF:')).length).toBe(4);
+    expect(lines.filter(l => l === '#EXTM3U').length).toBe(1);
+  });
+
   test('Rekordbox-XML: Roundtrip ohne Verlust, Analyse ergaenzt nur Fehlendes', async ({ app, page }, testInfo) => {
     test.skip(!XMLLINT && !process.env.CI, 'xmllint fehlt (in CI Pflicht)');
     test.setTimeout(120_000);

@@ -17622,7 +17622,7 @@ function rbFindTrack(lib, fileName) {
 
 // Verbindung zur XML loesen: es gelten wieder die eigenen Messwerte
 function rbUnlinkEntry(e) {
-  delete e.rbTrackId; delete e.rbChanges;
+  delete e.rbTrackId; delete e.rbChanges; delete e.location;
   if (e.analysis) { e.bpm = e.analysis.bpm; e.key = e.analysis.key; e.keyName = e.analysis.keyName; e.status = taStatus(e.analysis); }
 }
 
@@ -17633,11 +17633,25 @@ function rbLinkEntry(entry, rb, a, overwrite) {
   // derselbe XML-Track erscheint nur einmal in der Bibliothek (reiner Import-Eintrag wird durch die Analyse ersetzt)
   const lib = setlistState.library;
   for (let i = lib.length - 1; i >= 0; i--) if (lib[i] !== entry && lib[i].source === 'rekordbox' && lib[i].rbTrackId === rb.trackId) lib.splice(i, 1);
-  entry.rbTrackId = rb.trackId;
+  entry.rbTrackId = rb.trackId; entry.location = rb.location;
   entry.title = rb.name || entry.title; entry.artist = rb.artist || entry.artist;
   entry.rbChanges = rbApplyAnalysis(setlistState.rekordbox, rb, a, overwrite);
   entry.bpm = rb.bpm; entry.key = rb.key; entry.keyName = rb.key && rb.key === a.key ? a.keyName : (rb.tonality || null);
   entry.status = taStatus(a) + (had ? '; Rekordbox-Werte behalten' : '');
+}
+
+// Analyse fehlgeschlagen (Datei defekt, Codec fehlt): ein importierter Track bleibt Import-Eintrag mit den Werten der XML,
+// statt als Messung ohne Ergebnis weiterzuleben. Wurde die XML inzwischen ersetzt, fuehrt die neue Sammlung ihren eigenen
+// Eintrag; der alte faellt weg. Eine fruehere Analyse bleibt erhalten.
+function rbAnalysisFailed(entry, before, err) {
+  const why = 'Analyse fehlgeschlagen: ' + err.message;
+  if (before.source === 'rekordbox') {
+    const lib = setlistState.library, still = entry.rbTrackId && entry.rbTrackId === before.rbTrackId;
+    if (!still) { const i = lib.indexOf(entry); if (i >= 0) lib.splice(i, 1); return; }
+    for (const k of Object.keys(entry)) delete entry[k];
+    Object.assign(entry, before, { status: `${before.status}; ${why}` });
+  } else if (entry.analysis) entry.status = `${taStatus(entry.analysis)}; erneute ${why}`;
+  else entry.status = 'Fehler: ' + err.message;
 }
 
 async function analyzeTrackFiles(files) {
@@ -17650,6 +17664,7 @@ async function analyzeTrackFiles(files) {
     // Track aus der Rekordbox-XML oder eine fruehere Analyse derselben Datei wiederverwenden statt doppelt fuehren
     let entry = rb ? setlistState.library.find(e => e.rbTrackId === rb.trackId) : setlistState.library.find(e => e.source === 'analyse' && same(e));
     if (!entry) { entry = { id: 'lib_' + (++trackLibrarySeq), file: file.name, ...trackFromFileName(file.name) }; setlistState.library.push(entry); }
+    const before = { ...entry }; // Stand vor der Analyse, fuer den Fehlerfall
     Object.assign(entry, { status: 'analysiere ...', source: 'analyse', file: file.name });
     if (rb) { entry.title = rb.name || entry.title; entry.artist = rb.artist || entry.artist; }
     renderTrackLibrary();
@@ -17663,7 +17678,7 @@ async function analyzeTrackFiles(files) {
       const cur = rbFindTrack(setlistState.rekordbox, file.name);
       if (cur.track) rbLinkEntry(entry, cur.track, a, overwrite);
       else if (cur.ambiguous) entry.status = rbAmbiguousStatus(a, cur.ambiguous);
-    } catch (err) { entry.status = 'Fehler: ' + err.message; }
+    } catch (err) { rbAnalysisFailed(entry, before, err); }
     out.push(entry);
     renderTrackLibrary();
   }
@@ -17690,7 +17705,7 @@ async function importRekordboxXml(file) {
     }
     for (const t of lib.tracks) {
       if (library.some(x => x.rbTrackId === t.trackId)) continue;
-      library.push({ id: 'rb_' + (++trackLibrarySeq) + '_' + t.trackId, rbTrackId: t.trackId, file: t.file, title: t.name || t.file, artist: t.artist, bpm: t.bpm, key: t.key,
+      library.push({ id: 'rb_' + (++trackLibrarySeq) + '_' + t.trackId, rbTrackId: t.trackId, file: t.file, location: t.location, title: t.name || t.file, artist: t.artist, bpm: t.bpm, key: t.key,
         keyName: t.tonality, duration: t.totalTime, energy: null, source: 'rekordbox', status: t.bpm && t.key ? 'aus Rekordbox' : 'BPM/Tonart fehlt' });
     }
     if (msg) msg.textContent = `${file.name}: ${lib.tracks.length} Tracks, ${withValues} mit BPM und Tonart` + (linked ? `, ${linked} mit vorhandener Analyse verbunden` : '');
@@ -17881,6 +17896,15 @@ function renderSetlistTable() {
   if (info) info.textContent = `${list.length} Tracks · ${Math.round(total / 60)} min · ${setlistState.vibe} / ${setlistState.energyProfile}`;
 }
 
+// Rekordbox-Location (file://localhost/...) als lokaler Pfad: /Users/dj/Music/x.wav oder C:/Music/x.wav
+function rbLocationPath(loc) {
+  const m = /^file:\/\/(?:localhost)?(\/[^?#]*)$/i.exec(String(loc || ''));
+  if (!m) return null;
+  let p; try { p = decodeURIComponent(m[1]); } catch (e) { return null; }
+  if (/[\x00-\x1f]/.test(p)) return null; // Zeilenumbruch im Pfad wuerde eine eigene M3U8-Zeile erzeugen
+  return /^\/[A-Za-z]:\//.test(p) ? p.slice(1) : p;
+}
+
 // Function 6: Export the setlist as an M3U8 playlist (browser Blob download)
 function exportSetlistM3U8() {
   const list = setlistState.currentSetlist;
@@ -17889,9 +17913,11 @@ function exportSetlistM3U8() {
   lines.push(`# ${setlistState.transparency.notice}`);
   lines.push(`# Generator: ${setlistState.transparency.generator} (${setlistState.transparency.method})`);
   lines.push(`# Werte: ${setlistState.transparency.valueSource}`);
+  const oneLine = v => String(v).replace(/[\x00-\x1f]/g, ' '); // importierte Texte duerfen keine eigenen Zeilen erzeugen
   for (const t of list) {
-    lines.push(`#EXTINF:${Math.round(t.duration || 0)},${t.artist ? t.artist + ' - ' : ''}${t.title} [${t.key} ${t.bpm}BPM]`);
-    lines.push(t.file ? t.file : `tracks/${t.id}.mp3`);
+    lines.push(oneLine(`#EXTINF:${Math.round(t.duration || 0)},${t.artist ? t.artist + ' - ' : ''}${t.title} [${t.key} ${t.bpm}BPM]`));
+    // bekannter Ort aus der Rekordbox-XML als Pfad (gleichnamige Dateien in verschiedenen Ordnern bleiben unterscheidbar)
+    lines.push(oneLine(rbLocationPath(t.location) || (t.file ? t.file : `tracks/${t.id}.mp3`)));
   }
   const content = lines.join('\n') + '\n';
   const blob = new Blob([content], { type: 'application/vnd.apple.mpegurl' });
