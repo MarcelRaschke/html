@@ -70,6 +70,8 @@ test.describe('Live-Visuals-Bridge (Phase 43)', () => {
       // gueltige Verbindung: Nachrichten werden zu OSC, Muell wird ignoriert
       const ws = new WebSocket(`ws://127.0.0.1:${br.port}/?token=${'a'.repeat(32)}`, { headers: { origin: 'http://127.0.0.1:8090' } });
       await new Promise((res, rej) => { ws.onopen = res; ws.onerror = rej; });
+      // gueltiges JSON ohne Nachrichtenobjekt darf die Bridge nicht beenden
+      for (const v of ['null', '42', '"text"', '[]', '[{"t":"o","k":"kick"}]', 'true']) ws.send(v);
       ws.send('kein json'); ws.send(JSON.stringify({ t: 'unbekannt' }));
       ws.send(JSON.stringify({ t: 'o', k: 'kick', s: 3.5, ts: Date.now() }));
       ws.send(JSON.stringify({ t: 'f', ts: Date.now(), b: [0.9, 0.5, 0.25, 0.1], lufs: -9.5, bpm: 125, bar: 2, beat: 1, phase: 0.5 }));
@@ -116,6 +118,11 @@ test.describe('Live-Visuals-Bridge (Phase 43)', () => {
         await page.waitForTimeout(500);
         const bpm = await page.evaluate(() => bpm);
         const inWin = m => m.at >= from && m.at <= until;
+        // Bridge vor dem ersten Play verbunden: der erste Schlag (Takt 1, Schlag 0) kommt an, danach fortlaufend
+        const allTicks = rx.msgs.filter(m => m.address === '/ba/beat/tick').map(m => m.args);
+        expect(allTicks.length).toBeGreaterThan(8);
+        expect(allTicks.slice(0, 6)).toEqual([[1, 0], [1, 1], [1, 2], [1, 3], [2, 0], [2, 1]]);
+        expect(allTicks.every(([bar, beat], i) => bar === Math.floor(i / 4) + 1 && beat === i % 4)).toBe(true);
         const kicks = rx.msgs.filter(m => m.address === '/ba/onset/kick' && inWin(m));
         const ticks = rx.msgs.filter(m => m.address === '/ba/beat/tick' && inWin(m));
         const beatPeriod = 60000 / bpm, expected = (until - from) / beatPeriod;
@@ -158,6 +165,51 @@ test.describe('Live-Visuals-Bridge (Phase 43)', () => {
       } finally { await br.close(); await rx.close(); }
     });
   }
+
+  test('Takt und Schlag unabhaengig von der Pattern-Laenge (8, 16, 32 Steps)', async ({ app, page }) => {
+    await app.load();
+    const r = await page.evaluate(() => {
+      const keep = visualsState.node, out = {};
+      try {
+        for (const len of [8, 16, 32]) {
+          const sent = [];
+          visualsState.node = { port: { postMessage: m => { if (m.beats) sent.push(...m.beats.map(b => [b.bar, b.beat])); } } };
+          visualsResetClock();
+          for (let i = 0; i < 64; i++) visualsOnStep(i % len, i * 0.125);
+          out[len] = sent;
+        }
+      } finally { visualsState.node = keep; }
+      return out;
+    });
+    const expected = Array.from({ length: 16 }, (_, i) => [Math.floor(i / 4) + 1, i % 4]);
+    expect(r).toEqual({ 8: expected, 16: expected, 32: expected });
+  });
+
+  test('Stereo: gegenphasige Kanaele zaehlen wie gleichphasige, Lautheit nach BS.1770', async ({ app, page }) => {
+    await app.load();
+    await app.initAudio();
+    const r = await page.evaluate(async () => {
+      await visualsEnsureTap();
+      const { shelf, highpass } = kWeightingCoefficients(audioCtx.sampleRate);
+      const measure = async sign => {
+        const node = new AudioWorkletNode(audioCtx, 'visuals-feature-tap', { numberOfInputs: 1, numberOfOutputs: 0, channelCount: 2, channelCountMode: 'explicit',
+          processorOptions: { kShelf: shelf, kHigh: highpass, frameMs: 10 } });
+        let last = null; node.port.onmessage = e => { last = e.data; };
+        const osc = new OscillatorNode(audioCtx, { frequency: 1000 }), amp = new GainNode(audioCtx, { gain: 0.5 }), inv = new GainNode(audioCtx, { gain: 0.5 * sign });
+        const merge = new ChannelMergerNode(audioCtx, { numberOfInputs: 2 });
+        osc.connect(amp).connect(merge, 0, 0); osc.connect(inv).connect(merge, 0, 1); merge.connect(node);
+        osc.start(); await new Promise(res => setTimeout(res, 900)); osc.stop();
+        merge.disconnect(); node.port.onmessage = null;
+        return { lufs: Math.round(last.lufs * 10) / 10, bands: last.b.map(v => Math.round(v * 100) / 100) };
+      };
+      return { same: await measure(1), opposite: await measure(-1) };
+    });
+    // 1-kHz-Sinus, Amplitude 0,5 auf beiden Kanaelen: -3,01 + 20*log10(0,5) + 3,01 = -6,0 LUFS
+    expect(Math.abs(r.same.lufs + 6.0)).toBeLessThan(0.3);
+    expect(Math.abs(r.opposite.lufs - r.same.lufs)).toBeLessThan(0.2);
+    r.same.bands.forEach((v, k) => expect(Math.abs(r.opposite.bands[k] - v), `Band ${k}`).toBeLessThan(0.02));
+    expect(r.opposite.bands[2]).toBeGreaterThan(0.5); // 1 kHz liegt im oberen Mittenband
+  });
 
   test('falsches Token: klare Meldung, keine Daten', async ({ app, page }) => {
     const rx = await oscReceiver();

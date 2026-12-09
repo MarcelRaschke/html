@@ -5686,7 +5686,11 @@ function togglePlay() {
     btn.classList.add('playing');
     currentStep = -1;
     nextStepTime = audioCtx.currentTime;
-    if (typeof visualsState !== 'undefined') { visualsState.barCounter = 0; if (visualsState.node) visualsState.node.port.postMessage({ reset: true, bpm: Number(bpm) }); }
+    if (typeof visualsResetClock === 'function') {
+      visualsResetClock();
+      // Bridge schon verbunden: Tap sofort aufbauen, nicht erst beim naechsten 250-ms-Takt
+      if (visualsState.wanted && !visualsState.node) visualsEnsureTap().catch(e => visualsSetStatus('Fehler: ' + e.message));
+    }
     renderTrackMuteButtons();
     resetLiveTruePeak();
     startSequencer();
@@ -16549,9 +16553,11 @@ class VisualsFeatureTap extends AudioWorkletProcessor {
   constructor(options) {
     super();
     const o = options.processorOptions || {}, fs = sampleRate;
-    this.lp150 = rbj('lp', 150, 0.707, fs); this.lp800 = rbj('lp', 800, 0.707, fs); this.lp800b = rbj('lp', 800, 0.707, fs);
-    this.hp150 = rbj('hp', 150, 0.707, fs); this.lp5k = rbj('lp', 5000, 0.707, fs); this.hp800 = rbj('hp', 800, 0.707, fs); this.hp5k = rbj('hp', 5000, 0.707, fs);
-    this.kS = new Biquad(o.kShelf.b, o.kShelf.a); this.kH = new Biquad(o.kHigh.b, o.kHigh.a);
+    // je Kanal eigene Filterzustaende: gegenphasige Anteile duerfen sich nicht ausloeschen (keine Mono-Summe vor der Analyse)
+    const chain = () => ({ lp150: rbj('lp', 150, 0.707, fs), lp800: rbj('lp', 800, 0.707, fs), hp150: rbj('hp', 150, 0.707, fs),
+      lp5k: rbj('lp', 5000, 0.707, fs), hp800: rbj('hp', 800, 0.707, fs), hp5k: rbj('hp', 5000, 0.707, fs),
+      kS: new Biquad(o.kShelf.b, o.kShelf.a), kH: new Biquad(o.kHigh.b, o.kHigh.a) });
+    this.ch = [chain(), chain()];
     // Onset: schnelle gegen langsame Huellkurve je Band, mit Mindestabstand
     this.det = {
       kick:  { fast: new Env(0.0005, 0.015, fs), slow: new Env(0.15, 0.15, fs), ratio: 2.2, floor: 0.02, gap: 0.12, last: -1 },
@@ -16577,15 +16583,19 @@ class VisualsFeatureTap extends AudioWorkletProcessor {
     const inp = inputs[0], n = inp && inp[0] ? inp[0].length : 128, t0 = currentTime, now = Date.now();
     const L = inp && inp[0], R = inp && inp[1];
     let sq = 0;
+    const bandsOf = (c, x) => [c.lp150.step(x), c.lp800.step(c.hp150.step(x)), c.lp5k.step(c.hp800.step(x)), c.hp5k.step(x)];
+    const [cl, cr] = this.ch;
     for (let i = 0; i < n; i++) {
-      const x = L ? (R ? 0.5 * (L[i] + R[i]) : L[i]) : 0;
-      const low = this.lp150.step(x), lowMid = this.lp800.step(this.hp150.step(x)), hiMid = this.lp5k.step(this.hp800.step(x)), high = this.hp5k.step(x);
-      const bands = [low, lowMid, hiMid, high];
-      for (let k = 0; k < 4; k++) this.lvl[k].step(Math.abs(bands[k]));
-      const kx = this.kH.step(this.kS.step(x)); sq += kx * kx;
+      const xl = L ? L[i] : 0, xr = R ? R[i] : xl;
+      const bl = bandsOf(cl, xl), br = bandsOf(cr, xr);
+      // Betrag je Band: Effektivwert ueber beide Kanaele (gleiche Kanaele ergeben denselben Wert wie bisher, Gegenphase bleibt erhalten)
+      const mag = [0, 1, 2, 3].map(k => Math.sqrt(0.5 * (bl[k] * bl[k] + br[k] * br[k])));
+      for (let k = 0; k < 4; k++) this.lvl[k].step(mag[k]);
+      // Lautheit nach BS.1770: Leistungen der Kanaele addieren (L und R mit Gewicht 1)
+      const kl = cl.kH.step(cl.kS.step(xl)), kr = cr.kH.step(cr.kS.step(xr)); sq += kl * kl + kr * kr;
       const t = t0 + i / sampleRate;
-      for (const [name, band] of [['kick', low], ['snare', hiMid], ['hat', high]]) {
-        const d = this.det[name], a = Math.abs(band), f = d.fast.step(a), s = d.slow.step(a);
+      for (const [name, a] of [['kick', mag[0]], ['snare', mag[2]], ['hat', mag[3]]]) {
+        const d = this.det[name], f = d.fast.step(a), s = d.slow.step(a);
         if (f > d.floor && f > d.ratio * (s + 1e-6) && t - d.last > d.gap) {
           d.last = t; this.onsetCount[name]++;
           this.emit({ t: 'o', k: name, s: Math.round(f / (s + 1e-6) * 100) / 100, ts: now, at: t });
@@ -16641,12 +16651,20 @@ onmessage = e => {
 };
 `;
 
-let visualsState = { status: 'getrennt', url: 'ws://127.0.0.1:9030/', node: null, worker: null, ctx: null, info: {}, live: null, wanted: false, error: null };
+let visualsState = { status: 'getrennt', url: 'ws://127.0.0.1:9030/', node: null, worker: null, ctx: null, info: {}, live: null, wanted: false, error: null,
+  stepCount: 0, pendingBeats: [] };
 
-async function visualsEnsureTap() {
+function visualsEnsureTap() {
   const vs = visualsState;
-  if (!audioCtx || !masteringState.meterBus) return false;
-  if (vs.node && vs.ctx === audioCtx) return true;
+  if (!audioCtx || !masteringState.meterBus) return Promise.resolve(false);
+  if (vs.node && vs.ctx === audioCtx) return Promise.resolve(true);
+  // Play und der 250-ms-Takt koennen gleichzeitig anfragen: nur ein Aufbau, sonst zwei Taps am Meter-Bus
+  if (!vs.tapPending) vs.tapPending = visualsBuildTap().finally(() => { vs.tapPending = null; });
+  return vs.tapPending;
+}
+
+async function visualsBuildTap() {
+  const vs = visualsState;
   const url = URL.createObjectURL(new Blob([VISUALS_FEATURE_WORKLET], { type: 'application/javascript' }));
   try { await audioCtx.audioWorklet.addModule(url); } finally { URL.revokeObjectURL(url); }
   const { shelf, highpass } = kWeightingCoefficients(audioCtx.sampleRate);
@@ -16657,6 +16675,8 @@ async function visualsEnsureTap() {
   vs.ctx = audioCtx;
   visualsSyncTempo();
   if (vs.worker) visualsWirePort();
+  // Schlaege, die der Sequencer vor dem Aufbau des Taps geplant hat (erster Play), nachreichen
+  if (vs.pendingBeats.length) { vs.node.port.postMessage({ bpm: Number(bpm), beats: vs.pendingBeats }); vs.pendingBeats = []; }
   return true;
 }
 
@@ -16670,11 +16690,21 @@ function visualsWirePort() {
 function visualsOutputLatencyMs() { return audioCtx ? Math.round(((audioCtx.baseLatency || 0) + (audioCtx.outputLatency || 0)) * 10000) / 10 : null; }
 function visualsSyncTempo() { if (visualsState.node) visualsState.node.port.postMessage({ bpm: Number(bpm), reset: !isPlaying, outLatency: visualsOutputLatencyMs() }); }
 
-// Vom Sequencer: jeder vierte Step ist ein Schlag; Zeit in Audio-Sekunden (im Voraus geplant)
+// Beim Start des Sequencers: Takt- und Schlagzaehlung beginnt neu
+function visualsResetClock() {
+  visualsState.stepCount = 0; visualsState.pendingBeats = [];
+  if (visualsState.node) visualsState.node.port.postMessage({ reset: true, bpm: Number(bpm) });
+}
+
+// Vom Sequencer: jeder vierte Sechzehntel ist ein Schlag; Zeit in Audio-Sekunden (im Voraus geplant).
+// Takt und Schlag folgen aus dem fortlaufenden Step-Zaehler seit Play, nicht aus dem Step im Pattern:
+// bei 8 oder 32 Steps bleibt es bei vier Schlaegen je Takt und fortlaufenden Taktnummern.
 function visualsOnStep(step, time) {
-  if (!visualsState.node || step % 4 !== 0) return;
-  visualsState.barCounter = (visualsState.barCounter || 0) + (step === 0 ? 1 : 0);
-  visualsState.node.port.postMessage({ bpm: Number(bpm), beats: [{ time, beat: (step / 4) % 4, bar: visualsState.barCounter }] });
+  const vs = visualsState, n = vs.stepCount++;
+  if (n % 4 !== 0) return;
+  const b = { time, beat: (n / 4) % 4, bar: Math.floor(n / 16) + 1 };
+  if (vs.node) vs.node.port.postMessage({ bpm: Number(bpm), beats: [b] });
+  else if (vs.wanted && vs.pendingBeats.length < 64) vs.pendingBeats.push(b); // Tap wird gerade aufgebaut
 }
 
 async function visualsConnect(url, token) {

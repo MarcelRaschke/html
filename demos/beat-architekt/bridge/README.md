@@ -38,13 +38,13 @@ Jede Nachricht des Browsers wird zu einem OSC-Bundle (Zeitmarke "sofort").
 
 | Adresse | Argumente | Wann |
 | --- | --- | --- |
-| `/ba/bands` | f f f f | ca. 100 je Sekunde; Pegel 0..1 je Band: tief < 150 Hz, tiefe Mitten 150-800 Hz, hohe Mitten 800 Hz-5 kHz, Hoehen > 5 kHz |
-| `/ba/loudness` | f | mit den Baendern; momentane Lautheit (400 ms, K-gewichtet) in LUFS |
-| `/ba/beat` | i i f | mit den Baendern; Takt, Schlag im Takt (0-3), Phase im Schlag (0..1), aus den Zeiten des Sequencers |
+| `/ba/bands` | f f f f | ca. 100 je Sekunde; Pegel 0..1 je Band: tief < 150 Hz, tiefe Mitten 150-800 Hz, hohe Mitten 800 Hz-5 kHz, Hoehen > 5 kHz; je Kanal gefiltert, Effektivwert ueber L und R (gegenphasige Anteile bleiben erhalten) |
+| `/ba/loudness` | f | mit den Baendern; momentane Lautheit (400 ms, K-gewichtet, Kanalleistungen addiert nach BS.1770) in LUFS |
+| `/ba/beat` | i i f | mit den Baendern; Takt (ab 1 seit Play), Schlag im Takt (0-3), Phase im Schlag (0..1), aus den Zeiten des Sequencers; vier Schlaege je Takt unabhaengig von der Pattern-Laenge (8, 16, 32 Steps) |
 | `/ba/bpm` | f | mit den Baendern |
 | `/ba/audio-latency` | f | mit den Baendern; Ausgabe-Latenz des Browsers in ms |
 | `/ba/onset/kick`, `/ba/onset/snare`, `/ba/onset/hat` | f | sofort beim Onset; Staerke (Verhaeltnis schnelle/langsame Huellkurve) |
-| `/ba/beat/tick` | i i | bei jedem neuen Schlag; Takt, Schlag |
+| `/ba/beat/tick` | i i | bei jedem neuen Schlag; Takt, Schlag. Ist die Bridge vor dem ersten Play verbunden, kommt auch der erste Schlag (Takt 1, Schlag 0) an |
 | `/ba/ts` | s | in jedem Bundle; Erfassungszeit im Browser (Unix-Millisekunden als Text) |
 | `/ba/latency` | f | in jedem Bundle; Erfassung bis Versand an der Bridge in ms |
 

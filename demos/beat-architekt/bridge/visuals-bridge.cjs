@@ -160,6 +160,7 @@ function startBridge(opts = {}) {
         if (op !== 1) continue;
         const t1 = Date.now();
         let msg; try { msg = JSON.parse(data.toString('utf8')); } catch { continue; }
+        if (!msg || typeof msg !== 'object' || Array.isArray(msg)) continue; // gueltiges JSON, aber keine Nachricht (null, Zahl, Liste)
         stats.received++;
         if (msg.t === 'ping') { send({ t: 'pong', id: msg.id, t0: msg.t0, t1, t2: Date.now() }); continue; }
         if (msg.t === 'clock') { if (Number.isFinite(msg.offset)) client.offset = msg.offset; if (Number.isFinite(msg.rtt)) client.rtt = msg.rtt; continue; }
