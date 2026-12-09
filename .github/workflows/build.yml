@@ -6,6 +6,8 @@ on:
   push:
     branches:
     - main
+permissions:
+  contents: read
 jobs:
   build:
     name: Build
@@ -23,8 +25,19 @@ jobs:
                    --mount "type=bind,source=$GITHUB_WORKSPACE/output,destination=/whatwg/output" \
                    --env "HTML_OUTPUT=/whatwg/output" \
                    ghcr.io/whatwg/html-build
-    - name: Deploy
+    - name: Upload build output
+      uses: actions/upload-artifact@v4
+      with:
+        name: html-output
+        path: output/
+        retention-days: 14
+    - name: Upload Pages artifact
       if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+      uses: actions/upload-pages-artifact@v3
+      with:
+        path: output/
+    - name: Deploy
+      if: ${{ github.repository == 'whatwg/html' && github.event_name == 'push' && github.ref == 'refs/heads/main' }}
       env:
         SERVER: ${{ secrets.MARQUEE_SERVER }}
         SERVER_PUBLIC_KEY: ${{ secrets.MARQUEE_PUBLIC_KEY }}
@@ -45,3 +58,17 @@ jobs:
         echo "Deploying Commit Snapshot and Review Drafts, if any..."
         rsync --archive --chmod=D755,F644 --compress --verbose \
               "$GITHUB_WORKSPACE/output/commit-snapshots" "$GITHUB_WORKSPACE/output/review-drafts" "deploy@$SERVER:/var/www/html.spec.whatwg.org"
+  deploy-pages:
+    name: Deploy to GitHub Pages
+    needs: build
+    if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository != 'whatwg/html' }}
+    runs-on: ubuntu-22.04
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+    - id: deployment
+      uses: actions/deploy-pages@v4
