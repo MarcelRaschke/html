@@ -439,6 +439,62 @@ test.describe('Datenschutz, KI-Transparenz, Barrierefreiheit (Phase 45)', () => 
     expect(human.sheet).toContain('keine KI-generierten Inhalte im Master-Take erfasst');
   });
 
+  test('KI-Kennzeichnung: Herkunft gehoert zum exportierten Take und endet mit der Aufnahmegrenze', async ({ app, page }) => {
+    test.setTimeout(90_000);
+    await app.load();
+    await app.initAudio();
+    // 1) Export: ein waehrend des Masterings fertig gewordener Take aendert die Kennzeichnung des laufenden Exports nicht
+    const race = await page.evaluate(async () => {
+      const mk = () => { const b = new AudioBuffer({ length: 48000, numberOfChannels: 2, sampleRate: 48000 });
+        for (let c = 0; c < 2; c++) { const d = b.getChannelData(c); for (let i = 0; i < d.length; i++) d[i] = 0.3 * Math.sin(2 * Math.PI * 220 * i / 48000); } return b; };
+      const ki = mk(), human = mk();
+      const prov = { aiGenerated: true, notice: AI_NOTICE, scope: 'Master-Take', systems: ['pattern'], generator: 'Test-Generator', method: 'Test', model: null, editedByUser: false };
+      const setTake = b => { playbackState.audioBuffer = b; takeProvenanceRecord = { buffer: b, provenance: b === ki ? prov : null }; };
+      const orig = { enc: encodeToFormat, master: masterForDeliveryAsync, sheet: releaseDatasheet, pre: renderReleasePreflight };
+      const seen = [];
+      encodeToFormat = (buf, fmt, br, meta, o) => { seen.push(!!(meta && meta.ai)); return orig.enc(buf, fmt, br, meta, o); };
+      releaseDatasheet = (...a) => { seen.push(!!a[5]); return orig.sheet(...a); };
+      let next = null;
+      masterForDeliveryAsync = (...a) => { if (next) { setTake(next); next = null; } return orig.master(...a); };
+      const task = () => ({ format: 'wav', sampleRate: 48000, loudness: -14, truePeak: -1, bitDepth: 24, filename: 'race', title: 'race' });
+      const out = {};
+      try {
+        setTake(ki); next = human; const t1 = task(); await performExport(t1);
+        out.kiExport = { meta: seen.splice(0), tagged: t1.result.info.includes('KI-gekennzeichnet') };
+        setTake(human); next = ki; const t2 = task(); await performExport(t2);
+        out.humanExport = { meta: seen.splice(0), tagged: t2.result.info.includes('KI-gekennzeichnet') };
+        // Release-Paket: WAV-Metadaten und Datenblatt aus derselben Momentaufnahme
+        renderReleasePreflight = () => ({ errors: [], warnings: [], ern: false, value: { title: 'Race', artist: 'DJ Jesse Jay', isrc: 'CHJJY2600045',
+          upc: '036000291452', year: 2026, pLine: 'x', cLine: 'x', label: 'x', genre: 'Techno', releaseDate: '2026-12-18' } });
+        distributionState.releaseMetadata.coverInfo = { ext: 'png', format: 'png', width: 3000, height: 3000, colorModel: 'RGB' };
+        distributionState.releaseMetadata.coverBytes = new Uint8Array(64);
+        setTake(ki); next = human; const pkg = await createReleasePackage({ targetLUFS: -14, download: false });
+        out.pkg = { meta: seen.splice(0), ai: !!pkg.ai };
+      } finally {
+        encodeToFormat = orig.enc; masterForDeliveryAsync = orig.master; releaseDatasheet = orig.sheet; renderReleasePreflight = orig.pre;
+      }
+      return out;
+    });
+    expect(race).toEqual({ kiExport: { meta: [true], tagged: true }, humanExport: { meta: [false], tagged: false }, pkg: { meta: [true, true], ai: true } });
+
+    // 2) Aufnahmegrenze: eine KI-Quelle nach der Grenze kennzeichnet den Take nicht, davor schon
+    const take = async (limitSeconds, aiAfterMs) => {
+      await page.evaluate(s => { clearGrid(); masterRecorder.maxSeconds = s; window.__prevTake = playbackState.audioBuffer; }, limitSeconds);
+      await app.fillPattern();
+      await app.play(); await page.waitForTimeout(aiAfterMs);
+      await page.evaluate(grid => applyAIPattern({ name: 'KI spaet', genre: 'techno', grid }), AI_GRID);
+      await page.waitForTimeout(300); await app.stop();
+      await page.waitForFunction(() => !masterRecorder.recording && playbackState.audioBuffer && playbackState.audioBuffer !== window.__prevTake, null, { timeout: 15_000 });
+      return page.evaluate(() => ({ seconds: Math.round(playbackState.audioBuffer.duration * 10) / 10, truncated: masterRecorder.truncated, ai: !!currentTakeProvenance() }));
+    };
+    try {
+      expect(await take(300, 600)).toMatchObject({ truncated: false, ai: true });
+      expect(await take(0.5, 1200)).toEqual({ seconds: 0.5, truncated: true, ai: false });
+    } finally {
+      await page.evaluate(() => { masterRecorder.maxSeconds = 300; });
+    }
+  });
+
   test('axe-core: Seite ohne kritische und ernste Befunde', async ({ app }) => {
     const { page } = app;
     await app.load();
