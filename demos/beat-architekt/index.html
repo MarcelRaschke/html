@@ -17,13 +17,13 @@
   --magenta: #ff00aa;
   --lime: #aaff00;
   --orange: #ff8800;
-  --purple: #8844ff;
+  --purple: #a77dff;
   --blue: #4488ff;
   --red: #ff3355;
   --gold: #ffcc00;
   --text-primary: #e8ecf4;
-  --text-secondary: #6a7a96;
-  --text-dim: #3a4a66;
+  --text-secondary: #9aa8c2; /* Phase 45: Kontrast >= 4.5:1 auf allen Panel-Hintergruenden (WCAG 1.4.3) */
+  --text-dim: #7a8aa6;
   --border: #1a2438;
   --glow-cyan: 0 0 20px rgba(0,240,255,0.3);
   --glow-magenta: 0 0 20px rgba(255,0,170,0.3);
@@ -618,6 +618,30 @@ body::before {
   .feature-grid { grid-template-columns: 1fr; }
   .ba-grid { min-width: 600px; }
 }
+  #beatGrid.collab-readonly .ba-cell { cursor: not-allowed; }
+/* Phase 45: KI-Kennzeichnung (EU AI Act Art. 50) und Fokusindikator */
+.ai-badge{display:inline-block;padding:1px 6px;border:1px solid rgba(255,204,0,0.6);border-radius:3px;background:rgba(255,204,0,0.12);color:#ffd84d;font-size:9px;font-weight:600;letter-spacing:0.02em;white-space:nowrap}
+.ai-badge[hidden]{display:none}
+[role="dialog"]:focus{outline:2px solid var(--cyan);outline-offset:2px}
+/* Artwork-Galerie: Herkunft je Bild sichtbar, Grossansicht als modaler Dialog */
+.gal-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:16px;margin-top:16px}
+.gal-item{margin:0;background:var(--bg-card);border:1px solid var(--border);border-radius:14px;overflow:hidden;display:flex;flex-direction:column}
+.gal-item img{width:100%;height:190px;object-fit:cover;display:block;cursor:zoom-in;background:#05080d}
+.gal-item img.gal-wide{object-fit:contain}
+.gal-item figcaption{padding:10px 12px 12px;font-size:11px;color:var(--text-secondary);line-height:1.5;display:flex;flex-direction:column;gap:6px;flex:1}
+.gal-item .gal-title{color:var(--text);font-weight:600;font-size:12px}
+.gal-src{display:inline-block;padding:1px 6px;border:1px solid var(--border);border-radius:3px;font-size:9px;white-space:nowrap}
+.gal-row{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:auto}
+.gal-open{margin-left:auto;padding:4px 10px;background:rgba(0,240,255,0.08);border:1px solid rgba(0,240,255,0.45);color:var(--cyan);border-radius:4px;font-size:10px;cursor:pointer}
+#galleryDialog{max-width:min(1200px,94vw);width:94vw;padding:0;background:#05080d;color:var(--text);border:1px solid var(--border);border-radius:12px}
+#galleryDialog::backdrop{background:rgba(0,0,0,0.85)}
+#galleryDialog img{display:block;width:auto;height:auto;max-width:100%;max-height:72vh;margin:0 auto;background:#000}
+#galleryDialog .gal-dlg-body{padding:12px 16px;font-size:12px;color:var(--text-secondary);line-height:1.6}
+#galleryDialog h2{margin:0 0 4px;font-size:15px;color:var(--text)}
+#galleryDialog .gal-dlg-nav{display:flex;gap:8px;justify-content:flex-end;padding:0 16px 14px}
+#galleryDialog .gal-dlg-nav button{padding:6px 12px;background:var(--bg-card);border:1px solid var(--border);color:var(--text);border-radius:4px;cursor:pointer;font-size:11px}
+button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
+@media (prefers-reduced-motion: reduce){*,::before,::after{animation-duration:0.01ms!important;animation-iteration-count:1!important;transition-duration:0.01ms!important;scroll-behavior:auto!important}}
 </style>
 <!-- === PHASE 7: CLOUD SYNC (Firebase) === -->
 <script defer src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
@@ -752,6 +776,25 @@ body::before {
         </figcaption>
       </figure>
     </div>
+
+    <!-- ARTWORK-GALERIE -->
+    <section aria-labelledby="galleryHeading" style="margin-top:32px">
+      <h2 class="section-title" id="galleryHeading" style="margin-top:0">Artwork-Galerie</h2>
+      <p style="font-size:12px;color:var(--text-secondary);margin:6px 0 0;line-height:1.6">Visuals rund um Blue Dimension und Zürich Underground. Jedes Bild nennt seine Herkunft: <span class="ai-badge">KI-generiert</span> steht dort, wo die Originaldatei einen Herkunftsnachweis (C2PA, IPTC) oder ein sichtbares Wasserzeichen trägt (EU AI Act Art. 50).</p>
+      <div class="gal-grid" id="galleryGrid"></div>
+    </section>
+    <dialog id="galleryDialog" aria-labelledby="galleryDialogTitle">
+      <img id="galleryDialogImg" src="assets/galerie/guestlist.webp" alt="">
+      <div class="gal-dlg-body">
+        <h2 id="galleryDialogTitle">Artwork</h2>
+        <div id="galleryDialogText"></div>
+      </div>
+      <div class="gal-dlg-nav">
+        <button type="button" id="galleryPrev"><span aria-hidden="true">←</span> Vorheriges Bild</button>
+        <button type="button" id="galleryNext">Nächstes Bild <span aria-hidden="true">→</span></button>
+        <button type="button" id="galleryClose">Schliessen</button>
+      </div>
+    </dialog>
   </div>
 
   <!-- FEATURES PANEL -->
@@ -776,12 +819,12 @@ body::before {
         <div class="ba-controls">
           <div class="bpm-control">
             <span style="font-size:11px;color:var(--text-dim)">BPM</span>
-            <input type="range" min="60" max="180" value="125" id="bpmSlider" oninput="setBPM(this.value)">
+            <input type="range" min="60" max="180" value="125" id="bpmSlider" aria-label="Tempo (BPM)" oninput="setBPM(this.value)">
             <span class="bpm-display" id="bpmDisplay">125</span>
           </div>
           <div style="display:flex;gap:8px;align-items:center">
             <span style="font-size:11px;color:var(--text-dim)">Steps:</span>
-            <select id="stepLengthSelect" onchange="setStepLength(this.value)" style="padding:4px;background:var(--bg-secondary);color:var(--cyan);border:1px solid var(--border);border-radius:4px;font-size:11px">
+            <select id="stepLengthSelect" aria-label="Pattern-Laenge (Steps)" onchange="setStepLength(this.value)" style="padding:4px;background:var(--bg-secondary);color:var(--cyan);border:1px solid var(--border);border-radius:4px;font-size:11px">
               <option value="8">8</option>
               <option value="12">12</option>
               <option value="16" selected>16</option>
@@ -791,7 +834,7 @@ body::before {
           </div>
           <div style="display:flex;gap:8px;align-items:center">
             <span style="font-size:11px;color:var(--text-dim)">Swing:</span>
-            <input type="range" min="0" max="100" value="0" id="swingSlider" oninput="setSwing(this.value)" style="width:80px">
+            <input type="range" min="0" max="100" value="0" id="swingSlider" aria-label="Swing (Prozent)" oninput="setSwing(this.value)" style="width:80px">
             <span style="font-size:11px;color:var(--lime);width:20px" id="swingDisplay">0%</span>
           </div>
           <button class="ba-btn play-btn" id="playBtn" onclick="togglePlay()">▶ PLAY</button>
@@ -831,7 +874,7 @@ body::before {
         </div>
 
         <div style="font-size:10px;margin-bottom:8px">
-          <div style="margin-bottom:4px">Scale: <select id="scaleSelector" style="width:120px;font-size:10px;padding:2px">
+          <div style="margin-bottom:4px">Scale: <select id="scaleSelector" aria-label="Tonleiter" style="width:120px;font-size:10px;padding:2px">
             <option>Major</option>
             <option>Minor</option>
             <option>Dorian</option>
@@ -840,7 +883,7 @@ body::before {
             <option>Chromatic</option>
           </select></div>
 
-          <div style="margin-bottom:4px">Key: <select id="keySelector" style="width:100px;font-size:10px;padding:2px">
+          <div style="margin-bottom:4px">Key: <select id="keySelector" aria-label="Tonart" style="width:100px;font-size:10px;padding:2px">
             <option>C</option><option>C#</option><option>D</option><option>D#</option>
             <option>E</option><option>F</option><option>F#</option><option>G</option>
             <option>G#</option><option>A</option><option>A#</option><option>B</option>
@@ -887,7 +930,7 @@ body::before {
 
         <div style="font-size:9px;margin-bottom:6px">
           <div style="margin-bottom:2px">Probability Density:</div>
-          <input type="range" id="densitySlider" min="0" max="100" value="50" style="width:100%;height:6px" oninput="updateDensityDisplay()">
+          <input type="range" id="densitySlider" aria-label="Dichte (Prozent)" min="0" max="100" value="50" style="width:100%;height:6px" oninput="updateDensityDisplay()">
           <div style="display:flex;justify-content:space-between;font-size:8px;color:var(--text-dim);margin-top:2px">
             <span>Sparse</span>
             <span id="densityValue">50%</span>
@@ -905,6 +948,7 @@ body::before {
       <!-- AI Generate Panel -->
       <div id="aiGeneratePanel" style="margin-top:16px;padding:12px;background:rgba(0,240,255,0.05);border:1px solid rgba(0,240,255,0.2);border-radius:8px">
         <div style="font-size:11px;font-weight:600;color:var(--cyan);margin-bottom:8px">🤖 Generate from Prompt</div>
+        <div style="font-size:9px;color:var(--text-secondary);margin-bottom:6px">Der Prompt wird an Anthropic übermittelt; das Ergebnis wird als <span class="ai-badge">KI</span> gekennzeichnet (EU AI Act Art. 50).</div>
         <textarea id="aiPrompt" placeholder="e.g., 'Techno 4-on-floor with off-beat snare and dense hi-hats'" maxlength="500" style="width:100%;height:60px;padding:8px;background:var(--bg-secondary);color:var(--text-primary);border:1px solid var(--border);border-radius:4px;font-size:11px;font-family:'JetBrains Mono',monospace;resize:vertical"></textarea>
         <div style="display:flex;gap:8px;margin-top:8px;align-items:center">
           <button class="ai-pat-btn" onclick="generatePatternFromPrompt()" style="flex:1">Generate</button>
@@ -916,6 +960,7 @@ body::before {
       <div style="margin-top:24px;padding-top:16px;border-top:1px solid var(--border)">
         <div style="display:flex;gap:8px;align-items:center;margin-bottom:12px">
           <span style="font-size:12px;color:var(--cyan);font-weight:600">📚 Pattern Library</span>
+          <span id="aiPatternBadge" class="ai-badge" role="status" hidden></span>
           <button id="cloudSyncToggle" class="ai-pat-btn" style="font-size:10px;padding:4px 8px" title="Configure cloud sync" onclick="showCloudSyncSettings()">☁️ Cloud Sync</button>
           <span id="syncStatusBadge" class="sync-badge offline" style="display:none;font-size:10px;padding:2px 6px;border-radius:4px;margin-left:4px">
             <span id="syncStatusText">✗ Offline</span>
@@ -980,7 +1025,7 @@ body::before {
 
           <div style="font-size:10px;margin-bottom:8px">
             <label>Load Sample Slices:</label>
-            <select id="sliceSampleSelect" onchange="extractSlices(this.value)" style="width:100%;padding:4px;margin-top:4px;background:var(--bg-secondary);color:var(--magenta);border:1px solid var(--border);border-radius:4px;font-size:10px">
+            <select id="sliceSampleSelect" aria-label="Sample fuer Slicing" onchange="extractSlices(this.value)" style="width:100%;padding:4px;margin-top:4px;background:var(--bg-secondary);color:var(--magenta);border:1px solid var(--border);border-radius:4px;font-size:10px">
               <option value="">-- Select Sample --</option>
             </select>
           </div>
@@ -1006,11 +1051,11 @@ body::before {
             <div style="font-size:10px;color:var(--purple);font-weight:600;margin-bottom:8px">📝 Automation Recording</div>
             <div style="display:flex;gap:8px;margin-bottom:8px">
               <button id="automationRecordBtn" class="ai-pat-btn" style="flex:1;font-size:9px;padding:6px" onclick="toggleAutomationRecording()">● Record</button>
-              <button id="automationStopBtn" class="ai-pat-btn" style="flex:1;font-size:9px;padding:6px;opacity:0.5" onclick="stopAutomationRecording()">⬜ Stop</button>
+              <button id="automationStopBtn" class="ai-pat-btn" style="flex:1;font-size:9px;padding:6px" onclick="stopAutomationRecording()">⬜ Stop</button>
             </div>
             <div style="font-size:9px">
               <label>Target Effect:</label>
-              <select id="automationEffectSelect" style="width:100%;padding:4px;margin-top:4px;background:var(--bg-secondary);color:var(--purple);border:1px solid var(--border);border-radius:4px;font-size:9px">
+              <select id="automationEffectSelect" aria-label="Effekt fuer Automation" style="width:100%;padding:4px;margin-top:4px;background:var(--bg-secondary);color:var(--purple);border:1px solid var(--border);border-radius:4px;font-size:9px">
                 <option value="">-- Select Effect --</option>
                 <option value="delay">Delay Time</option>
                 <option value="reverb">Reverb Mix</option>
@@ -1052,7 +1097,7 @@ body::before {
             <canvas id="automationTimelineCanvas" width="560" height="120" style="width:100%;height:120px;border:1px solid var(--border);border-radius:4px;background:rgba(0,0,0,0.3);cursor:crosshair;touch-action:none"></canvas>
             <div style="display:flex;gap:6px;align-items:center;margin-top:6px">
               <label style="font-size:9px;color:var(--text-secondary)">Kurve</label>
-              <select id="automationCurveType" onchange="renderAutomationTimeline()" style="flex:1;padding:3px;background:var(--bg-secondary);color:var(--purple);border:1px solid var(--border);border-radius:4px;font-size:9px">
+              <select id="automationCurveType" aria-label="Kurventyp der Automation" onchange="renderAutomationTimeline()" style="flex:1;padding:3px;background:var(--bg-secondary);color:var(--purple);border:1px solid var(--border);border-radius:4px;font-size:9px">
                 <option value="linear">linear</option>
                 <option value="ease-in">ease-in</option>
                 <option value="ease-out">ease-out</option>
@@ -1060,7 +1105,7 @@ body::before {
                 <option value="exponential">exponential</option>
               </select>
             </div>
-            <input type="range" id="automationScrubber" min="0" max="1" step="0.001" value="0" oninput="scrubAutomation(this.value)" style="width:100%;margin-top:6px">
+            <input type="range" id="automationScrubber" aria-label="Automation-Position" min="0" max="1" step="0.001" value="0" oninput="scrubAutomation(this.value)" style="width:100%;margin-top:6px">
             <div style="display:flex;gap:6px;margin-top:6px">
               <button onclick="exportAutomationJSON()" style="flex:1;font-size:9px;padding:4px;background:rgba(170,255,0,0.12);border:1px solid rgba(170,255,0,0.4);color:var(--lime);border-radius:4px;cursor:pointer">⬇ JSON export</button>
               <label style="flex:1;font-size:9px;padding:4px;text-align:center;background:rgba(0,240,255,0.1);border:1px solid rgba(0,240,255,0.4);color:var(--cyan);border-radius:4px;cursor:pointer">
@@ -1160,7 +1205,7 @@ body::before {
         <div style="margin-bottom:12px;padding:10px;background:rgba(0,240,255,0.05);border-radius:4px">
           <div style="margin-bottom:8px">
             <label>Stereo Width: <span id="stereoWidthDisplay">1.0x</span></label>
-            <input type="range" id="stereoWidth" min="0" max="2.5" value="1.0" step="0.1" oninput="setStereoWidth(this.value); document.getElementById('stereoWidthDisplay').textContent = parseFloat(this.value).toFixed(1) + 'x'" style="width:100%">
+            <input type="range" id="stereoWidth" aria-label="Stereobreite" min="0" max="2.5" value="1.0" step="0.1" oninput="setStereoWidth(this.value); document.getElementById('stereoWidthDisplay').textContent = parseFloat(this.value).toFixed(1) + 'x'" style="width:100%">
           </div>
           <label style="display:flex;gap:8px;align-items:center;cursor:pointer">
             <input type="checkbox" id="toneCurveToggle" onchange="toggleToneCurve()">
@@ -1198,16 +1243,16 @@ body::before {
           <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;font-size:9px">
             <div>
               <label>Rate (Hz): <span>1.0</span></label>
-              <input type="range" id="quickLfoRate" min="0.1" max="20" value="1.0" step="0.1" oninput="updateQuickLFO()" style="width:100%">
+              <input type="range" id="quickLfoRate" aria-label="LFO-Rate (Hz)" min="0.1" max="20" value="1.0" step="0.1" oninput="updateQuickLFO()" style="width:100%">
             </div>
             <div>
               <label>Depth: <span>0.5</span></label>
-              <input type="range" id="quickLfoDepth" min="0" max="1" value="0.5" step="0.05" oninput="updateQuickLFO()" style="width:100%">
+              <input type="range" id="quickLfoDepth" aria-label="LFO-Tiefe" min="0" max="1" value="0.5" step="0.05" oninput="updateQuickLFO()" style="width:100%">
             </div>
           </div>
           <div style="margin-top:8px">
             <label>Waveform:</label>
-            <select id="quickLfoWave" onchange="updateQuickLFO()" style="width:100%;font-size:9px;padding:2px">
+            <select id="quickLfoWave" aria-label="LFO-Wellenform" onchange="updateQuickLFO()" style="width:100%;font-size:9px;padding:2px">
               <option value="sine">Sine</option>
               <option value="saw">Sawtooth</option>
               <option value="square">Square</option>
@@ -1521,6 +1566,244 @@ const DB_NAME = 'iVDJBeatArchitekt';
 const DB_VERSION = 2;
 const AUTOMATION_STORE = 'automation';
 const STORE_NAME = 'patterns';
+
+// === PHASE 45: DATENSCHUTZ (DSGVO/revDSG) & KI-TRANSPARENZ (EU AI Act Art. 50) ===
+// Einheitliche Kennzeichnung KI-erzeugter Inhalte. Die ASCII-Variante wird in Formaten verwendet,
+// die keine UTF-8-Garantie haben (MIDI-Textereignisse).
+const AI_NOTICE = 'KI-generierter Inhalt — Transparenz gemäss EU AI Act Art. 50';
+const AI_NOTICE_ASCII = 'KI-generierter Inhalt - Transparenz gemaess EU AI Act Art. 50';
+const AI_SYSTEMS = {
+  pattern: { generator: 'Beat Architekt KI-Pattern-Generator', method: 'llm-prompt-v1', model: 'claude-opus-4-1', provider: 'Anthropic (api.anthropic.com)', dataFlow: 'Prompt-Text an Anthropic' },
+  remix: { generator: 'Beat Architekt KI-Remix', method: 'llm-remix-v1', model: 'claude-opus-4-1', provider: 'Anthropic (api.anthropic.com)', dataFlow: 'Prompt-Text und aktuelles Pattern an Anthropic' },
+  mix: { generator: 'Beat Architekt KI-Mix-Analyse', method: 'rule-based-spectral-v1', model: null, provider: 'lokal im Browser', dataFlow: 'keine Uebermittlung' },
+  setlist: { generator: 'Beat Architekt KI-Setlist-Kurator', method: 'heuristic-camelot-v1', model: null, provider: 'lokal im Browser', dataFlow: 'keine Uebermittlung' }
+};
+
+// Herkunftsnachweis fuer einen KI-erzeugten Inhalt. editedByUser dokumentiert eine spaetere
+// menschliche Bearbeitung; die Kennzeichnung selbst bleibt bestehen.
+function aiProvenance(kind, extra = {}) {
+  const sys = AI_SYSTEMS[kind];
+  if (!sys) throw new Error(`Unbekanntes KI-System: ${kind}`);
+  return {
+    aiGenerated: true,
+    notice: AI_NOTICE,
+    system: kind,
+    generator: sys.generator,
+    method: sys.method,
+    model: sys.model,
+    provider: sys.provider,
+    createdAt: new Date().toISOString(),
+    editedByUser: false,
+    ...extra
+  };
+}
+
+// Herkunft des aktuell im Grid liegenden Patterns (null = vom Menschen erstellt)
+let gridProvenance = null;
+
+function setGridProvenance(prov) {
+  gridProvenance = prov ? { ...prov } : null;
+  renderAIBadge();
+}
+
+function markGridEditedByUser() {
+  if (gridProvenance && !gridProvenance.editedByUser) {
+    gridProvenance.editedByUser = true;
+    renderAIBadge();
+  }
+}
+
+function renderAIBadge() {
+  const el = typeof document !== 'undefined' && document.getElementById('aiPatternBadge');
+  if (!el) return;
+  if (!gridProvenance) { el.hidden = true; el.textContent = ''; return; }
+  el.hidden = false;
+  el.textContent = `KI · ${gridProvenance.generator}${gridProvenance.editedByUser ? ' · manuell bearbeitet' : ''}`;
+  el.title = `${AI_NOTICE} (${gridProvenance.method}${gridProvenance.model ? ', ' + gridProvenance.model : ''})`;
+}
+
+// Kurzzeile fuer Textformate (M3U8-Kommentar, XML-Kommentar)
+function aiNoticeLine(prov) {
+  return `${prov.notice} · Generator: ${prov.generator} (${prov.method}${prov.model ? ', ' + prov.model : ''})${prov.editedByUser ? ' · manuell bearbeitet' : ''}`;
+}
+
+// Verzeichnis aller lokal gespeicherten Daten (Art. 30 DSGVO / Art. 12 revDSG analog).
+// Jeder Schluessel, den Beat Architekt schreibt, muss hier eingetragen sein (Test 16 prueft das statisch
+// und zur Laufzeit). Geloescht werden ausschliesslich registrierte Schluessel, weil sich andere
+// Anwendungen derselben Origin den Speicher teilen koennen.
+const PRIVACY_EXPORT_SCHEMA = 'beat-architekt/datenexport@1';
+const PRIVACY_LOG_KEY = 'beatArchitekt.privacyLog';
+const DATA_REGISTRY = {
+  localStorage: [
+    { key: 'beatArchitekt.aiMixBalanceProfile', purpose: 'Zielprofil der KI-Mix-Frequenzbalance', category: 'Einstellung', secret: false },
+    { key: 'anthropicApiKey', purpose: 'API-Schluessel fuer KI-Pattern und KI-Remix (Anthropic)', category: 'Zugangsdaten', secret: true },
+    { key: 'claudeApiKey', purpose: 'Veralteter API-Schluessel (Altbestand, wird nur noch geloescht)', category: 'Zugangsdaten', secret: true },
+    { key: 'firebaseApiKey', purpose: 'API-Schluessel des eigenen Firebase-Projekts (Cloud Sync)', category: 'Zugangsdaten', secret: true },
+    { key: 'firebaseProjectId', purpose: 'Firebase-Projekt fuer Cloud Sync', category: 'Konfiguration', secret: false },
+    { key: 'firebaseAuthDomain', purpose: 'Firebase-Auth-Domain fuer Cloud Sync', category: 'Konfiguration', secret: false },
+    { key: 'cloudSyncEnabled', purpose: 'Cloud Sync ein/aus', category: 'Einstellung', secret: false },
+    { key: 'remixPresets', purpose: 'Gespeicherte Remix-Presets', category: 'Inhalt', secret: false },
+    { key: 'collaborationWorkspaces', purpose: 'Workspaces mit Mitgliedernamen und Kommentaren', category: 'Inhalt, personenbezogen', secret: false },
+    { key: 'collaborationVersions', purpose: 'Versionsstaende der Workspaces', category: 'Inhalt', secret: false },
+    { key: 'collaborationActivityLog', purpose: 'Aktivitaetsprotokoll (Name, Zeitpunkt, Aktion)', category: 'Protokoll, personenbezogen', secret: false },
+    { key: 'phase34Setlist', purpose: 'Letzte KI-Setlist', category: 'Inhalt, KI-generiert', secret: false },
+    { key: PRIVACY_LOG_KEY, purpose: 'Loeschnachweis (Zeitpunkt und Umfang, keine Inhalte)', category: 'Nachweis', secret: false, retainedAfterDelete: true }
+  ],
+  sessionStorage: [
+    { key: 'baCollabIds', purpose: 'Technische Client-ID je Live-Raum (zufaellig, kein Name); gilt nur fuer diesen Tab und endet mit ihm', category: 'Technisch', secret: false }
+  ],
+  indexedDB: [
+    { name: DB_NAME, stores: [
+      { name: STORE_NAME, purpose: 'Pattern-Bibliothek inkl. Herkunftsnachweis KI' },
+      { name: AUTOMATION_STORE, purpose: 'Automationskurven und Modulationsmatrix' }
+    ] }
+  ],
+  transfers: [
+    { recipient: 'Anthropic PBC (api.anthropic.com, USA)', data: 'Prompt-Text; beim Remix zusaetzlich das aktuelle Pattern', trigger: 'Nur bei Klick auf Generate bzw. Remix und nur mit eigenem API-Schluessel', legalBasis: 'Art. 6 Abs. 1 lit. b DSGVO / Art. 31 Abs. 1 revDSG (Anfrage der Person)', thirdCountry: 'USA (Art. 44 ff. DSGVO / Art. 16 revDSG beachten)' },
+    { recipient: 'Andere Tabs dieses Browsers (BroadcastChannel, gleiche Origin)', data: 'Live-Raum: Anzeigename, Rolle, Grid-Aenderungen, Tempo, Swing, KI-Herkunft des Patterns, Kommentare', trigger: 'Nur nach Erstellen oder Betreten eines Live-Raums', legalBasis: 'keine Uebermittlung an Dritte; die Daten verlassen den Browser nicht', thirdCountry: 'keine' },
+    { recipient: 'Google Firebase (eigenes Projekt der Person)', data: 'Pattern-Daten', trigger: 'Nur bei aktiviertem Cloud Sync mit eigener Konfiguration', legalBasis: 'Art. 6 Abs. 1 lit. b DSGVO / Art. 31 Abs. 1 revDSG', thirdCountry: 'abhaengig von der Projektregion', note: 'Daten im eigenen Firebase-Projekt werden durch die lokale Loeschung nicht entfernt.' }
+  ],
+  notStored: ['Cookies', 'Cache Storage', 'Tracking oder Analyse durch Dritte']
+};
+
+function privacyRegisteredKeys() {
+  return new Set(DATA_REGISTRY.localStorage.map(e => e.key));
+}
+
+function privacyReadStore(storeName) {
+  return new Promise(resolve => {
+    try {
+      if (!db || !db.objectStoreNames.contains(storeName)) return resolve({ name: storeName, available: false, records: [] });
+      const req = db.transaction([storeName], 'readonly').objectStore(storeName).getAll();
+      req.onsuccess = () => resolve({ name: storeName, available: true, records: req.result || [] });
+      req.onerror = () => resolve({ name: storeName, available: false, error: String(req.error), records: [] });
+    } catch (err) {
+      resolve({ name: storeName, available: false, error: String(err), records: [] });
+    }
+  });
+}
+
+// Liest alle registrierten Daten. Zugangsdaten werden standardmaessig geschwaerzt.
+async function privacyCollect({ includeSecrets = false } = {}) {
+  const registered = privacyRegisteredKeys();
+  const localEntries = DATA_REGISTRY.localStorage.map(entry => {
+    let raw = null;
+    try { raw = localStorage.getItem(entry.key); } catch (e) { /* Speicher gesperrt */ }
+    let value = raw;
+    if (raw !== null && entry.secret && !includeSecrets) {
+      value = `[geschwaerzt: ${raw.length} Zeichen]`;
+    } else if (raw !== null) {
+      try { value = JSON.parse(raw); } catch (e) { value = raw; }
+    }
+    return { key: entry.key, purpose: entry.purpose, category: entry.category, secret: entry.secret, present: raw !== null, bytes: raw === null ? 0 : raw.length, value };
+  });
+  const sessionEntries = DATA_REGISTRY.sessionStorage.map(entry => {
+    let raw = null;
+    try { raw = sessionStorage.getItem(entry.key); } catch (e) { /* Speicher gesperrt */ }
+    let value = raw;
+    if (raw !== null) { try { value = JSON.parse(raw); } catch (e) { value = raw; } }
+    return { key: entry.key, purpose: entry.purpose, category: entry.category, secret: entry.secret, present: raw !== null, bytes: raw === null ? 0 : raw.length, value };
+  });
+  let foreignKeys = [];
+  try { foreignKeys = Object.keys(localStorage).filter(k => !registered.has(k)).sort(); } catch (e) { /* Speicher gesperrt */ }
+  const indexed = [];
+  for (const dbEntry of DATA_REGISTRY.indexedDB) {
+    const stores = [];
+    for (const s of dbEntry.stores) {
+      const r = await privacyReadStore(s.name);
+      stores.push({ name: s.name, purpose: s.purpose, available: r.available, count: r.records.length, records: r.records, ...(r.error ? { error: r.error } : {}) });
+    }
+    indexed.push({ name: dbEntry.name, stores });
+  }
+  return {
+    schema: PRIVACY_EXPORT_SCHEMA,
+    exportedAt: new Date().toISOString(),
+    app: 'Beat Architekt',
+    scope: 'Alle Daten, die Beat Architekt in diesem Browser speichert (Art. 15 und 20 DSGVO / Art. 25 und 28 revDSG)',
+    secretsIncluded: !!includeSecrets,
+    localStorage: localEntries,
+    sessionStorage: sessionEntries,
+    indexedDB: indexed,
+    foreignLocalStorageKeys: foreignKeys,
+    transfers: DATA_REGISTRY.transfers,
+    notStored: DATA_REGISTRY.notStored,
+    aiTransparency: { notice: AI_NOTICE, systems: AI_SYSTEMS, currentGrid: gridProvenance }
+  };
+}
+
+function downloadJSONFile(data, filename) {
+  const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 0);
+}
+
+async function privacyExport({ includeSecrets = false } = {}) {
+  const data = await privacyCollect({ includeSecrets });
+  downloadJSONFile(data, `beat-architekt-datenexport-${data.exportedAt.slice(0, 10)}.json`);
+  return data;
+}
+
+function privacyDeleteDatabase(name) {
+  return new Promise(resolve => {
+    let blocked = false;
+    let done = false;
+    const finish = (deleted, error) => { if (!done) { done = true; resolve({ name, deleted, blocked, ...(error ? { error } : {}) }); } };
+    try {
+      const req = indexedDB.deleteDatabase(name);
+      req.onsuccess = () => finish(true);
+      req.onerror = () => finish(false, String(req.error));
+      req.onblocked = () => { blocked = true; };
+      // Offene Verbindungen in anderen Tabs blockieren die Loeschung bis zu deren Schliessen
+      setTimeout(() => finish(false, blocked ? 'blockiert durch offene Verbindung in anderem Tab' : 'Zeitueberschreitung'), 5000);
+    } catch (err) {
+      finish(false, String(err));
+    }
+  });
+}
+
+// Loescht alle registrierten Daten und schreibt einen Loeschnachweis ohne Inhalte.
+async function privacyDelete({ reload = true } = {}) {
+  const removed = [];
+  for (const entry of DATA_REGISTRY.localStorage) {
+    try {
+      if (localStorage.getItem(entry.key) !== null) {
+        localStorage.removeItem(entry.key);
+        removed.push(entry.key);
+      }
+    } catch (e) { /* Speicher gesperrt */ }
+  }
+  // Live-Raum verlassen und Raum-ID aus der Adresse nehmen: sonst tritt die Seite nach dem Neuladen
+  // automatisch wieder bei und schreibt die Client-ID erneut
+  try { if (typeof collabLeaveRoom === 'function') collabLeaveRoom(false); } catch (e) { /* Raum bereits geschlossen */ }
+  try { if (/#raum=/i.test(location.hash)) history.replaceState(null, '', location.pathname + location.search); } catch (e) { /* ohne History-API */ }
+  const removedSession = [];
+  for (const entry of DATA_REGISTRY.sessionStorage) {
+    try {
+      if (sessionStorage.getItem(entry.key) !== null) { sessionStorage.removeItem(entry.key); removedSession.push(entry.key); }
+    } catch (e) { /* Speicher gesperrt */ }
+  }
+  try { if (db) db.close(); } catch (e) { /* bereits geschlossen */ }
+  db = null;
+  const databases = [];
+  for (const dbEntry of DATA_REGISTRY.indexedDB) databases.push(await privacyDeleteDatabase(dbEntry.name));
+  const log = {
+    deletedAt: new Date().toISOString(),
+    localStorageKeys: removed,
+    sessionStorageKeys: removedSession,
+    indexedDB: databases,
+    complete: databases.every(d => d.deleted),
+    note: 'Daten in einem eigenen Firebase-Projekt muessen dort geloescht werden.'
+  };
+  try { localStorage.setItem(PRIVACY_LOG_KEY, JSON.stringify(log)); } catch (e) { /* Speicher gesperrt */ }
+  if (reload) setTimeout(() => location.reload(), 50);
+  return log;
+}
 
 // Phase 7: Cloud Sync (Firebase)
 let firebaseDb = null;
@@ -3073,6 +3356,42 @@ function buildZip(files, date = new Date()) {
 async function sha256Hex(bytes) {
   const d = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));
   return Array.from(d, x => x.toString(16).padStart(2, '0')).join('');
+}
+
+// Phase 44: IPFS-CID einer Datei, wie "ipfs add --cid-version=1 --raw-leaves --chunker=size-262144" sie bildet
+// (UnixFS, Bloecke zu 256 KiB, ausgeglichener Baum mit hoechstens 174 Links je Knoten, SHA-256). Damit steht der
+// Inhalts-Hash schon im Paket und laesst sich nach dem Hochladen gegen die Antwort des Knotens pruefen.
+const IPFS_CHUNK = 262144, IPFS_MAX_LINKS = 174;
+function ipfsVarint(n) { const out = []; while (n >= 0x80) { out.push((n % 0x80) | 0x80); n = Math.floor(n / 0x80); } out.push(n); return out; }
+function ipfsConcat(parts) { const out = new Uint8Array(parts.reduce((s, p) => s + p.length, 0)); let o = 0; for (const p of parts) { out.set(p, o); o += p.length; } return out; }
+function ipfsField(tag, bytes) { return ipfsConcat([Uint8Array.from([tag, ...ipfsVarint(bytes.length)]), bytes]); }
+function ipfsBase32(bytes) {
+  const A = 'abcdefghijklmnopqrstuvwxyz234567'; let out = '', bits = 0, val = 0;
+  for (const b of bytes) { val = ((val << 8) | b) & 0xFFFF; bits += 8; while (bits >= 5) { out += A[(val >>> (bits - 5)) & 31]; bits -= 5; } }
+  if (bits > 0) out += A[(val << (5 - bits)) & 31];
+  return out;
+}
+async function ipfsCidForBytes(bytes) {
+  const cidOf = async (codec, block) => Uint8Array.from([0x01, codec, 0x12, 0x20, ...new Uint8Array(await crypto.subtle.digest('SHA-256', block))]);
+  let level = [];
+  // Blaetter: rohe Bloecke (Codec raw 0x55); eine Datei bis 256 KiB ist selbst der Wurzelblock
+  for (let o = 0; o === 0 || o < bytes.length; o += IPFS_CHUNK) {
+    const chunk = bytes.subarray(o, Math.min(bytes.length, o + IPFS_CHUNK));
+    level.push({ cid: await cidOf(0x55, chunk), tsize: chunk.length, filesize: chunk.length });
+  }
+  // Innere Knoten: dag-pb (0x70) mit UnixFS-Daten (Typ Datei, Groesse, Blockgroessen); Links vor Daten (kanonische Form)
+  while (level.length > 1) {
+    const next = [];
+    for (let i = 0; i < level.length; i += IPFS_MAX_LINKS) {
+      const kids = level.slice(i, i + IPFS_MAX_LINKS), filesize = kids.reduce((s, k) => s + k.filesize, 0);
+      const unixfs = ipfsConcat([Uint8Array.from([0x08, 0x02, 0x18, ...ipfsVarint(filesize)]), ...kids.map(k => Uint8Array.from([0x20, ...ipfsVarint(k.filesize)]))]);
+      const links = kids.map(k => ipfsField(0x12, ipfsConcat([ipfsField(0x0a, k.cid), Uint8Array.from([0x12, 0x00, 0x18, ...ipfsVarint(k.tsize)])])));
+      const node = ipfsConcat([...links, ipfsField(0x0a, unixfs)]);
+      next.push({ cid: await cidOf(0x70, node), tsize: node.length + kids.reduce((s, k) => s + k.tsize, 0), filesize });
+    }
+    level = next;
+  }
+  return 'b' + ipfsBase32(level[0].cid);
 }
 
 // Phase 23: Sample Library
@@ -5318,6 +5637,7 @@ function renderGrid(forceFullRender = false) {
 
 function toggleCell(track, step, cell) {
   grid[track][step].active = !grid[track][step].active;
+  markGridEditedByUser();
 
   // Phase 15d: Use dirty flag system for batched updates
   markGridDirty(track, step);
@@ -5331,9 +5651,18 @@ function toggleCell(track, step, cell) {
 function setBPM(val) {
   bpm = parseInt(val);
   document.getElementById('bpmDisplay').textContent = val;
-  updateSchedulerCache(); // Recompute step duration when BPM changes
   pushUndoState('Change BPM');
-  if (isPlaying) { clearInterval(intervalId); startSequencer(); }
+  applySequencerTiming();
+}
+
+// Tempo/Swing neu berechnen und einen laufenden Sequencer mit den neuen Werten neu starten.
+// startSequencer() haelt die Schrittdauer in einer Konstanten und beendet die vorherige Schleife selbst.
+// Gemeinsamer Weg fuer lokale Regler und Aenderungen aus dem Live-Raum (Phase 41).
+function applySequencerTiming() {
+  updateSchedulerCache();
+  if (!isPlaying) return;
+  clearInterval(intervalId);
+  startSequencer();
 }
 
 function togglePlay() {
@@ -6532,7 +6861,9 @@ function captureMixSnapshot(label) {
     frequencyBands: aiMixing.frequencyBands.map(b => ({ ...b })),
     loudness: { ...aiMixing.loudnessMeasure },
     frequencyBalance: { ...aiMixing.frequencyBalance },
-    recommendations: aiMixing.recommendations.map(r => ({ ...r }))
+    recommendations: aiMixing.recommendations.map(r => ({ ...r })),
+    // Phase 45: Empfehlungen sind KI-Ausgabe (regelbasiert, lokal)
+    provenance: aiProvenance('mix', { aiContent: ['recommendations'] })
   };
 
   aiMixing.mixSnapshots.push(snapshot);
@@ -6640,6 +6971,7 @@ function exportMixSnapshot() {
   const snap = aiMixing.mixSnapshots[aiMixing.currentSnapshotIndex];
   const data = {
     version: 1,
+    aiTransparency: snap.provenance || aiProvenance('mix', { aiContent: ['recommendations'] }),
     snapshot: snap
   };
 
@@ -6994,6 +7326,7 @@ function handleMIDIPad(note, velocity) {
   const step = grid[trackKey][stepIndex];
   if (step) {
     step.active = !step.active;
+    markGridEditedByUser();
     if (step.active) {
       step.velocity = velocity;
       playSound(trackKey, velocity, 0);
@@ -7174,7 +7507,7 @@ function initMacroControls() {
     div.innerHTML = `
       <div style="text-align:center">
         <div style="font-size:10px;font-weight:600;margin-bottom:6px">Macro ${i + 1}</div>
-        <input type="range" id="macro${i}" min="0" max="1" value="0" step="0.01"
+        <input type="range" id="macro${i}" aria-label="Macro ${i + 1}" min="0" max="1" value="0" step="0.01"
                oninput="setMacroValue(${i}, this.value)"
                style="width:100%;cursor:pointer">
         <div style="font-size:9px;color:var(--text-secondary);margin-top:4px" id="macroValue${i}">0%</div>
@@ -9365,6 +9698,7 @@ function clearGrid() {
   TRACKS.forEach(t => {
     grid[t.key] = grid[t.key].map(() => ({active: false, velocity: 1.0, pan: 0}));
   });
+  setGridProvenance(null);
   renderGrid();
   pushUndoState('Clear grid');
 }
@@ -9646,6 +9980,8 @@ function applyAIPattern(pattern) {
     }
   }
 
+  // Phase 45: Herkunftsnachweis (EU AI Act Art. 50)
+  setGridProvenance(aiProvenance('pattern', { title: pattern.name, genre: pattern.genre }));
   renderGrid();
   pushUndoState(`AI: ${pattern.name}`);
 }
@@ -9845,6 +10181,8 @@ function savePattern(name, genre = 'custom') {
     steps: STEPS,
     swing: swingAmount,
     grid: JSON.parse(JSON.stringify(grid)),
+    // Phase 45: KI-Herkunft (null = vom Menschen erstellt)
+    provenance: gridProvenance ? { ...gridProvenance } : null,
     created: new Date().toISOString(),
     lastModified: new Date().toISOString(),
     // Phase 19: Modulation & Performance
@@ -9861,7 +10199,6 @@ function savePattern(name, genre = 'custom') {
     req.onerror = () => reject(req.error);
     req.onsuccess = () => {
       currentPatternId = pattern.id;
-      loadPatternLibrary();
 
       // Cloud Sync: upload to Firebase if enabled
       if (syncEnabled && firebaseDb) {
@@ -9870,7 +10207,9 @@ function savePattern(name, genre = 'custom') {
         addToPendingQueue(pattern);
       }
 
-      resolve(pattern.id);
+      // Phase 45: erst nach dem Neuladen der Bibliothek aufloesen, sonst rendern/exportieren
+      // Aufrufer (saveCurrentPattern, Export) einen veralteten Stand ohne das neue Pattern
+      Promise.resolve(loadPatternLibrary()).then(() => resolve(pattern.id), () => resolve(pattern.id));
     };
   });
 }
@@ -9895,6 +10234,7 @@ function loadPatternById(id) {
       grid = JSON.parse(JSON.stringify(pattern.grid));
       currentPatternId = id;
       currentPattern = pattern; // Set currentPattern reference
+      setGridProvenance(pattern.provenance || null);
 
       // Phase 19: Restore modulation and performance data
       if (pattern.modulationRack) {
@@ -10245,7 +10585,10 @@ function exportPatternAsMIDI(id) {
     midiData.push(trackData);
   });
 
-  const midiBytes = generateMIDIFile(midiData, pattern.bpm, ticksPerBeat);
+  const textEvents = pattern.provenance && pattern.provenance.aiGenerated
+    ? [AI_NOTICE_ASCII, `Generator: ${pattern.provenance.generator} (${pattern.provenance.method}${pattern.provenance.model ? ', ' + pattern.provenance.model : ''})${pattern.provenance.editedByUser ? ' - manuell bearbeitet' : ''}`]
+    : [];
+  const midiBytes = generateMIDIFile(midiData, pattern.bpm, ticksPerBeat, textEvents);
   const blob = new Blob([new Uint8Array(midiBytes)], { type: 'audio/midi' });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
@@ -10255,7 +10598,8 @@ function exportPatternAsMIDI(id) {
   URL.revokeObjectURL(url);
 }
 
-function generateMIDIFile(trackData, bpm, ticksPerBeat) {
+// textEvents: Text-Metaereignisse (FF 01) am Anfang der ersten Spur, z. B. KI-Kennzeichnung (Phase 45)
+function generateMIDIFile(trackData, bpm, ticksPerBeat, textEvents = []) {
   const bytes = [];
 
   const push = (arr) => bytes.push(...arr);
@@ -10276,9 +10620,16 @@ function generateMIDIFile(trackData, bpm, ticksPerBeat) {
   push([0x00, trackData.length]);
   push([0x01, 0xE0]);
 
-  trackData.forEach(track => {
+  trackData.forEach((track, trackIdx) => {
     const trackBytes = [];
     let currentTime = 0;
+
+    if (trackIdx === 0) {
+      textEvents.forEach(text => {
+        const data = Array.from(String(text), ch => { const c = ch.charCodeAt(0); return c < 128 ? c : 0x3F; });
+        trackBytes.push(0x00, 0xFF, 0x01, ...varLen(data.length), ...data);
+      });
+    }
 
     track.forEach(note => {
       const deltaTime = note.time - currentTime;
@@ -10308,10 +10659,15 @@ function generateRekordboxXML(pattern) {
   const timestamp = new Date(pattern.created || Date.now()).toISOString();
   const gain = Math.min(6, Math.max(-40, (pattern.masterGain || 0) * 6));
 
+  const prov = pattern.provenance && pattern.provenance.aiGenerated ? pattern.provenance : null;
+
   let xml = '<?xml version="1.0" encoding="UTF-8"?>\n';
+  // Phase 45: KI-Kennzeichnung (EU AI Act Art. 50); '--' ist in XML-Kommentaren unzulaessig
+  if (prov) xml += `<!-- ${aiNoticeLine(prov).replace(/-{2,}/g, '-')} -->\n`;
   xml += '<PRODUCT Name="Beat Architekt" Version="1.0">\n';
+  if (prov) xml += `  <AI_PROVENANCE Generated="true" Generator="${escapeXml(prov.generator)}" Method="${escapeXml(prov.method)}" Model="${escapeXml(prov.model || '')}" EditedByUser="${prov.editedByUser ? 'true' : 'false'}" Notice="${escapeXml(prov.notice)}"/>\n`;
   xml += '  <DJ_PLAYLISTS>\n';
-  xml += `    <PLAYLIST Name="${escapeXml(pattern.name || 'Pattern')}" Type="M" KeyType="0" Entries="${pattern.grid[0].length}">\n`;
+  xml += `    <PLAYLIST Name="${escapeXml(pattern.name || 'Pattern')}" Type="M" KeyType="0" Entries="${TRACKS.length}">\n`;
 
   TRACKS.forEach((track, idx) => {
     const trackName = track.name || track.key;
@@ -10439,8 +10795,9 @@ function handleXDJPadPress(note, velocity) {
 
   step.active = !step.active;
   step.velocity = velocity / 127;
+  markGridEditedByUser();
 
-  pushUndo();
+  pushUndoState('XDJ step'); // vorher pushUndo(): nicht definiert
   renderGrid();
   sendPatternStateToXDJ();
 }
@@ -10549,6 +10906,7 @@ function triggerPatternFromXDJ(padIndex) {
   const step = grid[track][padIndex];
 
   step.active = !step.active;
+  markGridEditedByUser();
   renderGrid();
   sendPatternStateToXDJ();
 }
@@ -10618,6 +10976,7 @@ function pushUndoState(label = 'Edit') {
     bpm: bpm,
     steps: STEPS,
     swing: swingAmount,
+    provenance: gridProvenance ? { ...gridProvenance } : null,
     timestamp: Date.now()
   };
 
@@ -10629,8 +10988,20 @@ function pushUndoState(label = 'Edit') {
   }
 }
 
+// Gleicher Zustand wie ein Schnappschuss? (Bezeichnung und Zeitstempel zaehlen nicht)
+function undoSameState(s, cur) {
+  return s.bpm === cur.bpm && s.steps === cur.steps && s.swing === cur.swing &&
+    JSON.stringify(s.grid) === JSON.stringify(cur.grid) && JSON.stringify(s.provenance || null) === JSON.stringify(cur.provenance || null);
+}
+
 function undo() {
   if (undoStack.length === 0) return;
+  // Die meisten Aktionen legen den Zustand nach der Aenderung ab: oben liegt dann der aktuelle Zustand.
+  // Ihn zurueckzuholen aendert nichts (erstes Undo blieb wirkungslos); deshalb solche Eintraege ueberspringen.
+  const now = { grid, bpm, steps: STEPS, swing: swingAmount, provenance: gridProvenance };
+  // Der unterste Eintrag bleibt als Ausgangspunkt erhalten, auch wenn er dem aktuellen Zustand entspricht.
+  while (undoStack.length > 1 && undoSameState(undoStack[undoStack.length - 1], now)) undoStack.pop();
+  if (undoSameState(undoStack[undoStack.length - 1], now)) return;
 
   const currentState = {
     label: 'Redo',
@@ -10638,6 +11009,7 @@ function undo() {
     bpm: bpm,
     steps: STEPS,
     swing: swingAmount,
+    provenance: gridProvenance ? { ...gridProvenance } : null,
     timestamp: Date.now()
   };
   redoStack.push(currentState);
@@ -10648,6 +11020,7 @@ function undo() {
   STEPS = prevState.steps;
   stepLength = STEPS;
   swingAmount = prevState.swing;
+  if ('provenance' in prevState) setGridProvenance(prevState.provenance);
 
   document.getElementById('bpmSlider').value = bpm;
   document.getElementById('bpmDisplay').textContent = bpm;
@@ -10667,6 +11040,7 @@ function redo() {
     bpm: bpm,
     steps: STEPS,
     swing: swingAmount,
+    provenance: gridProvenance ? { ...gridProvenance } : null,
     timestamp: Date.now()
   };
   undoStack.push(currentState);
@@ -10677,6 +11051,7 @@ function redo() {
   STEPS = nextState.steps;
   stepLength = STEPS;
   swingAmount = nextState.swing;
+  if ('provenance' in nextState) setGridProvenance(nextState.provenance);
 
   document.getElementById('bpmSlider').value = bpm;
   document.getElementById('bpmDisplay').textContent = bpm;
@@ -10723,7 +11098,7 @@ function renderPatternLibrary() {
     <div style="display:flex;justify-content:space-between;align-items:center;padding:8px;border-bottom:1px solid var(--border);background:${batchSelectedPatterns.has(p.id) ? 'rgba(0,240,255,0.1)' : 'transparent'}">
       ${batchSelectionMode ? `<input type="checkbox" checked="${batchSelectedPatterns.has(p.id)}" onchange="toggleBatchSelection('${p.id}')" style="margin-right:8px;cursor:pointer">` : ''}
       <div style="flex:1;cursor:pointer;${batchSelectionMode ? 'pointer-events:none;' : ''}" onclick="loadPatternById('${p.id}')">
-        <div style="color:var(--cyan);font-weight:600">${p.name}</div>
+        <div style="color:var(--cyan);font-weight:600">${escapeXml(String(p.name || ''))}${p.provenance && p.provenance.aiGenerated ? ` <span class="ai-badge" title="${AI_NOTICE}">KI</span>` : ''}</div>
         <div style="color:var(--text-dim);font-size:9px">${p.genre} • ${p.bpm}BPM • ${new Date(p.created).toLocaleDateString()}</div>
       </div>
       <div style="display:flex;gap:4px">
@@ -11260,7 +11635,8 @@ function applyRemix() {
   if (!currentRemixPair) return;
 
   grid = JSON.parse(JSON.stringify(currentRemixPair.remixed));
-  recordUndo();
+  setGridProvenance(aiProvenance('remix', { strategy: currentRemixPair.strategy }));
+  pushUndoState(`Remix: ${currentRemixPair.strategy}`); // vorher recordUndo(): nicht definiert, Apply brach ab
   renderGrid();
 
   // Reset grid interaction
@@ -11391,7 +11767,8 @@ async function applyRemixToBatch() {
       store.get(patternId).onsuccess = (e) => {
         const pattern = e.target.result;
         if (pattern) {
-          pattern.grid = JSON.parse(JSON.stringify(currentRemixPair.grid));
+          pattern.grid = JSON.parse(JSON.stringify(currentRemixPair.remixed));
+          pattern.provenance = aiProvenance('remix', { strategy: currentRemixPair.strategy });
           pattern.lastModified = new Date().toISOString();
           store.put(pattern);
           results.success++;
@@ -11909,8 +12286,8 @@ function toggleVideoExportVisualizer(analyzer) {
 
   <!-- Recommendations List -->
   <div style="margin-bottom:14px;padding-bottom:12px;border-bottom:1px solid var(--border)">
-    <div style="font-size:10px;font-weight:600;color:var(--text-primary);margin-bottom:8px">Recommendations</div>
-    <div id="recommendationsList" style="display:flex;flex-direction:column;gap:6px;font-size:10px;max-height:120px;overflow-y:auto">
+    <div style="font-size:10px;font-weight:600;color:var(--text-primary);margin-bottom:8px">Recommendations <span class="ai-badge" id="aiMixBadge" title="KI-generierter Inhalt — Transparenz gemäss EU AI Act Art. 50 · Generator: Beat Architekt KI-Mix-Analyse (rule-based-spectral-v1)">KI-Empfehlung</span></div>
+    <div id="recommendationsList" tabindex="0" role="region" aria-label="KI-Mix-Empfehlungen" style="display:flex;flex-direction:column;gap:6px;font-size:10px;max-height:120px;overflow-y:auto">
       <div style="color:var(--text-secondary);font-style:italic">Run analysis while playing</div>
     </div>
   </div>
@@ -11928,7 +12305,7 @@ function toggleVideoExportVisualizer(analyzer) {
     <canvas id="parametricEQCanvas" width="340" height="80" style="width:100%;background:rgba(10,20,40,0.6);border-radius:4px;border:1px solid rgba(255,136,68,0.2);margin-bottom:8px;display:none"></canvas>
 
     <!-- EQ Preset Selector -->
-    <select id="eqPresetDropdown" onchange="loadEQPreset(this.value)" style="width:100%;padding:6px;background:var(--bg-secondary);color:var(--text-primary);border:1px solid var(--border);border-radius:4px;font-size:10px;margin-bottom:8px">
+    <select id="eqPresetDropdown" aria-label="EQ-Preset" onchange="loadEQPreset(this.value)" style="width:100%;padding:6px;background:var(--bg-secondary);color:var(--text-primary);border:1px solid var(--border);border-radius:4px;font-size:10px;margin-bottom:8px">
       <option value="flat">Flat</option>
       <option value="bassBoost">Bass Boost</option>
       <option value="trebleBoost">Treble Boost</option>
@@ -11939,11 +12316,11 @@ function toggleVideoExportVisualizer(analyzer) {
 
     <!-- Band Sliders (compact) -->
     <div style="display:grid;grid-template-columns:repeat(5,1fr);gap:4px;font-size:9px">
-      <div><label style="display:block;color:var(--text-dim);text-align:center;margin-bottom:2px">60Hz</label><input type="range" min="-12" max="12" value="0" onchange="setParametricEQGain(0, this.value)" style="width:100%;height:16px"></div>
-      <div><label style="display:block;color:var(--text-dim);text-align:center;margin-bottom:2px">250Hz</label><input type="range" min="-12" max="12" value="0" onchange="setParametricEQGain(2, this.value)" style="width:100%;height:16px"></div>
-      <div><label style="display:block;color:var(--text-dim);text-align:center;margin-bottom:2px">1kHz</label><input type="range" min="-12" max="12" value="0" onchange="setParametricEQGain(4, this.value)" style="width:100%;height:16px"></div>
-      <div><label style="display:block;color:var(--text-dim);text-align:center;margin-bottom:2px">4kHz</label><input type="range" min="-12" max="12" value="0" onchange="setParametricEQGain(6, this.value)" style="width:100%;height:16px"></div>
-      <div><label style="display:block;color:var(--text-dim);text-align:center;margin-bottom:2px">16kHz</label><input type="range" min="-12" max="12" value="0" onchange="setParametricEQGain(9, this.value)" style="width:100%;height:16px"></div>
+      <div><label style="display:block;color:var(--text-dim);text-align:center;margin-bottom:2px">60Hz</label><input type="range" min="-12" max="12" value="0" aria-label="EQ 60Hz Gain (dB)" onchange="setParametricEQGain(0, this.value)" style="width:100%;height:16px"></div>
+      <div><label style="display:block;color:var(--text-dim);text-align:center;margin-bottom:2px">250Hz</label><input type="range" min="-12" max="12" value="0" aria-label="EQ 250Hz Gain (dB)" onchange="setParametricEQGain(2, this.value)" style="width:100%;height:16px"></div>
+      <div><label style="display:block;color:var(--text-dim);text-align:center;margin-bottom:2px">1kHz</label><input type="range" min="-12" max="12" value="0" aria-label="EQ 1kHz Gain (dB)" onchange="setParametricEQGain(4, this.value)" style="width:100%;height:16px"></div>
+      <div><label style="display:block;color:var(--text-dim);text-align:center;margin-bottom:2px">4kHz</label><input type="range" min="-12" max="12" value="0" aria-label="EQ 4kHz Gain (dB)" onchange="setParametricEQGain(6, this.value)" style="width:100%;height:16px"></div>
+      <div><label style="display:block;color:var(--text-dim);text-align:center;margin-bottom:2px">16kHz</label><input type="range" min="-12" max="12" value="0" aria-label="EQ 16kHz Gain (dB)" onchange="setParametricEQGain(9, this.value)" style="width:100%;height:16px"></div>
     </div>
   </div>
 
@@ -12122,7 +12499,7 @@ function toggleVideoExportVisualizer(analyzer) {
   <!-- Remix Strategy -->
   <div style="margin-bottom:12px">
     <label style="display:block;font-size:10px;color:var(--text-dim);margin-bottom:4px">Strategy</label>
-    <select id="remixStrategy" style="width:100%;padding:6px;background:var(--bg-secondary);color:var(--text-primary);border:1px solid var(--border);border-radius:4px;font-size:10px">
+    <select id="remixStrategy" aria-label="Remix-Strategie" style="width:100%;padding:6px;background:var(--bg-secondary);color:var(--text-primary);border:1px solid var(--border);border-radius:4px;font-size:10px">
       <option value="freeform">Free-form Redesign</option>
       <option value="preserve_kick">Keep Kick Pattern</option>
       <option value="preserve_all">Keep Main Drums</option>
@@ -12131,7 +12508,7 @@ function toggleVideoExportVisualizer(analyzer) {
 
   <!-- Preserve Length Option -->
   <div style="margin-bottom:12px;display:flex;gap:8px;align-items:center">
-    <input type="checkbox" id="remixPreserveLength" checked>
+    <input type="checkbox" id="remixPreserveLength" checked aria-label="Patternlaenge beibehalten">
     <label style="font-size:10px;color:var(--text-secondary)">Keep Same Length (${STEPS} steps)</label>
   </div>
 
@@ -12152,6 +12529,7 @@ function toggleVideoExportVisualizer(analyzer) {
   <div id="remixComparisonPanel" style="display:none;padding:12px;background:rgba(0,240,255,0.05);border:1px solid rgba(0,240,255,0.2);border-radius:6px;margin-bottom:12px">
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
       <span id="comparisonLabel" style="font-size:10px;font-weight:600;color:var(--cyan)">Remixed Pattern:</span>
+      <span class="ai-badge" id="aiRemixBadge" title="KI-generierter Inhalt — Transparenz gemäss EU AI Act Art. 50 · Generator: Beat Architekt KI-Remix (llm-remix-v1)">KI-Remix</span>
       <button id="comparisonToggle" onclick="toggleRemixComparison()" style="padding:4px 8px;background:rgba(0,240,255,0.1);border:1px solid rgba(0,240,255,0.3);color:var(--cyan);border-radius:4px;font-size:9px;cursor:pointer">Show Original</button>
     </div>
 
@@ -12209,7 +12587,7 @@ function toggleVideoExportVisualizer(analyzer) {
   <!-- Sample Selection -->
   <div style="margin-bottom:12px">
     <label style="display:block;font-size:10px;color:var(--text-dim);margin-bottom:6px">Load Sample</label>
-    <select id="stemSampleSelect" style="width:100%;padding:8px;background:rgba(170,255,0,0.08);border:1px solid rgba(170,255,0,0.3);color:var(--lime);border-radius:6px;font-size:10px">
+    <select id="stemSampleSelect" aria-label="Sample fuer Stem-Separation" style="width:100%;padding:8px;background:rgba(170,255,0,0.08);border:1px solid rgba(170,255,0,0.3);color:var(--lime);border-radius:6px;font-size:10px">
       <option value="">-- Select Sample --</option>
     </select>
   </div>
@@ -12442,7 +12820,7 @@ function toggleVideoExportVisualizer(analyzer) {
 
   <div style="margin-bottom:10px">
     <label style="font-size:10px;color:var(--text-secondary);display:block;margin-bottom:4px">📁 Export Format:</label>
-    <select id="phase30FormatSelect" style="width:100%;padding:6px;background:rgba(170,255,0,0.1);border:1px solid rgba(170,255,0,0.3);color:var(--lime);border-radius:4px;font-size:10px">
+    <select id="phase30FormatSelect" aria-label="Exportformat" style="width:100%;padding:6px;background:rgba(170,255,0,0.1);border:1px solid rgba(170,255,0,0.3);color:var(--lime);border-radius:4px;font-size:10px">
       <option value="spotify">🎵 Spotify (MP3, 320kbps, -14 LUFS)</option>
       <option value="appleMusic">🎵 Apple Music (AAC, 256kbps, -16 LKFS)</option>
       <option value="youtube">🎵 YouTube Music (WAV, 48kHz, -13 LUFS)</option>
@@ -12455,7 +12833,7 @@ function toggleVideoExportVisualizer(analyzer) {
     <input type="text" id="phase30Filename" placeholder="Track name" value="export" style="padding:6px;background:rgba(170,255,0,0.1);border:1px solid rgba(170,255,0,0.3);color:var(--lime);border-radius:4px;font-size:9px;grid-column:1/-1">
     <button onclick="queueExport('spotify')" style="padding:6px;background:rgba(170,255,0,0.15);border:1px solid var(--lime);color:var(--lime);border-radius:4px;cursor:pointer;font-size:9px;font-weight:600">📤 Spotify</button>
     <button onclick="queueExport('appleMusic')" style="padding:6px;background:rgba(0,240,255,0.15);border:1px solid var(--cyan);color:var(--cyan);border-radius:4px;cursor:pointer;font-size:9px;font-weight:600">📤 Apple</button>
-    <button onclick="queueExport('youtube')" style="padding:6px;background:rgba(255,51,85,0.15);border:1px solid var(--red);color:var(--red);border-radius:4px;cursor:pointer;font-size:9px;font-weight:600">📤 YouTube</button>
+    <button onclick="queueExport('youtube')" style="padding:6px;background:rgba(255,51,85,0.15);border:1px solid var(--red);color:#ff8095;border-radius:4px;cursor:pointer;font-size:9px;font-weight:600">📤 YouTube</button>
     <button onclick="queueExport('archiveQuality')" style="padding:6px;background:rgba(255,204,0,0.15);border:1px solid var(--gold);color:var(--gold);border-radius:4px;cursor:pointer;font-size:9px;font-weight:600">📤 Archive</button>
     <button onclick="queueExport('webOpus')" style="padding:6px;background:rgba(170,120,255,0.15);border:1px solid #aa78ff;color:#aa78ff;border-radius:4px;cursor:pointer;font-size:9px;font-weight:600;grid-column:1/-1">📤 Web-Stream (Opus)</button>
   </div>
@@ -12532,14 +12910,14 @@ function toggleVideoExportVisualizer(analyzer) {
 
   <div style="margin-bottom:12px;padding:10px;background:rgba(255,200,0,0.08);border-radius:6px;border:1px solid rgba(255,200,0,0.2)">
     <div style="font-size:11px;font-weight:600;color:rgba(255,200,0,1);margin-bottom:8px">🖼️ Cover (JPEG/PNG, RGB, quadratisch, mind. 3000x3000 px)</div>
-    <input type="file" id="coverArtInput" accept="image/jpeg,image/png" style="width:100%;padding:6px;margin-bottom:6px;font-size:9px;cursor:pointer" onchange="handleCoverArtUpload(this.files[0])">
+    <input type="file" id="coverArtInput" aria-label="Cover-Art hochladen (JPEG oder PNG)" accept="image/jpeg,image/png" style="width:100%;padding:6px;margin-bottom:6px;font-size:9px;cursor:pointer" onchange="handleCoverArtUpload(this.files[0])">
     <div id="coverArtPreview" style="width:100%;height:100px;background:rgba(100,100,100,0.2);border-radius:4px;border:1px dashed rgba(255,200,0,0.5);display:flex;align-items:center;justify-content:center;color:var(--text-secondary);font-size:9px">Kein Bild gewaehlt</div>
     <div id="coverArtInfo" style="font-size:8px;color:var(--text-secondary);margin-top:4px"></div>
   </div>
 
   <div style="margin-bottom:12px;padding:10px;background:rgba(100,200,255,0.08);border-radius:6px;border:1px solid rgba(100,200,255,0.2)">
     <div style="font-size:11px;font-weight:600;color:rgba(100,200,255,1);margin-bottom:8px">Pruefung vor dem Paket</div>
-    <div id="preFlightChecklist" style="font-size:9px;color:var(--text-secondary);max-height:140px;overflow-y:auto"></div>
+    <div id="preFlightChecklist" tabindex="0" role="region" aria-label="Pre-Flight-Checkliste" style="font-size:9px;color:var(--text-secondary);max-height:140px;overflow-y:auto"></div>
   </div>
 
   <div style="margin-bottom:12px;padding:10px;background:rgba(0,255,150,0.08);border-radius:6px;border:1px solid rgba(0,255,150,0.2)">
@@ -12550,6 +12928,24 @@ function toggleVideoExportVisualizer(analyzer) {
     </select>
     <div id="deliveryQueueDisplay" style="font-size:9px;color:var(--text-secondary);max-height:80px;overflow-y:auto;padding:6px;background:rgba(100,100,100,0.1);border-radius:2px">Noch kein Paket erstellt.</div>
   </div>
+
+  <form id="ipfsPublishForm" onsubmit="event.preventDefault(); ipfsPublishRelease().catch(err => console.warn('IPFS-Auslieferung:', err.message))" style="margin-bottom:12px;padding:10px;background:rgba(0,229,255,0.06);border-radius:6px;border:1px solid rgba(0,229,255,0.25)">
+    <div style="font-size:11px;font-weight:600;color:rgba(0,229,255,1);margin-bottom:6px">🛰️ Eigener IPFS-Knoten</div>
+    <div style="font-size:8px;color:var(--text-secondary);margin-bottom:6px">Ueber den Auslieferungs-Proxy (deploy/ipfs). Die RPC-API des Knotens bleibt intern; Zugangsdaten werden nicht gespeichert.</div>
+    <label for="ipfsEndpoint" style="display:block;font-size:8px;color:var(--text-secondary)">Adresse des Proxys</label>
+    <input type="url" id="ipfsEndpoint" placeholder="https://ipfs.example.ch" autocomplete="url" spellcheck="false" style="width:100%;padding:6px;margin-bottom:6px;background:rgba(0,229,255,0.06);border:1px solid rgba(0,229,255,0.3);color:var(--text);border-radius:4px;font-size:9px;box-sizing:border-box">
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px">
+      <div><label for="ipfsUser" style="display:block;font-size:8px;color:var(--text-secondary)">Benutzer</label>
+        <input type="text" id="ipfsUser" autocomplete="username" spellcheck="false" style="width:100%;padding:6px;margin-bottom:6px;background:rgba(0,229,255,0.06);border:1px solid rgba(0,229,255,0.3);color:var(--text);border-radius:4px;font-size:9px;box-sizing:border-box"></div>
+      <div><label for="ipfsPassword" style="display:block;font-size:8px;color:var(--text-secondary)">Passwort</label>
+        <input type="password" id="ipfsPassword" autocomplete="current-password" style="width:100%;padding:6px;margin-bottom:6px;background:rgba(0,229,255,0.06);border:1px solid rgba(0,229,255,0.3);color:var(--text);border-radius:4px;font-size:9px;box-sizing:border-box"></div>
+    </div>
+    <label for="ipfsGatewayToken" style="display:block;font-size:8px;color:var(--text-secondary)">Gateway-Token (nur wenn der Proxy eines verlangt)</label>
+    <input type="password" id="ipfsGatewayToken" autocomplete="off" style="width:100%;padding:6px;margin-bottom:6px;background:rgba(0,229,255,0.06);border:1px solid rgba(0,229,255,0.3);color:var(--text);border-radius:4px;font-size:9px;box-sizing:border-box">
+    <div id="ipfsPackageInfo" style="font-size:8px;color:var(--text-secondary);margin-bottom:6px;word-break:break-all">Erst ein Release-Paket erstellen.</div>
+    <button type="submit" id="ipfsPublishBtn" disabled style="width:100%;padding:8px;background:rgba(0,229,255,0.15);border:1px solid rgba(0,229,255,0.5);color:rgba(0,229,255,1);border-radius:4px;cursor:pointer;font-size:10px;font-weight:600">🛰️ Veroeffentlichen und pruefen</button>
+    <div id="ipfsPublishStatus" role="status" aria-live="polite" style="font-size:9px;color:var(--text-secondary);margin-top:6px;word-break:break-all"></div>
+  </form>
 
   <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px">
     <button id="releasePackageBtn" onclick="createReleasePackage().catch(err => console.warn('Release-Paket:', err.message))" disabled style="padding:8px;background:rgba(0,255,150,0.2);border:1px solid rgba(0,255,150,0.5);color:rgba(0,255,150,1);border-radius:4px;cursor:pointer;font-size:10px;font-weight:600">📦 Release-Paket erstellen</button>
@@ -12587,11 +12983,11 @@ function toggleVideoExportVisualizer(analyzer) {
         <div style="font-weight:600">Spotify</div>
         <div id="statsSpotify">0/0</div>
       </div>
-      <div style="padding:6px;background:rgba(0,112,192,0.15);border-radius:3px;border:1px solid rgba(0,112,192,0.3);color:rgba(0,112,192,1)">
+      <div style="padding:6px;background:rgba(0,112,192,0.15);border-radius:3px;border:1px solid rgba(0,112,192,0.3);color:#5aaeff">
         <div style="font-weight:600">Apple Music</div>
         <div id="statsApple">0/0</div>
       </div>
-      <div style="padding:6px;background:rgba(255,0,0,0.15);border-radius:3px;border:1px solid rgba(255,0,0,0.3);color:rgba(255,0,0,1)">
+      <div style="padding:6px;background:rgba(255,0,0,0.15);border-radius:3px;border:1px solid rgba(255,0,0,0.3);color:#ff7a7a">
         <div style="font-weight:600">YouTube</div>
         <div id="statsYoutube">0/0</div>
       </div>
@@ -12636,7 +13032,7 @@ function toggleVideoExportVisualizer(analyzer) {
   <div style="margin-bottom:12px;padding:10px;background:rgba(0,255,150,0.08);border-radius:6px;border:1px solid rgba(0,255,150,0.2)">
     <div style="font-size:11px;font-weight:600;color:rgba(0,255,150,1);margin-bottom:8px">📅 Schedule Release</div>
     <input id="scheduleReleaseTitle" type="text" placeholder="Release title" style="width:100%;padding:6px;background:rgba(100,100,100,0.2);border:1px solid var(--border);border-radius:4px;color:var(--text-primary);font-size:10px;margin-bottom:6px">
-    <input id="scheduleReleaseDate" type="datetime-local" style="width:100%;padding:6px;background:rgba(100,100,100,0.2);border:1px solid var(--border);border-radius:4px;color:var(--text-primary);font-size:10px;margin-bottom:6px">
+    <input id="scheduleReleaseDate" aria-label="Veroeffentlichungszeitpunkt" type="datetime-local" style="width:100%;padding:6px;background:rgba(100,100,100,0.2);border:1px solid var(--border);border-radius:4px;color:var(--text-primary);font-size:10px;margin-bottom:6px">
     <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:4px;margin-bottom:6px;font-size:9px">
       <label><input type="checkbox" name="schedulePlatform" value="spotify"> Spotify</label>
       <label><input type="checkbox" name="schedulePlatform" value="appleMusic"> Apple Music</label>
@@ -12757,12 +13153,12 @@ function toggleVideoExportVisualizer(analyzer) {
 
   <div style="margin-bottom:12px;padding:10px;background:rgba(170,100,255,0.08);border-radius:6px;border:1px solid rgba(170,100,255,0.2)">
     <div style="font-size:11px;font-weight:600;color:rgba(200,150,255,1);margin-bottom:8px">Warnschwelle Audio-Last</div>
-    <select id="qualityProfileSelect" onchange="applyQualityProfile(this.value)" style="width:100%;padding:8px;background:rgba(100,100,100,0.2);border:1px solid var(--border);border-radius:4px;color:var(--text-primary);font-size:10px;margin-bottom:8px">
+    <select id="qualityProfileSelect" aria-label="Qualitaetsprofil" onchange="applyQualityProfile(this.value)" style="width:100%;padding:8px;background:rgba(100,100,100,0.2);border:1px solid var(--border);border-radius:4px;color:var(--text-primary);font-size:10px;margin-bottom:8px">
       <option value="high-quality">90 % (wenig Reserve)</option>
       <option value="balanced" selected>70 %</option>
       <option value="performance">50 % (viel Reserve)</option>
     </select>
-    <input id="cpuBudgetInput" type="range" min="10" max="100" value="70" style="width:100%;height:4px;cursor:pointer" oninput="performanceState.configuration.cpuBudget = Number(this.value); performanceState.warningThreshold = Number(this.value); document.getElementById('budgetDisplay').textContent = this.value">
+    <input id="cpuBudgetInput" aria-label="CPU-Budget (Prozent)" type="range" min="10" max="100" value="70" style="width:100%;height:4px;cursor:pointer" oninput="performanceState.configuration.cpuBudget = Number(this.value); performanceState.warningThreshold = Number(this.value); document.getElementById('budgetDisplay').textContent = this.value">
     <div style="font-size:8px;color:var(--text-secondary);margin-top:2px">Schwelle: <span id="budgetDisplay">70</span> %</div>
   </div>
 
@@ -12785,7 +13181,7 @@ function toggleVideoExportVisualizer(analyzer) {
 
   <div style="margin-bottom:12px;padding:10px;background:rgba(0,150,200,0.08);border-radius:8px;border-left:3px solid rgba(0,200,255,0.8)">
     <div style="font-size:11px;font-weight:600;color:var(--text-secondary);text-transform:uppercase;margin-bottom:6px">CSV-Bericht importieren</div>
-    <input type="file" id="analyticsCsvInput" accept=".csv,.tsv,.txt,text/csv,text/tab-separated-values" style="width:100%;font-size:10px;margin-bottom:4px" onchange="handleAnalyticsFile(this.files[0])">
+    <input type="file" id="analyticsCsvInput" aria-label="Analytics-CSV importieren" accept=".csv,.tsv,.txt,text/csv,text/tab-separated-values" style="width:100%;font-size:10px;margin-bottom:4px" onchange="handleAnalyticsFile(this.files[0])">
     <div id="analyticsImportStatus" style="font-size:10px;color:var(--text-secondary);margin-bottom:4px"></div>
     <div id="analyticsMapping" style="display:none"></div>
   </div>
@@ -12826,26 +13222,34 @@ function toggleVideoExportVisualizer(analyzer) {
 
 <!-- Phase 33: Collaboration Panel -->
 <div id="collaborationPanel" style="position:fixed;bottom:440px;right:20px;width:420px;background:var(--bg-card);border:1px solid rgba(200,100,255,0.3);border-radius:12px;padding:16px;box-shadow:0 20px 60px rgba(0,0,0,0.5);z-index:900;max-height:calc(100vh - 460px);overflow-y:auto;display:none">
-  <div style="font-size:13px;font-weight:700;color:rgba(200,100,255,1);margin-bottom:12px">👥 Phase 33: Collaboration & Multi-User Workspaces</div>
+  <div style="font-size:13px;font-weight:700;color:rgba(200,100,255,1);margin-bottom:12px">👥 Kollaboration (Phase 33 / 41)</div>
 
   <!-- Workspace Selector -->
   <div style="margin-bottom:16px;padding:12px;background:rgba(200,100,255,0.1);border-radius:8px">
     <div style="font-size:11px;font-weight:600;color:var(--text-secondary);text-transform:uppercase;margin-bottom:8px">Workspace</div>
     <div style="display:flex;gap:8px">
-      <button onclick="createWorkspace('Lab Session', 'Real-time collaboration')" style="flex:1;padding:8px;background:rgba(200,100,255,0.2);border:1px solid rgba(200,100,255,0.5);color:rgba(200,100,255,1);border-radius:4px;cursor:pointer;font-size:10px;font-weight:600">+ New Workspace</button>
-      <select id="workspaceSelect" style="flex:1;padding:6px;background:var(--bg-input);border:1px solid var(--border);color:var(--text);border-radius:4px;font-size:10px">
+      <button onclick="createWorkspace('Lab Session', 'Real-time collaboration')" style="flex:1;padding:8px;background:rgba(200,100,255,0.2);border:1px solid rgba(200,100,255,0.5);color:#dcb0ff;border-radius:4px;cursor:pointer;font-size:10px;font-weight:600">+ New Workspace</button>
+      <select id="workspaceSelect" aria-label="Workspace" style="flex:1;padding:6px;background:var(--bg-input);border:1px solid var(--border);color:var(--text);border-radius:4px;font-size:10px">
         <option value="">Select workspace...</option>
       </select>
     </div>
   </div>
 
-  <!-- User Presence -->
+  <!-- Phase 41: Live-Raum ueber Tabs -->
   <div style="margin-bottom:16px;padding:12px;background:rgba(200,100,255,0.1);border-radius:8px">
-    <div style="font-size:11px;font-weight:600;color:var(--text-secondary);text-transform:uppercase;margin-bottom:8px">👥 User Presence</div>
-    <div id="presenceList" style="font-size:10px;color:var(--text-secondary);max-height:120px;overflow-y:auto">
-      <div style="color:rgba(100,200,100,1)">● You (online)</div>
+    <div style="font-size:11px;font-weight:600;color:var(--text-secondary);text-transform:uppercase;margin-bottom:6px">Live-Raum (Phase 41, Tabs dieses Browsers)</div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:6px">
+      <input id="collabName" placeholder="Dein Name" maxlength="40" value="" style="padding:6px;background:var(--bg-input);border:1px solid var(--border);color:var(--text);border-radius:4px;font-size:10px" oninput="collabRoom.name = this.value.trim() || 'Gast'">
+      <button id="collabCreateBtn" onclick="collabCreateRoom(document.getElementById('collabName').value.trim() || 'Gast')" style="padding:6px;border-radius:4px;cursor:pointer;font-size:10px;font-weight:600;background:rgba(200,100,255,0.2);border:1px solid rgba(200,100,255,0.5);color:#e0b3ff">Raum erstellen</button>
+      <input id="collabRoomInput" placeholder="BA-XXXX-XXXX-XXXX" maxlength="17" style="padding:6px;background:var(--bg-input);border:1px solid var(--border);color:var(--text);border-radius:4px;font-size:10px;font-family:monospace">
+      <button id="collabJoinBtn" onclick="try { collabJoinRoom(document.getElementById('collabRoomInput').value, document.getElementById('collabName').value.trim() || 'Gast'); } catch (e) { collabSetNotice(e.message); }" style="padding:6px;border-radius:4px;cursor:pointer;font-size:10px;font-weight:600;background:rgba(100,200,100,0.2);border:1px solid rgba(100,200,100,0.5);color:rgba(100,200,100,1)">Beitreten</button>
     </div>
-    <button onclick="joinSession('current_user', 'You')" style="width:100%;margin-top:8px;padding:6px;background:rgba(100,200,100,0.2);border:1px solid rgba(100,200,100,0.5);color:rgba(100,200,100,1);border-radius:4px;cursor:pointer;font-size:10px;font-weight:600">Join Collaboration Session</button>
+    <div style="font-size:10px;margin-bottom:4px">Raumcode: <span id="collabRoomCode" style="font-family:monospace;user-select:all">–</span>
+      <button onclick="collabLeaveRoom()" style="float:right;padding:6px;border-radius:4px;cursor:pointer;font-size:10px;font-weight:600;background:rgba(255,100,100,0.12);border:1px solid rgba(255,100,100,0.4);color:rgba(255,130,130,1)">Verlassen</button></div>
+    <div id="collabStatus" style="font-size:9px;color:var(--text-secondary);margin-bottom:4px">Kein Raum</div>
+    <div id="collabNotice" style="font-size:9px;color:rgba(255,210,80,1);margin-bottom:4px"></div>
+    <div id="presenceList" style="font-size:10px;color:var(--text-secondary);max-height:120px;overflow-y:auto"><div>Nicht verbunden</div></div>
+    <div style="font-size:8px;color:var(--text-secondary);margin-top:6px">Neue Teilnehmer sind Viewer, bis Besitzer oder Admin eine Rolle vergibt. Uebertragung nur zwischen Tabs desselben Browsers; Geraete-uebergreifend folgt in Stufe 2.</div>
   </div>
 
   <!-- Version Control -->
@@ -12853,7 +13257,7 @@ function toggleVideoExportVisualizer(analyzer) {
     <div style="font-size:11px;font-weight:600;color:var(--text-secondary);text-transform:uppercase;margin-bottom:8px">📦 Version Control</div>
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
       <button onclick="createSnapshot('Checkpoint', 'current_user')" style="padding:8px;background:rgba(0,200,100,0.2);border:1px solid rgba(0,200,100,0.5);color:rgba(0,200,100,1);border-radius:4px;cursor:pointer;font-size:10px;font-weight:600">💾 Snapshot</button>
-      <select id="versionSelect" style="padding:6px;background:var(--bg-input);border:1px solid var(--border);color:var(--text);border-radius:4px;font-size:10px">
+      <select id="versionSelect" aria-label="Version" style="padding:6px;background:var(--bg-input);border:1px solid var(--border);color:var(--text);border-radius:4px;font-size:10px">
         <option value="">View versions...</option>
       </select>
     </div>
@@ -12866,7 +13270,7 @@ function toggleVideoExportVisualizer(analyzer) {
   <div style="margin-bottom:16px;padding:12px;background:rgba(200,100,255,0.1);border-radius:8px">
     <div style="font-size:11px;font-weight:600;color:var(--text-secondary);text-transform:uppercase;margin-bottom:8px">💬 Comments</div>
     <textarea id="commentInput" placeholder="Add a comment..." style="width:100%;padding:6px;background:var(--bg-input);border:1px solid var(--border);color:var(--text);border-radius:4px;font-size:10px;resize:vertical;height:60px"></textarea>
-    <button onclick="addComment('current_track', document.getElementById('commentInput').value, 'You'); document.getElementById('commentInput').value='';" style="width:100%;margin-top:8px;padding:6px;background:rgba(100,150,255,0.2);border:1px solid rgba(100,150,255,0.5);color:rgba(100,150,255,1);border-radius:4px;cursor:pointer;font-size:10px;font-weight:600">📝 Add Comment</button>
+    <button id="collabCommentBtn" onclick="collabAddComment(document.getElementById('commentInput').value); document.getElementById('commentInput').value='';" style="width:100%;margin-top:8px;padding:6px;background:rgba(100,150,255,0.2);border:1px solid rgba(100,150,255,0.5);color:#a8c4ff;border-radius:4px;cursor:pointer;font-size:10px;font-weight:600">📝 Add Comment</button>
     <div id="commentsList" style="font-size:9px;color:var(--text-secondary);margin-top:8px;max-height:100px;overflow-y:auto">
       No comments yet
     </div>
@@ -12903,7 +13307,7 @@ function toggleVideoExportVisualizer(analyzer) {
   <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:6px">
     <input id="visualsUrl" value="ws://127.0.0.1:9030/" aria-label="Adresse der Bridge" style="padding:6px;background:var(--bg-input);border:1px solid var(--border);color:var(--text);border-radius:4px;font-size:10px;font-family:monospace">
     <input id="visualsToken" placeholder="Token" aria-label="Token der Bridge" autocomplete="off" style="padding:6px;background:var(--bg-input);border:1px solid var(--border);color:var(--text);border-radius:4px;font-size:10px;font-family:monospace">
-    <button id="visualsConnectBtn" onclick="visualsConnect(document.getElementById('visualsUrl').value.trim(), document.getElementById('visualsToken').value.trim())" style="padding:7px;background:rgba(255,51,170,0.2);border:1px solid rgba(255,51,170,0.6);color:#ff33aa;border-radius:4px;cursor:pointer;font-size:10px;font-weight:600">Verbinden</button>
+    <button id="visualsConnectBtn" onclick="visualsConnect(document.getElementById('visualsUrl').value.trim(), document.getElementById('visualsToken').value.trim())" style="padding:7px;background:rgba(255,51,170,0.2);border:1px solid rgba(255,51,170,0.6);color:#ffc2e6;border-radius:4px;cursor:pointer;font-size:10px;font-weight:600">Verbinden</button>
     <button onclick="visualsDisconnect()" style="padding:7px;background:rgba(100,120,140,0.1);border:1px solid var(--border);color:var(--text-secondary);border-radius:4px;cursor:pointer;font-size:10px;font-weight:600">Trennen</button>
   </div>
   <div id="visualsStatus" style="font-size:10px;margin-bottom:2px">getrennt</div>
@@ -12927,7 +13331,7 @@ function toggleVideoExportVisualizer(analyzer) {
   <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-bottom:10px">
     <div>
       <label style="font-size:9px;color:var(--text-secondary);text-transform:uppercase">Vibe</label>
-      <select id="setlistVibe" onchange="setlistState.vibe=this.value" style="width:100%;padding:6px;background:var(--bg-input);border:1px solid var(--border);color:var(--text);border-radius:4px;font-size:10px">
+      <select id="setlistVibe" aria-label="Setlist-Vibe" onchange="setlistState.vibe=this.value" style="width:100%;padding:6px;background:var(--bg-input);border:1px solid var(--border);color:var(--text);border-radius:4px;font-size:10px">
         <option value="deep">Deep</option>
         <option value="progressive" selected>Progressive</option>
         <option value="house">House</option>
@@ -12936,7 +13340,7 @@ function toggleVideoExportVisualizer(analyzer) {
     </div>
     <div>
       <label style="font-size:9px;color:var(--text-secondary);text-transform:uppercase">Energie</label>
-      <select id="setlistProfile" onchange="setlistState.energyProfile=this.value" style="width:100%;padding:6px;background:var(--bg-input);border:1px solid var(--border);color:var(--text);border-radius:4px;font-size:10px">
+      <select id="setlistProfile" aria-label="Energieprofil" onchange="setlistState.energyProfile=this.value" style="width:100%;padding:6px;background:var(--bg-input);border:1px solid var(--border);color:var(--text);border-radius:4px;font-size:10px">
         <option value="warm-up">Warm-up</option>
         <option value="peak-time" selected>Peak-Time</option>
         <option value="closing">Closing</option>
@@ -12945,7 +13349,7 @@ function toggleVideoExportVisualizer(analyzer) {
     </div>
     <div>
       <label style="font-size:9px;color:var(--text-secondary);text-transform:uppercase">Tracks: <span id="setlistLenDisplay">8</span></label>
-      <input type="range" min="4" max="14" value="8" oninput="setlistState.targetLength=parseInt(this.value);document.getElementById('setlistLenDisplay').textContent=this.value" style="width:100%">
+      <input type="range" min="4" max="14" value="8" aria-label="Setlist-Laenge (Tracks)" oninput="setlistState.targetLength=parseInt(this.value);document.getElementById('setlistLenDisplay').textContent=this.value" style="width:100%">
     </div>
   </div>
   <button onclick="generateSetlist()" style="width:100%;padding:9px;background:rgba(0,170,255,0.2);border:1px solid rgba(0,170,255,0.6);color:rgba(0,190,255,1);border-radius:6px;cursor:pointer;font-size:11px;font-weight:700;margin-bottom:12px">🤖 KI-Setlist generieren</button>
@@ -13065,6 +13469,34 @@ function toggleVideoExportVisualizer(analyzer) {
     <button onclick="exportSetlistM3U8()" style="padding:8px;background:rgba(170,255,0,0.15);border:1px solid rgba(170,255,0,0.5);color:rgba(190,255,60,1);border-radius:4px;cursor:pointer;font-size:10px;font-weight:600">💾 M3U8 exportieren</button>
     <button onclick="document.getElementById('phase34SetlistPanel').style.display='none'" style="padding:8px;background:rgba(100,120,140,0.1);border:1px solid var(--border);color:var(--text-secondary);border-radius:4px;cursor:pointer;font-size:10px;font-weight:600">✕ Schliessen</button>
   </div>
+</div>
+
+<!-- Phase 45: Datenschutz & KI-Transparenz (DSGVO/revDSG, EU AI Act Art. 50) -->
+<div id="privacyPanel" style="position:fixed;bottom:200px;right:80px;width:480px;background:var(--bg-card);border:1px solid rgba(255,204,0,0.45);border-radius:12px;padding:16px;box-shadow:0 20px 60px rgba(0,0,0,0.5);z-index:902;max-height:calc(100vh - 220px);overflow-y:auto;display:none">
+  <h2 id="privacyPanelTitle" style="font-size:13px;font-weight:700;color:#ffd84d;margin:0 0 10px">Datenschutz &amp; KI-Transparenz</h2>
+  <p style="font-size:10px;color:var(--text-secondary);margin:0 0 10px;line-height:1.5">Beat Architekt speichert Daten ausschliesslich lokal in diesem Browser. Übermittlungen an Dritte erfolgen nur auf eigene Auslösung (KI-Generate/Remix mit eigenem Schlüssel, Cloud Sync mit eigenem Projekt).</p>
+
+  <h3 style="font-size:11px;color:var(--text-primary);margin:12px 0 6px">Verzeichnis lokal gespeicherter Daten</h3>
+  <div id="privacyInventory" tabindex="0" role="region" aria-label="Verzeichnis lokal gespeicherter Daten" style="font-size:10px;max-height:220px;overflow-y:auto;border:1px solid var(--border);border-radius:6px;padding:6px"></div>
+
+  <h3 style="font-size:11px;color:var(--text-primary);margin:12px 0 6px">KI-Funktionen (EU AI Act Art. 50)</h3>
+  <ul id="privacyAiRegister" style="font-size:10px;color:var(--text-secondary);margin:0;padding-left:16px;line-height:1.6"></ul>
+
+  <h3 style="font-size:11px;color:var(--text-primary);margin:12px 0 6px">Auskunft und Datenübertragbarkeit</h3>
+  <label style="display:flex;gap:6px;align-items:center;font-size:10px;color:var(--text-secondary);margin-bottom:6px">
+    <input type="checkbox" id="privacyIncludeSecrets"> Zugangsdaten (API-Schlüssel) unverschlüsselt mitexportieren
+  </label>
+  <button id="privacyExportBtn" onclick="privacyExportFromUI()" style="width:100%;padding:8px;background:rgba(0,240,255,0.1);border:1px solid rgba(0,240,255,0.4);color:var(--cyan);border-radius:6px;cursor:pointer;font-size:11px;font-weight:600">Alle Daten als JSON exportieren</button>
+
+  <h3 style="font-size:11px;color:var(--text-primary);margin:12px 0 6px">Löschung</h3>
+  <div style="display:flex;gap:6px">
+    <button id="privacyDeleteBtn" onclick="privacyDeleteFromUI()" style="flex:1;padding:8px;background:rgba(255,51,85,0.12);border:1px solid var(--red);color:#ff8095;border-radius:6px;cursor:pointer;font-size:11px;font-weight:600">Alle lokalen Daten löschen</button>
+    <button id="privacyDeleteCancelBtn" onclick="privacyDeleteCancel()" hidden style="padding:8px;background:rgba(100,120,140,0.1);border:1px solid var(--border);color:var(--text-secondary);border-radius:6px;cursor:pointer;font-size:11px">Abbrechen</button>
+  </div>
+  <div id="privacyStatus" role="status" aria-live="polite" style="font-size:10px;color:var(--text-secondary);margin-top:8px;min-height:14px"></div>
+  <div id="privacyLastDeletion" style="font-size:9px;color:var(--text-secondary);margin-top:4px"></div>
+
+  <button onclick="document.getElementById('privacyPanel').style.display='none'" style="width:100%;margin-top:12px;padding:8px;background:rgba(100,120,140,0.1);border:1px solid var(--border);color:var(--text-secondary);border-radius:6px;cursor:pointer;font-size:11px">Schliessen</button>
 </div>
 
 <script>
@@ -14434,8 +14866,8 @@ function releaseDatasheet(m, files, mastered, ernIncluded, warnings) {
     line('Limiter', mastered.limitedDb < -0.05 ? `${mastered.limitedDb.toFixed(1)} dB` : 'nicht eingegriffen'), '',
     'COVER', '-----',
     line('Format', `${files.cover.format.toUpperCase()} ${files.cover.width}x${files.cover.height} px, ${files.cover.colorModel}`), '',
-    'DATEIEN (SHA-256)', '-----------------',
-    ...files.list.map(f => `${f.path}\n  ${f.size} Bytes  ${f.sha256}`), '',
+    'DATEIEN (SHA-256, IPFS-CID)', '---------------------------',
+    ...files.list.map(f => `${f.path}\n  ${f.size} Bytes  ${f.sha256}\n  ipfs://${f.cid}`), '',
     ernIncluded ? `DDEX ERN 4.3 (AVS ${RELEASE_PACKAGE.AVS_VERSION}): ${files.xmlPath}, Absender ${m.senderDpid}, Empfaenger ${m.recipientDpid}`
       : 'DDEX ERN: nicht enthalten (DPID von Absender und Empfaenger fehlen)',
     ...(warnings.length ? ['', 'HINWEISE', '--------', ...warnings.map(w => `- ${w}`)] : []),
@@ -14465,9 +14897,9 @@ async function createReleasePackage(opts = {}) {
     say('Pruefsummen berechnen ...');
     const root = m.upc, audioPath = `resources/${m.isrc}.wav`, coverPath = `resources/${m.upc}_cover.${cover.ext}`, xmlPath = `${m.upc}.xml`;
     const files = {
-      audio: { uri: audioPath, sha256: await sha256Hex(wavBytes), size: wavBytes.length, channels: buffer.numberOfChannels,
+      audio: { uri: audioPath, sha256: await sha256Hex(wavBytes), cid: await ipfsCidForBytes(wavBytes), size: wavBytes.length, channels: buffer.numberOfChannels,
         sampleRate: buffer.sampleRate, bitDepth: 24, duration: buffer.length / buffer.sampleRate },
-      cover: { ...cover, uri: coverPath, sha256: await sha256Hex(coverBytes), size: coverBytes.length },
+      cover: { ...cover, uri: coverPath, sha256: await sha256Hex(coverBytes), cid: await ipfsCidForBytes(coverBytes), size: coverBytes.length },
       xmlPath: `${root}/${xmlPath}`
     };
     files.list = [{ path: `${root}/${audioPath}`, ...files.audio }, { path: `${root}/${coverPath}`, ...files.cover }];
@@ -14483,6 +14915,9 @@ async function createReleasePackage(opts = {}) {
     entries.push({ name: `${root}/Datenblatt.txt`, data: releaseDatasheet(m, files, mastered, !!xml, warnings) });
     const zip = buildZip(entries);
     const filename = `${m.upc}_${m.isrc}.zip`;
+    // Pruefsumme und Inhalts-Hash des ganzen Pakets (Phase 44): Grundlage fuer die Pruefung nach dem Veroeffentlichen
+    const zipBytes = new Uint8Array(await zip.arrayBuffer());
+    const zipSha256 = await sha256Hex(zipBytes), zipCid = await ipfsCidForBytes(zipBytes);
     if (opts.download !== false) {
       const url = URL.createObjectURL(zip), a = document.createElement('a');
       a.href = url; a.download = filename; document.body.appendChild(a); a.click(); a.remove();
@@ -14492,7 +14927,8 @@ async function createReleasePackage(opts = {}) {
     distributionState.deliveryHistory.push({ id: `pkg_${Date.now()}`, platform: 'release-paket', kind: 'release-package', title: m.title,
       artist: m.artist, status: 'delivered', timestamp: new Date().toISOString(), deliveryId: filename, bytes: zip.size,
       durationMs: Math.round(performance.now() - startedAt) });
-    const summary = { filename, bytes: zip.size, ern: !!xml, xml, files: entries.map(e => e.name), lufs: mastered.lufs,
+    const summary = { filename, bytes: zip.size, sha256: zipSha256, cid: zipCid, ern: !!xml, xml, files: entries.map(e => e.name),
+      contents: files.list.map(f => ({ path: f.path, size: f.size, sha256: f.sha256, cid: f.cid })), lufs: mastered.lufs,
       truePeak: mastered.truePeak, targetLUFS: mastered.targetLUFS, warnings, blob: zip };
     distributionState.lastPackage = summary;
     updateDeliveryQueueUI();
@@ -14516,6 +14952,109 @@ function updateDeliveryQueueUI() {
   display.innerHTML = (last ? `<div style="color:rgba(0,255,150,1);font-weight:600;margin-bottom:4px">${xmlEsc(last.filename)} · ${(last.bytes / 1048576).toFixed(1)} MB · ${last.lufs.toFixed(1)} LUFS · ${last.truePeak.toFixed(1)} dBTP${last.ern ? ' · ERN 4.3' : ' · ohne ERN'}</div>` : '') +
     (last && last.warnings.length ? last.warnings.map(w => `<div class="export-warning" style="color:rgba(255,210,80,1);margin-bottom:2px">Hinweis: ${xmlEsc(w)}</div>`).join('') : '') +
     pkgs.slice(-5).reverse().map(d => `<div style="font-size:8px;margin:2px 0">✓ ${xmlEsc(d.deliveryId)} · ${new Date(d.timestamp).toLocaleTimeString()}</div>`).join('');
+  ipfsRenderPublish();
+}
+
+// ========== PHASE 44: AUSLIEFERUNG UEBER EIGENEN IPFS-KNOTEN ==========
+// Die App spricht nie direkt mit Kubo (RPC-API 5001 bleibt intern), sondern nur mit dem Auslieferungs-Proxy
+// (deploy/ipfs/delivery-proxy.cjs): hochladen und Pin pruefen mit Basic-Auth, lesen ueber das Gateway, optional mit Token.
+// Zugangsdaten bleiben in den Eingabefeldern; sie werden weder gespeichert noch ins Protokoll geschrieben.
+const ipfsDeliveryState = { busy: false, last: null, error: null };
+
+function ipfsEndpoint(raw) {
+  let u;
+  try { u = new URL(String(raw || '').trim()); } catch { throw new Error('Adresse des Proxys ungueltig'); }
+  const local = ['127.0.0.1', 'localhost', '[::1]'].includes(u.hostname);
+  if (u.protocol !== 'https:' && !(u.protocol === 'http:' && local)) throw new Error('Proxy nur ueber https erreichbar machen (http nur fuer 127.0.0.1 und localhost)');
+  if (u.username || u.password || u.search || u.hash) throw new Error('Adresse ohne Zugangsdaten, Parameter und Anker angeben');
+  return u.origin + u.pathname.replace(/\/+$/, '');
+}
+
+function ipfsBasicAuth(user, password) {
+  if (!user || !password) throw new Error('Benutzer und Passwort fuer den Proxy fehlen');
+  if (user.includes(':')) throw new Error('Benutzername darf keinen Doppelpunkt enthalten');
+  let s = '';
+  for (const b of new TextEncoder().encode(`${user}:${password}`)) s += String.fromCharCode(b);
+  return 'Basic ' + btoa(s);
+}
+
+// Paket hochladen, CID gegen die eigene Berechnung pruefen, Pin pruefen, ueber das Gateway zuruecklesen und SHA-256 vergleichen.
+// Liefert das Auslieferungs-Manifest (auch fuer Tests); jede Abweichung ist ein Fehler, kein Hinweis.
+async function ipfsPublishRelease(opts = {}) {
+  const pkg = distributionState.lastPackage;
+  const val = id => document.getElementById(id)?.value ?? '';
+  const say = (text, state = 'busy') => { const el = document.getElementById('ipfsPublishStatus'); if (el) { el.textContent = text; el.dataset.state = state; } };
+  if (!pkg) throw new Error('Erst ein Release-Paket erstellen');
+  if (ipfsDeliveryState.busy) throw new Error('Veroeffentlichung laeuft bereits');
+  ipfsDeliveryState.busy = true; ipfsDeliveryState.error = null; ipfsRenderPublish();
+  const startedAt = performance.now();
+  try {
+    const base = ipfsEndpoint(opts.endpoint ?? val('ipfsEndpoint'));
+    const auth = ipfsBasicAuth(String(opts.user ?? val('ipfsUser')).trim(), opts.password ?? val('ipfsPassword'));
+    const token = String(opts.gatewayToken ?? val('ipfsGatewayToken')).trim();
+    const bytes = new Uint8Array(await pkg.blob.arrayBuffer());
+    const sha256 = pkg.sha256 || await sha256Hex(bytes), cid = pkg.cid || await ipfsCidForBytes(bytes);
+    const call = async (url, init, what) => {
+      let r;
+      try { r = await fetch(url, { cache: 'no-store', credentials: 'omit', redirect: 'error', ...init }); }
+      catch (e) { throw new Error(`${what}: Proxy nicht erreichbar (${e.message})`); }
+      if (r.status === 401) throw new Error(`${what}: Anmeldung abgelehnt (HTTP 401)`);
+      if (r.status === 429) throw new Error(`${what}: zu viele Fehlversuche, spaeter erneut (HTTP 429)`);
+      if (r.status === 413) throw new Error(`${what}: Paket groesser als auf dem Proxy erlaubt (HTTP 413)`);
+      if (!r.ok) throw new Error(`${what}: HTTP ${r.status}`);
+      return r;
+    };
+
+    say(`Hochladen: ${(bytes.length / 1048576).toFixed(1)} MB ...`);
+    const form = new FormData();
+    form.append('file', new Blob([bytes], { type: 'application/zip' }), pkg.filename);
+    const added = await (await call(`${base}/api/v0/add`, { method: 'POST', body: form, headers: { Authorization: auth } }, 'Hochladen')).json();
+    if (added.Hash !== cid) throw new Error(`CID weicht ab: Knoten meldet ${added.Hash}, im Paket berechnet ${cid}`);
+
+    say('Pin pruefen ...');
+    const pins = await (await call(`${base}/api/v0/pin/ls?arg=${encodeURIComponent(cid)}`, { method: 'POST', headers: { Authorization: auth } }, 'Pin-Status')).json();
+    const pinned = pins && pins.Keys && pins.Keys[cid] ? pins.Keys[cid].Type : null;
+    if (pinned !== 'recursive') throw new Error(`Paket ist auf dem Knoten nicht gepinnt (${pinned || 'kein Pin'})`);
+
+    say('Ueber das Gateway zuruecklesen ...');
+    const gateway = `${base}/ipfs/${cid}?filename=${encodeURIComponent(pkg.filename)}`;
+    const got = new Uint8Array(await (await call(gateway, { headers: token ? { Authorization: `Bearer ${token}` } : {} }, 'Gateway')).arrayBuffer());
+    const gotSha = await sha256Hex(got);
+    if (got.length !== bytes.length || gotSha !== sha256)
+      throw new Error(`Gateway liefert andere Daten: ${got.length} Bytes, SHA-256 ${gotSha}; erwartet ${bytes.length} Bytes, SHA-256 ${sha256}`);
+
+    const manifest = { schema: 'beat-architekt/ipfs-auslieferung@1', filename: pkg.filename, size: bytes.length, sha256, cid,
+      gateway, gatewayToken: !!token, pin: pinned, verifiedAt: new Date().toISOString(), durationMs: Math.round(performance.now() - startedAt),
+      contents: pkg.contents || [] };
+    ipfsDeliveryState.last = manifest;
+    distributionState.deliveryHistory.push({ id: `ipfs_${Date.now()}`, platform: 'ipfs-eigen', kind: 'ipfs-publish', title: pkg.filename,
+      status: 'delivered', timestamp: manifest.verifiedAt, deliveryId: cid, bytes: bytes.length, durationMs: manifest.durationMs });
+    if (opts.download !== false) {
+      const url = URL.createObjectURL(new Blob([JSON.stringify(manifest, null, 2) + '\n'], { type: 'application/json' })), a = document.createElement('a');
+      a.href = url; a.download = pkg.filename.replace(/\.zip$/, '') + '.ipfs.json'; document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+    say(`Veroeffentlicht und geprueft: ${cid} (SHA-256 stimmt, Pin rekursiv, ${(manifest.durationMs / 1000).toFixed(1)} s)`, 'ok');
+    if (typeof calculateAnalytics === 'function') calculateAnalytics();
+    return manifest;
+  } catch (err) {
+    ipfsDeliveryState.error = err.message;
+    distributionState.deliveryHistory.push({ id: `ipfs_${Date.now()}`, platform: 'ipfs-eigen', kind: 'ipfs-publish', title: pkg.filename,
+      status: 'failed', timestamp: new Date().toISOString(), deliveryId: pkg.cid || pkg.filename, error: err.message,
+      durationMs: Math.round(performance.now() - startedAt) });
+    say(`Fehler: ${err.message}`, 'err');
+    throw err;
+  } finally {
+    ipfsDeliveryState.busy = false;
+    ipfsRenderPublish();
+  }
+}
+
+function ipfsRenderPublish() {
+  const btn = document.getElementById('ipfsPublishBtn'), info = document.getElementById('ipfsPackageInfo');
+  const pkg = distributionState.lastPackage;
+  if (btn) btn.disabled = !pkg || ipfsDeliveryState.busy;
+  if (info) info.textContent = pkg ? `${pkg.filename} · SHA-256 ${pkg.sha256} · CID ${pkg.cid}` : 'Erst ein Release-Paket erstellen.';
 }
 
 function initPhase30Distribution() {
@@ -14772,7 +15311,8 @@ function batchUploadTracks() {
 
 // Apply retry policy to failed deliveries
 function applyRetryPolicy() {
-  const failedDeliveries = distributionState.deliveryHistory.filter(d => d.status === 'failed' && !d.retryCount);
+  // Nur Plattformen mit Wiederholungsregel; die eigene IPFS-Auslieferung (Phase 44) wird von Hand erneut gestartet
+  const failedDeliveries = distributionState.deliveryHistory.filter(d => d.status === 'failed' && !d.retryCount && releaseSchedulingState.retryPolicies[d.platform]);
 
   if (failedDeliveries.length === 0) {
     alert('No failed deliveries to retry');
@@ -16192,6 +16732,540 @@ function initPhase43Visuals() {
   }, 250);
 }
 
+// === PHASE 41: KOLLABORATION UEBER TABS (STUFE 1: BROADCASTCHANNEL) ===
+// Gemeinsames Dokument aus Registern (Schluessel -> Wert). Jedes Feld jedes Steps ist ein eigenes Register,
+// dazu Tempo, Laenge, Swing, KI-Herkunft des Patterns, Raum-Besitzer, Mitglieder-Rollen und Kommentare. Konflikte loest
+// "letzter Schreiber gewinnt" nach Lamport-Uhr, bei Gleichstand nach Client-ID: alle Instanzen, die dieselben
+// Operationen gesehen haben, haben denselben Zustand, egal in welcher Reihenfolge sie eintrafen.
+// Gleichzeitige Aenderungen an verschiedenen Feldern desselben Steps bleiben beide erhalten.
+// Rollen aus Phase 33 gelten fuer jede empfangene Operation, nicht nur fuer die eigene Oberflaeche.
+// Stufe 2 (Yjs-Dokument ueber WebSocket-Relay hinter Reverse Proxy mit Anmeldung) ersetzt nur den Transport.
+
+const COLLAB_FIELDS = { a: 'active', v: 'velocity', p: 'pan' };
+const COLLAB_DEFAULT_STEP = { active: false, velocity: 1.0, pan: 0 };
+const COLLAB_PRESENCE_TIMEOUT_MS = 5000;
+const COLLAB_HELLO_RETRY_MS = 2000;
+
+// --- Dokument (rein, ohne DOM; auch fuer Stufe 2 wiederverwendbar) ---
+// regs: Gewinner je Schluessel { v, l, c, g }. members: alle angenommenen Rollenvergaben je Client
+// (nicht nur die aktuelle), origins: die letzte Fassung jedes Kommentars durch seinen Autor.
+// Jede Operation verweist mit g = [l, c] auf die Rollenvergabe, auf die sich der Schreiber stuetzt.
+// Geprueft wird gegen genau diese Vergabe, nicht gegen die aktuelle Rolle: Die Entscheidung haengt nur
+// von unveraenderlichen Daten ab und ist damit unabhaengig von Reihenfolge und spaeteren Rollenwechseln.
+// Ohne g gilt die Rolle Viewer (endgueltig); eine spaetere Befoerderung macht eine unberechtigte
+// Operation nicht nachtraeglich gueltig. Fehlt die referenzierte Vergabe noch, bleibt die Operation vorgemerkt.
+// Grenze von Stufe 1: l, c und g sind Angaben des Absenders; alle Tabs gehoeren demselben Browser.
+// Stufe 2 muss Rollen serverseitig pruefen.
+function collabCreateDoc() { return { regs: new Map(), pending: [], members: new Map(), origins: new Map() }; }
+
+// Gewinnt Operation a gegen Register b?
+function collabBeats(a, b) { return !b || a.l > b.l || (a.l === b.l && a.c > b.c); }
+
+// aktuelle Rolle (Anzeige und lokale Pruefung vor dem Senden)
+function collabRoleOf(doc, clientId) {
+  const owner = doc.regs.get('room:owner');
+  if (owner && owner.v === clientId) return 'owner';
+  const m = doc.regs.get('member:' + clientId);
+  return m && m.v && m.v.role ? m.v.role : 'viewer';
+}
+
+function collabRolePermits(role, permission) {
+  const perms = (typeof collaborationState !== 'undefined' && collaborationState.roles[role]) || [];
+  return perms.includes(permission);
+}
+
+function collabCan(doc, clientId, permission) { return collabRolePermits(collabRoleOf(doc, clientId), permission); }
+
+// Vergabe, auf die sich eine neue eigene Operation stuetzt
+function collabGrantRef(doc, clientId) {
+  const m = doc.regs.get('member:' + clientId);
+  return m ? [m.l, m.c] : null;
+}
+
+// Rolle, mit der eine Operation geschrieben wurde: 'owner', Rolle aus der referenzierten Vergabe,
+// 'viewer' ohne Vergabe, oder 'later', wenn Besitzer oder Vergabe noch unbekannt sind
+function collabRoleForOp(doc, op) {
+  const owner = doc.regs.get('room:owner');
+  if (!owner) return 'later';
+  if (owner.v === op.c) return 'owner';
+  if (op.g == null) return 'viewer';
+  if (!Array.isArray(op.g) || typeof op.g[0] !== 'number' || typeof op.g[1] !== 'string') return null;
+  const hist = doc.members.get(op.c);
+  const grant = hist && hist.get(op.g[0] + '|' + op.g[1]);
+  if (!grant) return 'later';
+  return grant.v && grant.v.role;
+}
+
+function collabCheck(doc, op, permission) {
+  const role = collabRoleForOp(doc, op);
+  if (role === 'later') return 'later';
+  return !!role && collabRolePermits(role, permission);
+}
+
+// KI-Herkunft im Raum: null (vom Menschen) oder ein Herkunftsnachweis wie aus aiProvenance()
+function collabValidProvenance(v) {
+  if (v === null) return true;
+  if (!v || typeof v !== 'object' || Array.isArray(v) || v.aiGenerated !== true) return false;
+  if (typeof v.generator !== 'string' || typeof v.method !== 'string' || typeof v.notice !== 'string') return false;
+  try { return JSON.stringify(v).length <= 4000; } catch (e) { return false; }
+}
+
+// Darf der Absender diese Operation schreiben? Rueckgabe: true, false oder 'later'
+function collabAuthorize(doc, op) {
+  const k = op.k;
+  if (k === 'm:prov' && !collabValidProvenance(op.v)) return false;
+  if (k === 'room:owner') return !doc.regs.has('room:owner') && op.v === op.c ? true : false;
+  if (k.startsWith('member:')) {
+    const owner = doc.regs.get('room:owner');
+    if (!owner) return 'later';
+    if (!op.v || !['admin', 'editor', 'viewer'].includes(op.v.role) || k === 'member:' + owner.v) return false;
+    return op.c === owner.v ? true : collabCheck(doc, op, 'admin');
+  }
+  if (k.startsWith('s:') || k.startsWith('m:')) return collabCheck(doc, op, 'edit');
+  if (k.startsWith('c:')) {
+    if (!op.v || typeof op.v.text !== 'string' || op.v.text.length > 2000) return false;
+    const may = collabCheck(doc, op, 'comment');
+    if (may !== true) return may;
+    const origin = doc.origins.get(k);
+    // eigener Kommentar (kein fremder unter demselben Schluessel)
+    if (op.v.author === op.c) return !origin || origin.c === op.c;
+    // Erledigt-Markierung durch Besitzer/Admin: Text und Autor wie im Original
+    if (!origin) return 'later';
+    const admin = collabCheck(doc, op, 'admin');
+    if (admin !== true) return admin;
+    return origin.v.text === op.v.text && origin.v.author === op.v.author;
+  }
+  return false;
+}
+
+// Operationen einmischen (vorgemerkte werden jedes Mal mitgeprueft); Rueckgabe: geaenderte Schluessel,
+// abgelehnte Operationen, Zahl der vorgemerkten
+function collabMerge(doc, ops) {
+  const changed = new Set(), rejected = [];
+  const order = op => (op && op.k === 'room:owner' ? 0 : op && typeof op.k === 'string' && op.k.startsWith('member:') ? 1 : 2);
+  let queue = [...ops, ...doc.pending].sort((a, b) => order(a) - order(b) || ((a && a.l) || 0) - ((b && b.l) || 0));
+  doc.pending = [];
+  for (let pass = 0; pass < 6 && queue.length; pass++) {
+    const retry = []; let unlocked = false;
+    for (const op of queue) {
+      if (!op || typeof op.k !== 'string' || typeof op.l !== 'number' || typeof op.c !== 'string') { rejected.push({ op, reason: 'ungueltig' }); continue; }
+      const auth = collabAuthorize(doc, op);
+      if (auth === 'later') { retry.push(op); continue; }
+      if (auth !== true) { rejected.push({ op, reason: 'keine Berechtigung' }); continue; }
+      const rec = { v: op.v, l: op.l, c: op.c, g: op.g == null ? null : op.g };
+      if (op.k === 'room:owner') unlocked = true;
+      if (op.k.startsWith('member:')) {
+        const id = op.k.slice(7);
+        if (!doc.members.has(id)) doc.members.set(id, new Map());
+        const hist = doc.members.get(id), hk = op.l + '|' + op.c;
+        if (!hist.has(hk)) { hist.set(hk, rec); unlocked = true; }
+      }
+      if (op.k.startsWith('c:') && op.v.author === op.c && collabBeats(op, doc.origins.get(op.k))) { doc.origins.set(op.k, rec); unlocked = true; }
+      if (collabBeats(op, doc.regs.get(op.k))) { doc.regs.set(op.k, rec); changed.add(op.k); }
+    }
+    queue = retry;
+    if (!unlocked) break;
+  }
+  // was noch von einer unbekannten Vergabe abhaengt, bleibt vorgemerkt
+  doc.pending = queue;
+  if (doc.pending.length > 5000) doc.pending.splice(0, doc.pending.length - 5000);
+  return { changed, rejected, pending: queue.length };
+}
+
+// Vorgemerkte Operationen erneut pruefen
+function collabRetryPending(doc) { return collabMerge(doc, []); }
+
+// Raumzustand fuer Beitretende: Gewinner, alle Rollenvergaben und die Kommentar-Originale,
+// damit jede Operation beim Empfaenger gegen dieselbe Vergabe geprueft werden kann
+function collabDocOps(doc) {
+  const out = [], seen = new Set();
+  const add = (k, r) => { const id = k + '|' + r.l + '|' + r.c; if (seen.has(id)) return; seen.add(id); out.push({ k, v: r.v, l: r.l, c: r.c, ...(r.g ? { g: r.g } : {}) }); };
+  for (const [id, hist] of doc.members) for (const r of hist.values()) add('member:' + id, r);
+  for (const [k, r] of doc.origins) add(k, r);
+  for (const [k, r] of doc.regs) add(k, r);
+  return out;
+}
+
+// --- Zustand der Instanz ---
+let collabRoom = {
+  active: false, roomId: null, clientId: null, nonce: null, name: 'Gast', channel: null,
+  doc: collabCreateDoc(), lamport: 0, synced: false, peers: new Map(), log: [], notice: '', suspended: null,
+  tickTimer: null, presenceTimer: null, cursor: null, applying: false
+};
+
+function collabNewId() { return (crypto.randomUUID ? crypto.randomUUID() : Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, '0')).join('')); }
+function collabNewRoomId() { const b = crypto.getRandomValues(new Uint8Array(6)); const h = Array.from(b, x => x.toString(16).padStart(2, '0')).join('').toUpperCase(); return `BA-${h.slice(0, 4)}-${h.slice(4, 8)}-${h.slice(8)}`; }
+function collabMyRole() { return collabRoom.active ? collabRoleOf(collabRoom.doc, collabRoom.clientId) : null; }
+function collabLog(text) { collabRoom.log.push({ t: Date.now(), text }); if (collabRoom.log.length > 50) collabRoom.log.shift(); }
+
+function collabSend(msg) { if (collabRoom.channel) collabRoom.channel.postMessage({ ...msg, room: collabRoom.roomId, from: collabRoom.clientId, nonce: collabRoom.nonce }); }
+
+function collabLocalOps(entries) {
+  const g = collabGrantRef(collabRoom.doc, collabRoom.clientId);
+  const ops = entries.map(([k, v]) => ({ k, v, l: ++collabRoom.lamport, c: collabRoom.clientId, ...(g ? { g } : {}) }));
+  const res = collabMerge(collabRoom.doc, ops);
+  if (res.changed.size) collabSend({ t: 'ops', ops: ops.filter(o => res.changed.has(o.k)) });
+  // eine eigene Rollenvergabe kann vorgemerkte Operationen anderer freigeben: ins Grid uebernehmen
+  const own = new Set(ops.map(o => o.k));
+  if (collabRoom.synced && [...res.changed].some(k => !own.has(k) && (k.startsWith('s:') || k.startsWith('m:')))) collabApplyDocToApp();
+  return res;
+}
+
+// --- Abgleich Grid <-> Dokument ---
+const collabStepKey = (track, i, f) => `s:${track}:${i}:${f}`;
+
+function collabDocStep(track, i) {
+  const out = { ...COLLAB_DEFAULT_STEP };
+  for (const [f, name] of Object.entries(COLLAB_FIELDS)) { const r = collabRoom.doc.regs.get(collabStepKey(track, i, f)); if (r) out[name] = r.v; }
+  return out;
+}
+
+const collabSameValue = (a, b) => a === b || (typeof a === 'object' && typeof b === 'object' && JSON.stringify(a) === JSON.stringify(b));
+
+// Lokale Aenderungen finden (egal ueber welchen Weg: Klick, Menue, Undo, Pattern laden, Generator)
+function collabDiffLocal() {
+  const entries = [], regs = collabRoom.doc.regs;
+  for (const t of TRACKS) for (let i = 0; i < STEPS; i++) {
+    const cell = grid[t.key] && grid[t.key][i]; if (!cell) continue;
+    const doc = collabDocStep(t.key, i);
+    for (const [f, name] of Object.entries(COLLAB_FIELDS)) {
+      const val = name === 'active' ? !!cell[name] : Number(cell[name] ?? COLLAB_DEFAULT_STEP[name]);
+      if (val !== doc[name]) entries.push([collabStepKey(t.key, i, f), val]);
+    }
+  }
+  // KI-Herkunft gehoert zum Pattern: Kennzeichnung (Badge, Speichern, Exporte) bleibt im Raum erhalten
+  const meta = { 'm:bpm': Number(bpm), 'm:steps': Number(STEPS), 'm:swing': Number(swingAmount), 'm:prov': gridProvenance ? { ...gridProvenance } : null };
+  for (const [k, v] of Object.entries(meta)) { const r = regs.get(k); if (!r || !collabSameValue(r.v, v)) entries.push([k, v]); }
+  return entries;
+}
+
+// Undo/Redo-Schnappschuesse enthalten das ganze Grid. Ohne Anpassung wuerde Undo die inzwischen uebernommenen
+// Aenderungen anderer zuruecknehmen und diese Ruecknahme als eigene Bearbeitung senden. Deshalb werden die
+// uebernommenen Felder in jeden Schnappschuss geschrieben: Undo nimmt dann nur eigene Aenderungen zurueck.
+// Bei geaenderter Laenge (anderes Grid-Format) und beim Beitritt (fremdes Pattern) wird der Verlauf verworfen.
+function collabRebaseHistory(cells, meta, reset) {
+  // der Stapel haelt den Zustand nach jeder Aenderung (wie 'Initial state' beim Start): neuer Ausgangspunkt
+  if (reset) { undoStack = []; redoStack = []; pushUndoState('Raumzustand'); return; }
+  for (const s of [...undoStack, ...redoStack]) {
+    if (!s || !s.grid || s.steps !== STEPS) continue;
+    for (const [track, i, fields] of cells) { const row = s.grid[track]; if (row && row[i]) Object.assign(row[i], fields); }
+    for (const [k, v] of Object.entries(meta)) s[k] = k === 'provenance' && v ? { ...v } : v;
+  }
+}
+
+// Dokument in die App uebernehmen (nur Grid, Tempo, Laenge, Swing, KI-Herkunft; keine Undo-Eintraege)
+function collabApplyDocToApp() {
+  const regs = collabRoom.doc.regs;
+  collabRoom.applying = true;
+  try {
+    const stepsBefore = STEPS;
+    const steps = regs.get('m:steps');
+    if (steps && steps.v !== STEPS && steps.v >= STEPS_MIN && steps.v <= STEPS_MAX) { STEPS = steps.v; stepLength = steps.v; initGrid(); const sel = document.getElementById('stepLengthSelect'); if (sel) sel.value = STEPS; renderState.gridCells.clear(); }
+    let full = false;
+    const cells = [], meta = {};
+    for (const t of TRACKS) {
+      if (!grid[t.key] || grid[t.key].length !== STEPS) { grid[t.key] = Array.from({ length: STEPS }, () => ({ ...COLLAB_DEFAULT_STEP })); full = true; }
+      for (let i = 0; i < STEPS; i++) {
+        const d = collabDocStep(t.key, i), c = grid[t.key][i];
+        const fields = {};
+        for (const name of Object.values(COLLAB_FIELDS)) if (c[name] !== d[name]) fields[name] = d[name];
+        if (Object.keys(fields).length) { Object.assign(c, fields); cells.push([t.key, i, fields]); if (!full) markGridDirty(t.key, i); }
+      }
+    }
+    if (full || renderState.gridCells.size === 0) renderGrid(true);
+    let timing = false;
+    const b = regs.get('m:bpm');
+    if (b && b.v !== bpm) { bpm = b.v; meta.bpm = bpm; const s = document.getElementById('bpmSlider'), d = document.getElementById('bpmDisplay'); if (s) s.value = bpm; if (d) d.textContent = bpm; timing = true; }
+    const sw = regs.get('m:swing');
+    if (sw && sw.v !== swingAmount) { swingAmount = sw.v; meta.swing = swingAmount; const s = document.getElementById('swingSlider'), d = document.getElementById('swingDisplay'); if (s) s.value = swingAmount; if (d) d.textContent = swingAmount + '%'; timing = true; }
+    // wie eine lokale Aenderung: Cache neu, laufender Sequencer uebernimmt Tempo und Swing sofort
+    if (timing) applySequencerTiming();
+    const prov = regs.get('m:prov');
+    if (prov && collabValidProvenance(prov.v) && !collabSameValue(prov.v, gridProvenance)) { setGridProvenance(prov.v); meta.provenance = prov.v; }
+    // Undo/Redo nur fuer eigene Aenderungen: uebernommene Aenderungen anderer in alle Schnappschuesse einarbeiten
+    collabRebaseHistory(cells, meta, STEPS !== stepsBefore);
+  } finally { collabRoom.applying = false; }
+}
+
+// Taktgeber: lokale Aenderungen senden; als Viewer zuruecksetzen statt senden
+function collabTick() {
+  if (!collabRoom.active || !collabRoom.synced) return;
+  const entries = collabDiffLocal();
+  if (!entries.length) return;
+  if (!collabCan(collabRoom.doc, collabRoom.clientId, 'edit')) {
+    collabApplyDocToApp();
+    collabSetNotice(`Nur Lesen: Rolle ${collabRoleLabel(collabMyRole())} darf das Pattern nicht aendern`);
+    return;
+  }
+  collabLocalOps(entries);
+  collabRenderPanel();
+}
+
+function collabSetNotice(text) { collabRoom.notice = text; collabLog(text); collabRenderPanel(); }
+const collabRoleLabel = r => ({ owner: 'Besitzer', admin: 'Admin', editor: 'Bearbeiter', viewer: 'Viewer' }[r] || r);
+
+// --- Empfang ---
+function collabOnMessage(e) {
+  const m = e.data, R = collabRoom;
+  if (!R.active || !m || m.room !== R.roomId || typeof m.from !== 'string') return;
+  if (m.from === R.clientId) {
+    // derselbe Client in zwei Tabs (dupliziertes Tab mit kopiertem sessionStorage): der spaetere wechselt die ID.
+    // Jede Nachricht des frueheren Tabs loest das aus; der fruehere antwortet auf ein hello sofort mit 'clash'.
+    if (m.nonce !== R.nonce) {
+      if (R.nonce > m.nonce) collabChangeClientId();
+      else if (m.t === 'hello') collabSend({ t: 'clash' });
+    }
+    return;
+  }
+  if (Array.isArray(m.ops)) for (const op of m.ops) if (op && typeof op.l === 'number') R.lamport = Math.max(R.lamport, op.l);
+  if (m.t === 'hello') {
+    collabTouchPeer(m.from, m.name, null);
+    // nur wer den Raumzustand hat, antwortet; ein frisch geladener, leerer Tab gaebe sonst ein leeres Pattern weiter
+    if (R.synced) collabSend({ t: 'state', to: m.from, ops: collabDocOps(R.doc) });
+    collabSendPresence();
+  } else if (m.t === 'state' || m.t === 'ops') {
+    if (m.t === 'state' && m.to !== R.clientId) return;
+    // eigene, noch nicht gesendete Aenderungen zuerst festhalten; sonst ueberschriebe die Uebernahme sie
+    if (R.synced) collabTick();
+    collabIngest(m.ops || []);
+    if (m.t === 'state' && !R.synced) {
+      R.synced = true; R.notice = '';
+      collabApplyDocToApp();
+      // lokaler Verlauf gehoert zum vorherigen Pattern; Undo darf den Raum nicht damit ueberschreiben
+      collabRebaseHistory(null, null, true);
+      collabLog('Raumzustand uebernommen');
+    }
+  } else if (m.t === 'presence') {
+    collabTouchPeer(m.from, m.name, m.cursor);
+  } else if (m.t === 'bye') {
+    R.peers.delete(m.from); collabRenderCursors();
+  }
+  collabRenderPanel();
+}
+
+function collabChangeClientId() {
+  const R = collabRoom;
+  R.clientId = collabNewId();
+  let ids = {}; try { ids = JSON.parse(sessionStorage.getItem('baCollabIds') || '{}'); } catch (e) {}
+  try { ids[R.roomId] = R.clientId; sessionStorage.setItem('baCollabIds', JSON.stringify(ids)); } catch (e) {}
+  collabLog('Client-ID gewechselt (doppeltes Tab)');
+  // Zustand mit der neuen ID neu anfordern
+  R.synced = false;
+  collabSendHello();
+}
+
+function collabIngest(ops) {
+  const R = collabRoom;
+  const res = collabMerge(R.doc, ops);
+  if (res.rejected.length) collabLog(`${res.rejected.length} Operation(en) abgelehnt: ${res.rejected[0].reason}`);
+  if (R.synced && [...res.changed].some(k => k.startsWith('s:') || k.startsWith('m:'))) collabApplyDocToApp();
+  return res;
+}
+
+function collabTouchPeer(id, name, cursor) {
+  const p = collabRoom.peers.get(id) || {};
+  collabRoom.peers.set(id, { ...p, name: String(name || 'Gast').slice(0, 40), cursor: cursor || null, seen: Date.now() });
+  collabRenderCursors();
+}
+
+function collabSendHello() { collabRoom.lastHello = Date.now(); collabSend({ t: 'hello', name: collabRoom.name }); }
+
+function collabSendPresence() { collabSend({ t: 'presence', name: collabRoom.name, cursor: collabRoom.cursor }); }
+
+function collabPresenceTick() {
+  if (!collabRoom.active) return;
+  collabSendPresence();
+  // noch ohne Raumzustand: Anfrage wiederholen. Sonst bliebe ein Beitretender haengen, wenn der einzige
+  // synchrone Teilnehmer beim ersten hello nicht empfangsbereit war (z. B. im Back-Forward-Cache)
+  if (!collabRoom.synced && Date.now() - (collabRoom.lastHello || 0) >= COLLAB_HELLO_RETRY_MS) collabSendHello();
+  const now = Date.now();
+  let gone = false;
+  for (const [id, p] of collabRoom.peers) if (now - p.seen > COLLAB_PRESENCE_TIMEOUT_MS) { collabRoom.peers.delete(id); gone = true; }
+  if (gone) collabRenderCursors();
+  collabRenderPanel();
+}
+
+// --- Raum oeffnen, beitreten, verlassen ---
+// resume: Rueckkehr aus dem Back-Forward-Cache; Dokument, Uhr, Client-ID und Nonce bleiben erhalten
+function collabOpenChannel(roomId, resume = false) {
+  const R = collabRoom;
+  if (typeof BroadcastChannel === 'undefined') throw new Error('BroadcastChannel fehlt in diesem Browser');
+  R.roomId = roomId; R.active = true; R.peers = new Map(); R.notice = ''; R.suspended = null;
+  if (!resume) {
+    R.doc = collabCreateDoc(); R.lamport = 0;
+    R.nonce = Date.now() + Math.random();
+    let ids = {}; try { ids = JSON.parse(sessionStorage.getItem('baCollabIds') || '{}'); } catch (e) {}
+    R.clientId = ids[roomId] || collabNewId();
+    try { ids[roomId] = R.clientId; sessionStorage.setItem('baCollabIds', JSON.stringify(ids)); } catch (e) {}
+  }
+  R.channel = new BroadcastChannel('beat-architekt-collab:' + roomId);
+  R.channel.onmessage = collabOnMessage;
+  clearInterval(R.tickTimer); clearInterval(R.presenceTimer);
+  R.tickTimer = setInterval(collabTick, 60);
+  R.presenceTimer = setInterval(collabPresenceTick, 1000);
+  try { history.replaceState(null, '', '#raum=' + roomId); } catch (e) {}
+}
+
+function collabCreateRoom(name) {
+  collabLeaveRoom();
+  if (name) collabRoom.name = String(name).slice(0, 40);
+  collabOpenChannel(collabNewRoomId());
+  const R = collabRoom;
+  R.synced = true;
+  collabLocalOps([['room:owner', R.clientId]]);
+  collabLocalOps(collabDiffLocal());
+  collabLog(`Raum ${R.roomId} erstellt`);
+  collabSendPresence();
+  collabRenderPanel();
+  return R.roomId;
+}
+
+function collabJoinRoom(roomId, name) {
+  const id = String(roomId || '').trim().toUpperCase();
+  if (!/^BA-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}$/.test(id)) throw new Error('Raumcode hat das Format BA-XXXX-XXXX-XXXX');
+  collabLeaveRoom();
+  if (name) collabRoom.name = String(name).slice(0, 40);
+  collabOpenChannel(id);
+  collabRoom.synced = false;
+  collabSendHello();
+  collabLog(`Raum ${id} beigetreten, warte auf Zustand`);
+  setTimeout(() => { if (collabRoom.active && collabRoom.roomId === id && !collabRoom.synced) collabSetNotice('Niemand im Raum antwortet; Pattern bleibt lokal, bis ein Teilnehmer erscheint'); }, 1500);
+  collabRenderPanel();
+  return id;
+}
+
+function collabLeaveRoom(keepAddress = false) {
+  const R = collabRoom;
+  if (!keepAddress) R.suspended = null;
+  if (!R.active) return;
+  collabSend({ t: 'bye' });
+  clearInterval(R.tickTimer); clearInterval(R.presenceTimer);
+  try { R.channel.close(); } catch (e) {}
+  Object.assign(R, { active: false, channel: null, roomId: null, synced: false, peers: new Map(), notice: '' });
+  if (!keepAddress) try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {}
+  collabRenderCursors();
+  collabRenderPanel();
+}
+
+// Rolle vergeben (nur Besitzer/Admin; Pruefung beim Empfang in jeder Instanz)
+function collabSetRole(clientId, role) {
+  if (!collabRoom.active) return false;
+  if (!collabCan(collabRoom.doc, collabRoom.clientId, 'admin')) { collabSetNotice('Nur Besitzer oder Admin vergeben Rollen'); return false; }
+  const name = (collabRoom.peers.get(clientId) || {}).name || 'Gast';
+  const res = collabLocalOps([['member:' + clientId, { role, name }]]);
+  if (res.changed.size) { collabIngest([]); collabLog(`${name}: Rolle ${collabRoleLabel(role)}`); }
+  collabRenderPanel();
+  return res.changed.size > 0;
+}
+
+// Kommentare: im Raum ueber das Dokument, sonst lokal wie in Phase 33
+function collabAddComment(text, elementId = 'pattern') {
+  const t = String(text || '').trim();
+  if (!t) return null;
+  if (!collabRoom.active) return addComment(elementId, t, 'You');
+  if (!collabCan(collabRoom.doc, collabRoom.clientId, 'comment')) { collabSetNotice('Diese Rolle darf nicht kommentieren'); return null; }
+  const id = collabNewId().slice(0, 12);
+  collabLocalOps([['c:' + id, { id, text: t.slice(0, 2000), elementId, author: collabRoom.clientId, name: collabRoom.name, ts: Date.now(), resolved: false }]]);
+  collabRenderPanel();
+  return id;
+}
+
+function collabResolveComment(id) {
+  const r = collabRoom.doc.regs.get('c:' + id);
+  if (!r) return false;
+  return collabLocalOps([['c:' + id, { ...r.v, resolved: true }]]).changed.size > 0;
+}
+
+function collabComments() {
+  return [...collabRoom.doc.regs.entries()].filter(([k]) => k.startsWith('c:')).map(([, r]) => r.v).sort((a, b) => a.ts - b.ts || a.id.localeCompare(b.id));
+}
+
+// --- Darstellung ---
+const collabEsc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const COLLAB_COLORS = ['#ff33aa', '#00e5ff', '#ffd000', '#00ff96', '#aa66ff', '#ff8a3d'];
+const collabColor = id => COLLAB_COLORS[[...String(id)].reduce((s, ch) => (s * 31 + ch.charCodeAt(0)) >>> 0, 7) % COLLAB_COLORS.length];
+
+function collabRenderCursors() {
+  document.querySelectorAll('.ba-cell.collab-remote').forEach(el => { el.classList.remove('collab-remote'); el.style.outline = ''; el.title = ''; });
+  const bg = document.getElementById('beatGrid');
+  if (bg) bg.classList.toggle('collab-readonly', collabRoom.active && collabRoom.synced && !collabCan(collabRoom.doc, collabRoom.clientId, 'edit'));
+  if (!collabRoom.active) return;
+  for (const [id, p] of collabRoom.peers) {
+    if (!p.cursor) continue;
+    const el = document.querySelector(`.ba-cell[data-track="${CSS.escape(p.cursor.track)}"][data-step="${Number(p.cursor.step)}"]`);
+    if (el) { el.classList.add('collab-remote'); el.style.outline = `2px solid ${collabColor(id)}`; el.title = p.name; }
+  }
+}
+
+function collabRenderPanel() {
+  const R = collabRoom, status = document.getElementById('collabStatus');
+  if (!status) return;
+  const role = collabMyRole();
+  status.textContent = !R.active ? 'Kein Raum' :
+    `Raum ${R.roomId} · ${R.name} · Rolle ${collabRoleLabel(role)} · ${R.peers.size + 1} im Raum · ${R.synced ? 'synchron' : 'warte auf Zustand'}`;
+  const roomEl = document.getElementById('collabRoomCode'); if (roomEl) roomEl.textContent = R.active ? R.roomId : '–';
+  const notice = document.getElementById('collabNotice'); if (notice) notice.textContent = R.notice || '';
+  const canAdmin = R.active && collabCan(R.doc, R.clientId, 'admin');
+  const list = document.getElementById('presenceList');
+  if (list) {
+    const rows = R.active ? [`<div style="color:${collabColor(R.clientId)}">● ${collabEsc(R.name)} (du, ${collabRoleLabel(role)})</div>`] : ['<div>Nicht verbunden</div>'];
+    for (const [id, p] of R.peers) {
+      const r = collabRoleOf(R.doc, id);
+      const sel = canAdmin && r !== 'owner'
+        ? ` <select data-collab-role="${collabEsc(id)}" onchange="collabSetRole(this.dataset.collabRole, this.value)" style="font-size:9px">${['viewer', 'editor', 'admin'].map(x => `<option value="${x}"${x === r ? ' selected' : ''}>${collabRoleLabel(x)}</option>`).join('')}</select>`
+        : ` (${collabRoleLabel(r)})`;
+      rows.push(`<div style="color:${collabColor(id)};margin-top:2px">● ${collabEsc(p.name)}${sel}${p.cursor ? ` · ${collabEsc(p.cursor.track)} ${Number(p.cursor.step) + 1}` : ''}</div>`);
+    }
+    list.innerHTML = rows.join('');
+  }
+  const cl = document.getElementById('commentsList');
+  if (cl && R.active) {
+    const cs = collabComments();
+    cl.innerHTML = cs.length ? cs.map(c => `<div style="margin:3px 0;${c.resolved ? 'opacity:0.5;text-decoration:line-through' : ''}"><span style="color:${collabColor(c.author)}">${collabEsc(c.name)}</span>: ${collabEsc(c.text)}${!c.resolved && (c.author === R.clientId || canAdmin) ? ` <a href="#" onclick="collabResolveComment('${collabEsc(c.id)}');return false" style="font-size:8px">erledigt</a>` : ''}</div>`).join('') : 'Noch keine Kommentare';
+  }
+  collabRenderCursors();
+}
+
+// Back-Forward-Cache: beim Verlassen abmelden und Kanal schliessen (sonst verpasste Nachrichten und
+// gesperrter Cache), den Raum aber merken; bei der Rueckkehr mit demselben Dokument und derselben ID wieder
+// eintreten und den Zustand der anderen anfordern (was inzwischen geschah, kommt per LWW dazu)
+function collabSuspendRoom() {
+  const R = collabRoom;
+  if (!R.active) return;
+  const suspended = { roomId: R.roomId, synced: R.synced };
+  collabLeaveRoom(true);
+  R.suspended = suspended;
+}
+
+function collabResumeRoom() {
+  const R = collabRoom, s = R.suspended;
+  if (!s || R.active) return false;
+  collabOpenChannel(s.roomId, true);
+  R.synced = s.synced;
+  collabSendHello();
+  collabSendPresence();
+  collabLog(`Raum ${s.roomId} nach Rueckkehr wieder verbunden`);
+  collabRenderPanel();
+  return true;
+}
+
+function initPhase41Collaboration() {
+  const bg = document.getElementById('beatGrid');
+  if (bg) {
+    bg.addEventListener('mouseover', e => {
+      const c = e.target.closest && e.target.closest('.ba-cell');
+      if (!c || !collabRoom.active) return;
+      collabRoom.cursor = { track: c.dataset.track, step: Number(c.dataset.step) };
+      collabSendPresence();
+    });
+  }
+  window.addEventListener('pagehide', e => { if (e.persisted) collabSuspendRoom(); else collabLeaveRoom(true); });
+  window.addEventListener('pageshow', e => { if (e.persisted) collabResumeRoom(); });
+  const m = /#raum=(BA-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4})/i.exec(location.hash);
+  if (m) { try { collabJoinRoom(m[1]); } catch (e) { console.warn('Raum aus Adresse:', e.message); } }
+  collabRenderPanel();
+}
+
 // === PHASE 34: SETLIST INTELLIGENCE & REKORDBOX BRIDGE ===
 
 let setlistState = {
@@ -16224,9 +17298,9 @@ let setlistState = {
   deckSync: { bpm: 126, key: '8A', beatPhase: 0, synced: true, master: 'DECK A' },
   transparency: {
     enabled: true,
-    generator: 'Beat Architekt KI-Setlist-Kurator',
-    method: 'heuristic-camelot-v1',
-    notice: 'KI-generierter Inhalt — Transparenz gemäss EU AI Act Art. 50',
+    generator: AI_SYSTEMS.setlist.generator,
+    method: AI_SYSTEMS.setlist.method,
+    notice: AI_NOTICE,
     timestamp: null
   },
   widgetInterval: null,
@@ -16455,8 +17529,357 @@ function initPhase34Setlist() {
   console.log('✓ Phase 34 Setlist Intelligence initialized');
 }
 
+// === PHASE 45: DATENSCHUTZ-PANEL & BARRIEREFREIHEIT DER PANELS ===
+function privacyEl(tag, text, style) {
+  const el = document.createElement(tag);
+  if (text !== undefined) el.textContent = text;
+  if (style) el.style.cssText = style;
+  return el;
+}
+
+async function renderPrivacyPanel() {
+  const inv = document.getElementById('privacyInventory');
+  const reg = document.getElementById('privacyAiRegister');
+  if (!inv || !reg) return;
+  const data = await privacyCollect({ includeSecrets: false });
+  inv.replaceChildren();
+  const table = privacyEl('table', undefined, 'width:100%;border-collapse:collapse');
+  table.setAttribute('aria-label', 'Gespeicherte Daten');
+  const head = table.createTHead().insertRow();
+  ['Speicher', 'Zweck', 'Kategorie', 'Status'].forEach(h => {
+    const th = privacyEl('th', h, 'text-align:left;color:var(--text-primary);padding:3px;border-bottom:1px solid var(--border)');
+    th.scope = 'col';
+    head.appendChild(th);
+  });
+  const body = table.createTBody();
+  const row = (store, purpose, category, status) => {
+    const tr = body.insertRow();
+    [store, purpose, category, status].forEach(v => tr.appendChild(privacyEl('td', v, 'padding:3px;color:var(--text-secondary);vertical-align:top;word-break:break-word')));
+  };
+  data.localStorage.forEach(e => row(`localStorage: ${e.key}`, e.purpose, e.category + (e.secret ? ' (geheim)' : ''), e.present ? `gespeichert, ${e.bytes} Zeichen` : 'leer'));
+  data.sessionStorage.forEach(e => row(`sessionStorage: ${e.key}`, e.purpose, e.category, e.present ? `gespeichert, ${e.bytes} Zeichen` : 'leer'));
+  data.indexedDB.forEach(d => d.stores.forEach(s => row(`IndexedDB: ${d.name}/${s.name}`, s.purpose, 'Inhalt', s.available ? `${s.count} Eintraege` : 'nicht verfuegbar')));
+  inv.appendChild(table);
+  inv.appendChild(privacyEl('div', `Nicht verwendet: ${data.notStored.join(', ')}.`, 'margin-top:6px;color:var(--text-secondary)'));
+  data.transfers.forEach(t => inv.appendChild(privacyEl('div', `Uebermittlung an ${t.recipient}: ${t.data}. ${t.trigger}.`, 'margin-top:4px;color:var(--text-secondary)')));
+  if (data.foreignLocalStorageKeys.length) {
+    inv.appendChild(privacyEl('div', `${data.foreignLocalStorageKeys.length} weitere Schluessel derselben Origin gehoeren nicht zu Beat Architekt und werden nicht geloescht.`, 'margin-top:4px;color:var(--text-secondary)'));
+  }
+  reg.replaceChildren();
+  Object.entries(AI_SYSTEMS).forEach(([kind, s]) => {
+    reg.appendChild(privacyEl('li', `${s.generator} (${s.method}${s.model ? ', Modell ' + s.model : ''}) · ${s.provider} · ${s.dataFlow}`));
+  });
+  const last = document.getElementById('privacyLastDeletion');
+  if (last) {
+    let log = null;
+    try { log = JSON.parse(localStorage.getItem(PRIVACY_LOG_KEY) || 'null'); } catch (e) { log = null; }
+    last.textContent = log ? `Letzte Loeschung: ${new Date(log.deletedAt).toLocaleString()} · ${log.localStorageKeys.length} Schluessel · IndexedDB ${log.complete ? 'geloescht' : 'nicht vollstaendig geloescht'}` : '';
+  }
+}
+
+async function privacyExportFromUI() {
+  const includeSecrets = !!(document.getElementById('privacyIncludeSecrets') || {}).checked;
+  const data = await privacyExport({ includeSecrets });
+  const status = document.getElementById('privacyStatus');
+  if (status) {
+    const n = data.localStorage.filter(e => e.present).length;
+    const r = data.indexedDB.reduce((sum, d) => sum + d.stores.reduce((a, s) => a + s.count, 0), 0);
+    status.textContent = `Export erstellt: ${n} localStorage-Eintraege, ${r} IndexedDB-Datensaetze${includeSecrets ? ', inkl. Zugangsdaten' : ', Zugangsdaten geschwaerzt'}.`;
+  }
+  return data;
+}
+
+let privacyDeleteArmedUntil = 0;
+function privacyDeleteCancel() {
+  privacyDeleteArmedUntil = 0;
+  const btn = document.getElementById('privacyDeleteBtn');
+  const cancel = document.getElementById('privacyDeleteCancelBtn');
+  if (btn) btn.textContent = 'Alle lokalen Daten löschen';
+  if (cancel) cancel.hidden = true;
+  const status = document.getElementById('privacyStatus');
+  if (status) status.textContent = 'Löschung abgebrochen.';
+}
+
+// Zweistufige Bestaetigung im Panel (kein blockierender confirm()-Dialog)
+async function privacyDeleteFromUI() {
+  const btn = document.getElementById('privacyDeleteBtn');
+  const cancel = document.getElementById('privacyDeleteCancelBtn');
+  const status = document.getElementById('privacyStatus');
+  if (Date.now() > privacyDeleteArmedUntil) {
+    privacyDeleteArmedUntil = Date.now() + 10000;
+    if (btn) btn.textContent = 'Endgültig löschen (erneut klicken)';
+    if (cancel) cancel.hidden = false;
+    if (status) status.textContent = 'Löscht Pattern-Bibliothek, Automation, Einstellungen, Zugangsdaten und Kollaborationsdaten unwiderruflich. Vorher exportieren?';
+    return null;
+  }
+  privacyDeleteArmedUntil = 0;
+  if (btn) btn.disabled = true;
+  if (status) status.textContent = 'Lösche lokale Daten …';
+  return privacyDelete({ reload: true });
+}
+
+function initPrivacyPanel() {
+  if (document.getElementById('privacyToggleBtn')) return;
+  const btn = document.createElement('button');
+  btn.id = 'privacyToggleBtn';
+  btn.textContent = '🛡️';
+  btn.title = 'Datenschutz & KI-Transparenz (Phase 45)';
+  btn.setAttribute('aria-label', 'Datenschutz & KI-Transparenz');
+  btn.onclick = () => {
+    const panel = document.getElementById('privacyPanel');
+    panel.style.display = panel.style.display === 'none' ? 'block' : 'none';
+    if (panel.style.display === 'block') renderPrivacyPanel();
+  };
+  btn.style.cssText = `
+    position: fixed;
+    bottom: 560px;
+    right: 20px;
+    width: 50px;
+    height: 50px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, rgba(255,204,0,0.2), rgba(255,204,0,0.1));
+    border: 2px solid rgba(255,204,0,0.8);
+    color: #ffd84d;
+    font-size: 22px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 899;
+  `;
+  document.body.appendChild(btn);
+}
+
+// Generische Barrierefreiheit fuer alle schwebenden Panels: Dialogrolle mit Namen, Toggle-Buttons mit
+// aria-controls/aria-expanded, Fokus ins Panel beim Oeffnen, Escape schliesst und gibt den Fokus zurueck.
+const a11yState = { panels: new Map(), stack: [], pending: null, initialized: false };
+
+function a11yIsOpen(panel) {
+  return getComputedStyle(panel).display !== 'none' && !panel.hidden;
+}
+
+function a11yPanelName(panel) {
+  const heading = panel.querySelector('h1,h2,h3,h4');
+  const source = heading || panel.firstElementChild || panel;
+  const text = (source.textContent || '').replace(/\s+/g, ' ').trim().replace(/^[^\p{L}\p{N}]+/u, '');
+  return (text || panel.id).slice(0, 80);
+}
+
+function a11yHandlerSource(btn) {
+  let src = btn.getAttribute('onclick') || '';
+  if (typeof btn.onclick === 'function') src += ' ' + Function.prototype.toString.call(btn.onclick);
+  return src;
+}
+
+function a11yBindPanel(panel) {
+  if (a11yState.panels.has(panel.id)) return;
+  if (!panel.hasAttribute('role')) panel.setAttribute('role', 'dialog');
+  if (!panel.hasAttribute('aria-label') && !panel.hasAttribute('aria-labelledby')) {
+    const heading = panel.querySelector('h1,h2,h3,h4');
+    if (heading && heading.id) panel.setAttribute('aria-labelledby', heading.id);
+    else panel.setAttribute('aria-label', a11yPanelName(panel));
+  }
+  if (!panel.hasAttribute('tabindex')) panel.setAttribute('tabindex', '-1');
+  const entry = { panel, toggles: new Set(), closers: new Set(), open: a11yIsOpen(panel), returnTo: null };
+  a11yState.panels.set(panel.id, entry);
+  new MutationObserver(() => a11ySync(entry)).observe(panel, { attributes: true, attributeFilter: ['style', 'hidden', 'class'] });
+}
+
+// Panels, die ueber benannte Funktionen statt ueber Inline-Handler geoeffnet/geschlossen werden
+const A11Y_HANDLER_MAP = [
+  { re: /\bshowCloudSyncSettings\(/, panel: 'cloudSyncModal', kind: 'opener' },
+  { re: /\bcloseCloudSyncModal\(/, panel: 'cloudSyncModal', kind: 'closer' },
+  { re: /\btogglePerformanceMeter\(/, panel: 'performanceMeterPanel', kind: 'toggle' }
+];
+
+function a11yClassify(src) {
+  const mapped = A11Y_HANDLER_MAP.find(m => m.re.test(src) && a11yState.panels.has(m.panel));
+  if (mapped) return { panelId: mapped.panel, kind: mapped.kind };
+  if (!src.includes('getElementById')) return null;
+  const re = /getElementById\(\s*['"]([\w-]+)['"]\s*\)/g;
+  let m;
+  let panelId = null;
+  // Nur das erste Panel zaehlt; Folgeaufrufe (z. B. renderReleasePreflight) aendern keine Sichtbarkeit
+  while ((m = re.exec(src))) if (a11yState.panels.has(m[1])) { panelId = m[1]; break; }
+  if (!panelId) return null;
+  if (/===\s*['"]none['"]/.test(src)) return { panelId, kind: 'toggle' };
+  if (/display\s*=\s*['"](block|flex)['"]/.test(src)) return { panelId, kind: 'opener' };
+  if (/display\s*=\s*['"]none['"]/.test(src)) return { panelId, kind: 'closer' };
+  return null;
+}
+
+function a11yBindButtons() {
+  document.querySelectorAll('button').forEach(btn => {
+    if (btn.dataset.a11yBound) return;
+    const cls = a11yClassify(a11yHandlerSource(btn));
+    if (!cls) return;
+    const panelId = cls.panelId;
+    const isCloser = cls.kind === 'closer';
+    const entry = a11yState.panels.get(panelId);
+    btn.dataset.a11yBound = '1';
+    btn.setAttribute('aria-controls', panelId);
+    if (!btn.hasAttribute('aria-label') && btn.title && !/[\p{L}\p{N}]/u.test(btn.textContent || '')) {
+      btn.setAttribute('aria-label', btn.title);
+    }
+    if (isCloser) {
+      entry.closers.add(btn);
+      return;
+    }
+    entry.toggles.add(btn);
+    btn.setAttribute('aria-expanded', String(a11yIsOpen(entry.panel)));
+    btn.addEventListener('click', () => { a11yState.pending = { panelId, toggle: btn, at: Date.now() }; }, true);
+  });
+}
+
+function a11ySync(entry) {
+  const open = a11yIsOpen(entry.panel);
+  entry.toggles.forEach(t => t.setAttribute('aria-expanded', String(open)));
+  if (open === entry.open) return;
+  entry.open = open;
+  // Nur ein unmittelbar vorausgegangener Toggle-Klick darf den Fokus verschieben
+  const pending = a11yState.pending && Date.now() - a11yState.pending.at < 1000 ? a11yState.pending : null;
+  if (pending && pending.panelId === entry.panel.id) a11yState.pending = null;
+  if (open) {
+    entry.returnTo = pending && pending.panelId === entry.panel.id ? pending.toggle : document.activeElement;
+    a11yState.stack = a11yState.stack.filter(id => id !== entry.panel.id).concat(entry.panel.id);
+    if (pending && pending.panelId === entry.panel.id) entry.panel.focus({ preventScroll: true });
+  } else {
+    a11yState.stack = a11yState.stack.filter(id => id !== entry.panel.id);
+    const active = document.activeElement;
+    const focusLost = !active || active === document.body || entry.panel.contains(active);
+    const target = entry.returnTo;
+    entry.returnTo = null;
+    // offsetParent ist bei position:fixed immer null, daher getClientRects als Sichtbarkeitstest
+    if (focusLost && target && target.isConnected && target.getClientRects().length > 0) target.focus({ preventScroll: true });
+  }
+}
+
+function a11yClosePanel(entry) {
+  const closer = [...entry.closers].find(b => entry.panel.contains(b));
+  if (closer) closer.click();
+  else entry.panel.style.display = 'none';
+}
+
+function initA11yPanels() {
+  document.querySelectorAll('[id$="Panel"],[id$="Modal"],[id$="Dashboard"]').forEach(panel => {
+    const pos = getComputedStyle(panel).position;
+    if (pos === 'fixed' || panel.id.endsWith('Modal')) a11yBindPanel(panel);
+  });
+  a11yBindButtons();
+  if (a11yState.initialized) return;
+  a11yState.initialized = true;
+  // Spaeter erzeugte Toggle-Buttons (am body angehaengt) nachtraeglich verknuepfen
+  let scheduled = false;
+  new MutationObserver(() => {
+    if (scheduled) return;
+    scheduled = true;
+    setTimeout(() => { scheduled = false; a11yBindButtons(); }, 50);
+  }).observe(document.body, { childList: true });
+  document.addEventListener('keydown', e => {
+    if (e.key !== 'Escape' || e.defaultPrevented) return;
+    for (let i = a11yState.stack.length - 1; i >= 0; i--) {
+      const entry = a11yState.panels.get(a11yState.stack[i]);
+      if (entry && a11yIsOpen(entry.panel)) {
+        e.preventDefault();
+        a11yClosePanel(entry);
+        return;
+      }
+    }
+  });
+  window.__a11yReady = true;
+}
+
+window.addEventListener('load', () => setTimeout(initA11yPanels, 300));
+
+// ---------- Artwork-Galerie ----------
+// Herkunft je Bild: 'ki' nur mit Beleg in der Originaldatei (C2PA-Manifest, IPTC DigitalSourceType oder sichtbares
+// Wasserzeichen). Ohne Beleg steht "Herkunft nicht angegeben" - die Galerie behauptet nichts, was sie nicht weiss.
+// Die WebP-Dateien enthalten keine Metadaten der Quelle (EXIF, C2PA); KI-Bilder tragen XMP mit
+// Iptc4xmpExt:DigitalSourceType = trainedAlgorithmicMedia als maschinenlesbare Kennzeichnung.
+const GALLERY_ITEMS = [
+  { id: 'guestlist', title: 'Guestlist', w: 800, h: 524, origin: null,
+    alt: 'Pixel-Art: Ein Türsteher mit blauem Wolkenkopf, Terminal-Gesicht und Klemmbrett steht an der Absperrkordel; davor warten eine Flamme, ein Stein, ein Spross, ein violetter Würfel, ein Roter Panda und ein dunkler Roboter.',
+    text: 'Die Schlange vor dem Club, als Pixel-Art.' },
+  { id: 'cymatic-mandala', title: 'Cymatic Mandala', w: 1024, h: 975, origin: { generator: 'Google AI', evidence: 'IPTC DigitalSourceType trainedAlgorithmicMedia, "Made with Google AI"' },
+    alt: 'Kymatisches Mandala: ein goldenes Sterngitter aus Dreiecken im Zentrum, umhüllt von blau-orangen Wellenschleiern; links und rechts läuft eine Audio-Wellenform hinein.',
+    text: 'Schwingung wird Geometrie: Cymatic als Visual für audioreaktive Sets.' },
+  { id: 'zuerich-klubs-zvv', title: 'Zürich Klubs per ZVV', w: 1254, h: 1254, origin: null,
+    alt: 'Stilisierte Netzkarte „Zürich Klubs per ZVV“: farbige S-Bahn-Linien verbinden Klubs wie Hive, Supermarket, Club Bellevue, Kanzlei, Rote Fabrik und Dynamo mit Bahnhöfen wie Hardbrücke, Zürich HB, Bellevue, Oerlikon und Wollishofen; die Farbe zeigt den Stil (House und Deep House, Techno und Electro, Live, Bar und Lounge, Trance und Progressive).',
+    text: 'Kreative Nachtleben-Karte, keine offizielle ZVV-Karte: Linien und Lagen sind nicht verbindlich.' },
+  { id: 'platine-neon', title: 'Neon Circuit', w: 1600, h: 378, origin: { generator: 'Google Gemini', evidence: 'sichtbares Gemini-Wasserzeichen' },
+    alt: 'Nahaufnahme einer Platine: Leiterbahnen leuchten in Pink, Blau, Grün und Gelb, dazwischen orange glühende Lötpunkte.',
+    text: 'Banner für Technik und Signalfluss.' },
+  { id: 'cymatic-quantum-states', title: 'Cymatic Quantum States', w: 1365, h: 768, origin: { generator: 'Google Generative AI', evidence: 'C2PA-Manifest von Google, SynthID' },
+    alt: 'Tafel „Cymatic Quantum States“ mit acht Feldern CQS-09 bis CQS-16: Echo Super-Position, Granular Tentacle, Harmonic Merge, Decay Conflation, Recursive Glitch, Wave-Form Synthesis, Spatial Entropic Loop und Rhythm-Field Collapse, jeweils mit Visual und Wellenform.',
+    text: 'Acht Zustände für die Visual-Engine, je mit Klangbild.' },
+  { id: 'jesse-jay-mosaik', title: 'Space Night 97,5 MHz', w: 1600, h: 900, origin: { generator: 'OpenAI gpt-image', evidence: 'C2PA-Manifest von OpenAI' },
+    alt: 'DJ Jesse Jay als Figur aus Spiegelmosaik mit Kopfhörern und Brille zwischen Flightcases: links ein Funkgerät „LoRa Core TX-97.5 MHz“ und die Platte „Space Night 97,5 MHz“, rechts ein DJ-Pult mit „On Air 97,5 MHz Blue Dimension“ und Equalizer; überall das JJ-Logo.',
+    text: 'Blue Dimension auf Radio LoRa, Zürich Underground seit 1997.' },
+  { id: 'collage-schnittstelle', title: 'Schnittstelle', w: 1376, h: 768, origin: null,
+    alt: 'Collage im Rasterdruck: links Server, Platinen und ein Netzwerkgraph, in der Mitte ein leuchtender Steckverbinder, rechts Mikroskope, ein Roboterarm, ein Laborgerät und eine Kamera.',
+    text: 'Daten treffen auf Geräte: Computer Vision und Hardware-Anbindung.' },
+  { id: 'twodivision-logo', title: 'designed by TwoDivision &@®t', w: 1600, h: 533, origin: { generator: 'OpenAI gpt-image', evidence: 'C2PA-Manifest von OpenAI' },
+    alt: 'Schriftzug „designed by TwoDivision &@®t“: „TwoDivision“ in Silberlettern, die Zeichen &, @, ® und t in Gold, auf dunkelblauem Raster mit Lichtpunkten.',
+    text: 'Design-Signatur.' }
+];
+
+function galleryOriginHtml(it) {
+  return it.origin
+    ? `<span class="ai-badge" title="${collabEsc(AI_NOTICE)}">KI-generiert</span> <span>${collabEsc(it.origin.generator)} · Beleg: ${collabEsc(it.origin.evidence)}</span>`
+    : '<span class="gal-src">Herkunft nicht angegeben</span>';
+}
+
+function renderGallery() {
+  const grid = document.getElementById('galleryGrid');
+  if (!grid) return;
+  grid.innerHTML = GALLERY_ITEMS.map((it, i) => `<figure class="gal-item" data-gallery-id="${it.id}" data-ai-generated="${it.origin ? 'true' : 'unknown'}">
+      <img src="assets/galerie/${it.id}-640.webp" srcset="assets/galerie/${it.id}-640.webp 640w, assets/galerie/${it.id}.webp ${it.w}w" sizes="(max-width: 700px) 94vw, 320px"
+        width="${it.w}" height="${it.h}" loading="lazy" decoding="async"${it.w / it.h > 2 ? ' class="gal-wide"' : ''} alt="${collabEsc(it.alt)}" data-gallery-index="${i}">
+      <figcaption><span class="gal-title">${collabEsc(it.title)}</span><span>${collabEsc(it.text)}</span>
+        <span class="gal-row">${galleryOriginHtml(it)}<button type="button" class="gal-open" data-gallery-index="${i}" aria-haspopup="dialog" aria-label="Grossansicht: ${collabEsc(it.title)}">Grossansicht</button></span></figcaption>
+    </figure>`).join('');
+}
+
+let galleryIndex = 0, galleryOpener = null;
+function galleryShow(i) {
+  const n = GALLERY_ITEMS.length, it = GALLERY_ITEMS[((i % n) + n) % n];
+  galleryIndex = GALLERY_ITEMS.indexOf(it);
+  const img = document.getElementById('galleryDialogImg');
+  img.src = `assets/galerie/${it.id}.webp`; img.alt = it.alt; img.width = it.w; img.height = it.h;
+  document.getElementById('galleryDialogTitle').textContent = `${it.title} (${galleryIndex + 1} von ${n})`;
+  document.getElementById('galleryDialogText').innerHTML = `<p style="margin:0 0 6px">${collabEsc(it.text)}</p><p style="margin:0">${galleryOriginHtml(it)}</p>`;
+}
+function galleryOpen(i, opener) {
+  const dlg = document.getElementById('galleryDialog');
+  galleryOpener = opener || document.activeElement;
+  galleryShow(i);
+  if (!dlg.open) dlg.showModal();
+  document.getElementById('galleryClose').focus();
+}
+function initGallery() {
+  renderGallery();
+  const grid = document.getElementById('galleryGrid'), dlg = document.getElementById('galleryDialog');
+  if (!grid || !dlg) return;
+  grid.addEventListener('click', e => {
+    const t = e.target.closest('[data-gallery-index]');
+    if (t) galleryOpen(+t.dataset.galleryIndex, t.tagName === 'BUTTON' ? t : t.closest('figure').querySelector('.gal-open'));
+  });
+  document.getElementById('galleryPrev').addEventListener('click', () => galleryShow(galleryIndex - 1));
+  document.getElementById('galleryNext').addEventListener('click', () => galleryShow(galleryIndex + 1));
+  document.getElementById('galleryClose').addEventListener('click', () => dlg.close());
+  dlg.addEventListener('keydown', e => {
+    if (e.key === 'ArrowLeft') { e.preventDefault(); galleryShow(galleryIndex - 1); }
+    else if (e.key === 'ArrowRight') { e.preventDefault(); galleryShow(galleryIndex + 1); }
+  });
+  // Klick auf den Hintergrund schliesst; danach Fokus zurueck auf die ausloesende Schaltflaeche
+  dlg.addEventListener('click', e => { if (e.target === dlg) dlg.close(); });
+  dlg.addEventListener('close', () => { if (galleryOpener && galleryOpener.isConnected) galleryOpener.focus(); galleryOpener = null; });
+}
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', initGallery); else initGallery();
+
 // Initialize toggle buttons
 document.addEventListener('DOMContentLoaded', () => {
+  initPrivacyPanel();
   initWavetables();
   initAutomationTimeline();
   initPhase30Distribution();
@@ -16464,6 +17887,7 @@ document.addEventListener('DOMContentLoaded', () => {
   initPhase31Performance();
   initPhase32Analytics();
   initPhase33Collaboration();
+  initPhase41Collaboration();
   initPhase34Setlist();
 
   // Distribution toggle button (Phase 30.3)
@@ -16656,11 +18080,11 @@ document.addEventListener('DOMContentLoaded', () => {
   const collaborationToggleBtn = document.createElement('button');
   collaborationToggleBtn.id = 'phase33CollaborationToggleBtn';
   collaborationToggleBtn.textContent = '👥';
-  collaborationToggleBtn.title = 'Collaboration & Multi-User Workspaces (Phase 33)';
+  collaborationToggleBtn.title = 'Kollaboration: Live-Raum ueber Tabs (Phase 41)';
   collaborationToggleBtn.style.cssText = `
     position: fixed;
     bottom: 380px;
-    right: 20px;
+    right: 80px; /* Phase 45: lag exakt auf dem Scheduling-Toggle */
     width: 50px;
     height: 50px;
     border-radius: 50%;
@@ -16733,7 +18157,7 @@ document.addEventListener('DOMContentLoaded', () => {
   visualsToggleBtn.id = 'phase43VisualsToggleBtn';
   visualsToggleBtn.textContent = '📡';
   visualsToggleBtn.title = 'Live-Visuals-Bridge: OSC fuer TouchDesigner und Resolume (Phase 43)';
-  visualsToggleBtn.style.cssText = 'position:fixed;bottom:560px;right:20px;width:50px;height:50px;border-radius:50%;background:linear-gradient(135deg,rgba(255,51,170,0.2),rgba(255,51,170,0.1));border:2px solid rgba(255,51,170,0.8);color:#ff33aa;font-size:22px;cursor:pointer;z-index:10000;box-shadow:0 0 20px rgba(255,51,170,0.2)';
+  visualsToggleBtn.style.cssText = 'position:fixed;bottom:440px;right:80px;width:50px;height:50px;border-radius:50%;background:linear-gradient(135deg,rgba(255,51,170,0.2),rgba(255,51,170,0.1));border:2px solid rgba(255,51,170,0.8);color:#ff33aa;font-size:22px;cursor:pointer;z-index:10000;box-shadow:0 0 20px rgba(255,51,170,0.2)';
   visualsToggleBtn.onclick = () => { const p = document.getElementById('phase43VisualsPanel'); p.style.display = p.style.display === 'none' ? 'block' : 'none'; visualsRender(); };
   document.body.appendChild(visualsToggleBtn);
   initPhase43Visuals();
@@ -17110,8 +18534,8 @@ document.addEventListener('DOMContentLoaded', () => {
   };
   crossStemToggleBtn.style.cssText = `
     position: fixed;
-    bottom: 320px;
-    left: 20px;
+    bottom: 380px;
+    left: 80px; /* Phase 45: lag exakt auf dem KI-Mix-Toggle */
     width: 50px;
     height: 50px;
     border-radius: 50%;
@@ -17236,7 +18660,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   <div style="margin:12px 0;padding:10px;background:rgba(0,255,200,0.1);border-radius:6px;border-left:3px solid #00ffc8">
     <label style="display:block;margin-bottom:8px;color:#fff;font-size:0.9em">From Stem:</label>
-    <select id="sendFromStem" style="width:100%;padding:6px;background:rgba(0,0,0,0.3);border:1px solid #00ffc8;color:#fff;border-radius:4px;font-size:0.9em">
+    <select id="sendFromStem" aria-label="Send-Quelle (Stem)" style="width:100%;padding:6px;background:rgba(0,0,0,0.3);border:1px solid #00ffc8;color:#fff;border-radius:4px;font-size:0.9em">
       <option value="vocals">Vocals</option>
       <option value="drums">Drums</option>
       <option value="bass">Bass</option>
@@ -17246,7 +18670,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   <div style="margin:12px 0;padding:10px;background:rgba(0,255,200,0.1);border-radius:6px;border-left:3px solid #00ffc8">
     <label style="display:block;margin-bottom:8px;color:#fff;font-size:0.9em">To Effect:</label>
-    <select id="sendToEffect" style="width:100%;padding:6px;background:rgba(0,0,0,0.3);border:1px solid #00ffc8;color:#fff;border-radius:4px;font-size:0.9em">
+    <select id="sendToEffect" aria-label="Send-Ziel (Effekt)" style="width:100%;padding:6px;background:rgba(0,0,0,0.3);border:1px solid #00ffc8;color:#fff;border-radius:4px;font-size:0.9em">
       <option value="reverbWet">Reverb Wet</option>
       <option value="delayFeedback">Delay Feedback</option>
       <option value="filterCutoff">Filter Cutoff</option>
@@ -17256,7 +18680,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   <div style="margin:12px 0;padding:10px;background:rgba(0,255,200,0.1);border-radius:6px;border-left:3px solid #00ffc8">
     <label style="display:block;margin-bottom:8px;color:#fff;font-size:0.9em">Send Level: <span id="sendGainValue" style="color:#00ffc8">0.50</span></label>
-    <input type="range" id="sendGainSlider" min="0" max="1" step="0.01" value="0.5" style="width:100%;cursor:pointer">
+    <input type="range" id="sendGainSlider" aria-label="Send-Pegel" min="0" max="1" step="0.01" value="0.5" style="width:100%;cursor:pointer">
   </div>
 
   <button id="createRouteBtn" style="width:100%;padding:8px;margin:12px 0;background:linear-gradient(135deg,rgba(0,255,200,0.2),rgba(0,255,200,0.1));border:1px solid #00ffc8;color:#00ffc8;border-radius:6px;cursor:pointer;font-weight:bold;font-size:0.9em">+ Create Route</button>
@@ -17269,12 +18693,12 @@ document.addEventListener('DOMContentLoaded', () => {
     <label style="display:block;margin-bottom:8px;color:#fff;font-size:0.9em">
       Threshold: <span id="sidechainThreshValue" style="color:#aaff00">-30 dB</span>
     </label>
-    <input type="range" id="sidechainThreshold" min="-60" max="0" step="1" value="-30" style="width:100%;cursor:pointer">
+    <input type="range" id="sidechainThreshold" aria-label="Sidechain-Threshold (dB)" min="-60" max="0" step="1" value="-30" style="width:100%;cursor:pointer">
 
     <label style="display:block;margin-top:12px;margin-bottom:8px;color:#fff;font-size:0.9em">
       Ratio: <span id="sidechainRatioValue" style="color:#aaff00">4.0x</span>
     </label>
-    <input type="range" id="sidechainRatio" min="1" max="8" step="0.1" value="4" style="width:100%;cursor:pointer">
+    <input type="range" id="sidechainRatio" aria-label="Sidechain-Ratio" min="1" max="8" step="0.1" value="4" style="width:100%;cursor:pointer">
   </div>
 
   <div style="margin:12px 0;padding:10px;background:rgba(170,255,0,0.1);border-radius:6px;border-left:3px solid #aaff00">

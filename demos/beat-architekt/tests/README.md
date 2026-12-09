@@ -1,6 +1,6 @@
 # Beat Architekt: Abnahmetests
 
-Browser-Tests (Playwright, Chromium) fuer die Demo unter `demos/beat-architekt/`. Sie pruefen gemessene Werte, nicht nur, ob Funktionen existieren: Lautheit gegen EBU Tech 3341, True Peak, Limiter, Recorder, Crossfade, KI-Mix jede exportierte Datei mit ffprobe/ffmpeg und das Release-Paket mit xmllint gegen das DDEX-ERN-4.3-Schema.
+Browser-Tests (Playwright, Chromium) fuer die Demo unter `demos/beat-architekt/`. Sie pruefen gemessene Werte, nicht nur, ob Funktionen existieren: Lautheit gegen EBU Tech 3341, True Peak, Limiter, Recorder, Crossfade, KI-Mix jede exportierte Datei mit ffprobe/ffmpeg und das Release-Paket mit xmllint gegen das DDEX-ERN-4.3-Schema sowie Datenschutz, KI-Kennzeichnung und Barrierefreiheit mit axe-core.
 
 ## Ausfuehren
 
@@ -15,6 +15,8 @@ npx playwright test specs/07-delivery-encoder.spec.js   # einzelne Spec
 Voraussetzungen: Node 20 oder neuer, fuer `07-delivery-encoder` zusaetzlich `ffmpeg` und `ffprobe` im PATH. Fehlt ffmpeg lokal, wird diese Spec uebersprungen; in CI (`CI=true`) ist es Pflicht. Der MP3-Test laedt lamejs von jsDelivr und braucht dafuer Netzzugang.
 
 `09-release-package` braucht fuer die Paket-Tests zusaetzlich `xmllint` (Paket `libxml2-utils`) und `python3`. Das ERN-4.3-Schema und die Allowed-Value-Sets laedt der Test zur Laufzeit von ddex.net und legt sie unter `$TMPDIR/beat-architekt-ddex-ern43` ab; sie liegen bewusst nicht im Repository, weil die DDEX-Standards unter eigener Lizenz stehen.
+
+`15-ipfs-delivery` startet einen echten Kubo-Knoten (IPFS). `kubo.js` laedt dafuer Kubo v0.32.1 von den GitHub-Releases, prueft die SHA-512 gegen den Wert in der Datei und entpackt nach `tests/.cache/` (nicht im Repository). Mit `KUBO_BIN=/pfad/zu/ipfs` laesst sich ein vorhandenes Programm verwenden. Ohne Netz wird die Spec lokal uebersprungen; in CI ist sie Pflicht.
 
 Der Testserver (`serve.js`) liefert das Demo-Verzeichnis auf `http://127.0.0.1:8090/` aus. Der Port laesst sich mit `BA_TEST_PORT` aendern; ein bereits laufender Server wird lokal wiederverwendet.
 
@@ -33,7 +35,11 @@ Der Testserver (`serve.js`) liefert das Demo-Verzeichnis auf `http://127.0.0.1:8
 | `09-release-package` | ISRC, UPC/EAN-Pruefziffer, Cover (Groesse, Seitenverhaeltnis, Farbmodell), Pruefliste, ZIP mit CRC-32, SHA-256, ERN-4.3-Schema-Pruefung mit xmllint, Lautheit mit ffmpeg nachgemessen, Resampling 44,1 auf 48 kHz |
 | `10-analytics` | kein `Math.random` im Analytics-Code, leerer Zustand ohne Import, Beispiel-CSV mit unabhaengig berechneten Kennzahlen, deutsches CSV-Format, abgelehnte Zeilen, Duplikat-Schutz, Bericht-Export |
 | `11-performance` | eine `updatePerformanceMetrics`, kuenstliche Worklet-Last gegen Referenz im Haupt-Thread, UI-Last ohne Einfluss auf die Audio-Last, Long Tasks, Dropout-Zaehler, Sondenlogik mit simulierter Uhr (FIFO-Modell, 1/2/4/8 Quanten je Callback) |
+| `12-collab` | Dokument unabhaengig von Reihenfolge und Wiederholung (Eigenschaftstest, Gleichstaende), Rollen je Operation ueber die referenzierte Vergabe (keine nachtraegliche Freigabe durch spaetere Befoerderung), zwei und drei echte Tabs: Beitritt, Praesenz, Viewer-Sperre auch gegen direkt gesendete Operationen, gleichzeitige Bearbeitung desselben Steps, Raumzustand fuer spaet Beitretende nach Herabstufung, Tempo und Swing im laufenden Sequencer des Empfaengers, KI-Herkunft des Patterns im Raum (Beitritt, Bearbeitung, Validierung), gleichzeitige Herabstufung und Rollenvergabe konvergieren, Rueckkehr aus dem Back-Forward-Cache (auch fuer Wartende), Undo nimmt nur eigene Aenderungen zurueck, dupliziertes Tab mit eigener Client-ID |
 | `14-visuals-bridge` | OSC-Kodierung gegen eigenen Decoder, Token- und Origin-Pruefung der Bridge, Browser bis OSC-Empfaenger: Kick-Onsets, Beat-Ticks, Baender, Lautheit, Ausgabe-Latenz, Latenz unter 20 ms auch bei blockiertem Haupt-Thread, falsches Token |
+| `15-ipfs-delivery` | CID des Pakets und jeder Datei gleich der von Kubo (dag-pb-Baum), Veroeffentlichen ueber den Auslieferungs-Proxy, Rueckweg ueber das Gateway mit gleicher SHA-256, Range, Pin, Manifest ohne Zugangsdaten; erkannte Abweichungen (andere CID, kein Pin, gekipptes Bit, falsches Passwort/Token, http ohne TLS); Proxy: nur freigegebene Wege, erzwungene Parameter, CORS, Groessenlimit, Sperre nach Fehlversuchen, Startpruefung der Konfiguration; Portscan von der externen Adresse (Kubo-API geschlossen, Proxy offen) |
+| `16-compliance-a11y` | Datenverzeichnis vollstaendig (statisch und Laufzeit), JSON-Datenexport mit Schwaerzung und Opt-in, zweistufige Loeschung inkl. IndexedDB und Loeschnachweis, KI-Kennzeichnung in Grid, Bibliothek, JSON, MIDI, Rekordbox-XML, Remix, Mix-Snapshot und M3U8, axe-core auf Seite und allen Panels, Tastaturbedienung mit Fokus-Rueckgabe, verdeckte Toggles |
+| `17-galerie` | Artwork-Galerie: WebP-Dateien ohne EXIF und C2PA der Quelle, Groessen wie angegeben, XMP-KI-Kennzeichnung genau bei belegter Herkunft, sichtbare Herkunft je Bild, Alt-Texte, Grossansicht per Tastatur (Pfeiltasten, Escape, Fokus-Rueckgabe), axe-core |
 
 Jeder Test schlaegt zusaetzlich fehl, wenn auf der Seite unerwartete Fehler oder Konsolenfehler auftreten (Fixture `app` in `helpers.js`). Erwartete Fehler meldet ein Test ausdruecklich mit `app.allowErrors(/.../)`.
 
