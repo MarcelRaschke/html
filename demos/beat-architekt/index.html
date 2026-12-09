@@ -13325,10 +13325,46 @@ function toggleVideoExportVisualizer(analyzer) {
 
 <!-- Phase 34: Setlist Intelligence Panel -->
 <div id="phase34SetlistPanel" style="position:fixed;bottom:200px;right:80px;width:460px;background:var(--bg-card);border:1px solid rgba(0,170,255,0.35);border-radius:12px;padding:16px;box-shadow:0 20px 60px rgba(0,0,0,0.5);z-index:901;max-height:calc(100vh - 220px);overflow-y:auto;display:none">
-  <div style="font-size:13px;font-weight:700;color:rgba(0,170,255,1);margin-bottom:10px">🎧 Phase 34: Setlist Intelligence &amp; Rekordbox Bridge</div>
+  <div style="font-size:13px;font-weight:700;color:rgba(0,170,255,1);margin-bottom:10px">🎧 Setlist Intelligence &amp; Rekordbox Bridge (Phase 34 / 42)</div>
 
   <div style="font-size:9px;padding:6px 10px;margin-bottom:12px;border:1px solid rgba(255,200,0,0.4);border-radius:6px;color:rgba(255,210,90,1);background:rgba(255,200,0,0.07)">
     ⚖️ KI-generierter Inhalt — Transparenz gemäss EU AI Act Art. 50 · Generator: Beat Architekt KI-Setlist-Kurator (heuristic-camelot-v1)
+  </div>
+
+  <!-- Phase 42: Bibliothek aus Analyse und Rekordbox -->
+  <div style="margin-bottom:12px;padding:10px;border:1px solid rgba(0,170,255,0.3);border-radius:8px;background:rgba(0,170,255,0.05)">
+    <div style="font-size:11px;font-weight:600;color:rgba(0,190,255,1);margin-bottom:6px">Bibliothek (Phase 42: gemessen statt hinterlegt)</div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:6px">
+      <div><label for="trackAnalysisInput" style="font-size:9px;color:var(--text-secondary);text-transform:uppercase">Audiodateien analysieren</label>
+        <input type="file" id="trackAnalysisInput" accept="audio/*,.wav,.aiff,.aif,.mp3,.m4a,.flac,.ogg,.opus" multiple style="width:100%;font-size:9px" onchange="analyzeTrackFiles(this.files).then(() => { this.value = ''; })"></div>
+      <div><label for="trackBpmRange" style="font-size:9px;color:var(--text-secondary);text-transform:uppercase">BPM-Bereich</label>
+        <select id="trackBpmRange" style="width:100%;padding:6px;background:var(--bg-input);border:1px solid var(--border);color:var(--text);border-radius:4px;font-size:10px">
+          <option value="88-175" selected>88–175 (House, Techno, DnB)</option><option value="78-155">78–155 (Hip-Hop, Downtempo)</option>
+          <option value="68-135">68–135</option><option value="98-195">98–195 (Hardcore)</option>
+        </select></div>
+      <div><label for="rekordboxInput" style="font-size:9px;color:var(--text-secondary);text-transform:uppercase">Rekordbox-XML importieren</label>
+        <input type="file" id="rekordboxInput" accept=".xml,application/xml,text/xml" style="width:100%;font-size:9px" onchange="importRekordboxXml(this.files[0]).then(() => { this.value = ''; })"></div>
+      <div style="display:flex;flex-direction:column;justify-content:flex-end;gap:4px">
+        <label style="font-size:9px;color:var(--text-secondary)"><input type="checkbox" id="rbOverwrite"> vorhandene BPM/Tonart ueberschreiben</label>
+        <button id="rekordboxExportBtn" onclick="exportRekordboxXml()" style="padding:6px;background:rgba(0,170,255,0.15);border:1px solid rgba(0,170,255,0.5);color:rgba(0,190,255,1);border-radius:4px;cursor:pointer;font-size:10px;font-weight:600">Rekordbox-XML exportieren</button>
+      </div>
+    </div>
+    <div style="margin-bottom:6px"><label for="rbMusicFolder" style="font-size:9px;color:var(--text-secondary);text-transform:uppercase">Musikordner fuer den XML-Export (absoluter Pfad)</label>
+      <input type="text" id="rbMusicFolder" placeholder="/Users/dj/Music oder C:\Music" autocomplete="off" spellcheck="false" aria-describedby="rbMusicFolderHint" style="width:100%;padding:6px;background:var(--bg-input);border:1px solid var(--border);color:var(--text);border-radius:4px;font-size:10px;box-sizing:border-box">
+      <div id="rbMusicFolderHint" style="font-size:8px;color:var(--text-secondary);margin-top:2px">Der Browser kennt nur den Dateinamen. Ordner + Dateiname ergeben die Location, unter der Rekordbox die Audiodatei sucht. Wird nicht gespeichert.</div></div>
+    <div id="rekordboxStatus" role="status" style="font-size:9px;color:var(--text-secondary);margin-bottom:4px"></div>
+    <div style="max-height:150px;overflow-y:auto;border:1px solid var(--border);border-radius:6px">
+      <table style="width:100%;border-collapse:collapse;font-size:10px;color:var(--text)">
+        <thead><tr style="background:rgba(0,170,255,0.08);font-size:9px;text-transform:uppercase;color:var(--text-secondary)"><th style="padding:4px 6px;text-align:left">Track</th><th style="padding:4px 6px">BPM</th><th style="padding:4px 6px">Key</th><th style="padding:4px 6px;text-align:left">Status</th></tr></thead>
+        <tbody id="trackLibraryBody"><tr><td colspan="4" style="padding:8px;color:var(--text-secondary)">Noch keine Tracks. Audiodateien analysieren oder Rekordbox-XML importieren.</td></tr></tbody>
+      </table>
+    </div>
+    <div style="display:flex;gap:8px;align-items:center;margin-top:6px">
+      <label for="setlistPoolSelect" style="font-size:9px;color:var(--text-secondary);text-transform:uppercase">Pool fuer den Kurator</label>
+      <select id="setlistPoolSelect" onchange="setSetlistPool(this.value)" style="padding:6px;background:var(--bg-input);border:1px solid var(--border);color:var(--text);border-radius:4px;font-size:10px"><option value="beispiel" selected>Beispiel (fiktiv)</option><option value="bibliothek">Meine Bibliothek</option></select>
+      <span id="setlistPoolNote" style="font-size:9px;color:var(--text-secondary)">Beispiel-Pool: 20 fiktive Tracks mit hinterlegten Werten</span>
+    </div>
+    <div style="font-size:8px;color:var(--text-secondary);margin-top:4px">Analyse im Browser (Worker): Tempo aus Onset-Funktion und Autokorrelation, Tonart aus Chroma und Tonartprofilen. Dateien verlassen den Rechner nicht. Vorhandene Beatgrids und Cues in der XML bleiben unveraendert.</div>
   </div>
 
   <!-- Curator controls -->
@@ -17322,6 +17358,10 @@ let setlistState = {
     { id: 'trk20', title: 'Carousel 97.5',      artist: 'Tram 13',         bpm: 126, key: '9B',  energy: 7, duration: 329 }
   ],
   currentSetlist: [],
+  // Phase 42: Bibliothek aus analysierten Audiodateien und Rekordbox-XML; trackPool oben ist ein fiktives Beispiel
+  library: [],
+  rekordbox: null,
+  poolSource: 'beispiel',
   vibe: 'progressive',
   energyProfile: 'peak-time',
   targetLength: 8,
@@ -17330,12 +17370,673 @@ let setlistState = {
     enabled: true,
     generator: AI_SYSTEMS.setlist.generator,
     method: AI_SYSTEMS.setlist.method,
+    // Phase 42: Herkunft der BPM- und Tonartwerte, auf die sich die Auswahl stuetzt
+    valueSource: 'Analyse onset-acf-v1 / chroma-as-v1 oder Rekordbox-XML',
     notice: AI_NOTICE,
     timestamp: null
   },
   widgetInterval: null,
   isInitialized: false
 };
+
+// === PHASE 42: TRACK-ANALYSE (BPM, BEATGRID, TONART) ===
+// Reine Funktionen ohne DOM; laufen im Worker (per toString uebertragen) und im Haupt-Thread als Rueckfall.
+
+const TA_RATE = 11025;
+
+// Mono-Mix und Abtastratenwandlung auf 11'025 Hz (Tiefpass-FIR mit Kaiser-aehnlichem Fenster, dann Interpolation)
+function taPrepare(channels, sampleRate) {
+  const n = channels[0].length, mono = new Float32Array(n);
+  for (const ch of channels) for (let i = 0; i < n; i++) mono[i] += ch[i] / channels.length;
+  if (sampleRate === TA_RATE) return mono;
+  const ratio = sampleRate / TA_RATE, taps = 63, fc = 0.45 / ratio, half = (taps - 1) / 2, h = new Float32Array(taps);
+  let hs = 0;
+  for (let i = 0; i < taps; i++) {
+    const x = i - half, s = x === 0 ? 2 * fc : Math.sin(2 * Math.PI * fc * x) / (Math.PI * x);
+    const w = 0.42 - 0.5 * Math.cos(2 * Math.PI * i / (taps - 1)) + 0.08 * Math.cos(4 * Math.PI * i / (taps - 1));
+    h[i] = s * w; hs += h[i];
+  }
+  for (let i = 0; i < taps; i++) h[i] /= hs;
+  const outLen = Math.floor(n / ratio), out = new Float32Array(outLen);
+  const filt = j => { let acc = 0; for (let k = 0; k < taps; k++) { const idx = j - half + k; if (idx >= 0 && idx < n) acc += mono[idx] * h[k]; } return acc; };
+  for (let i = 0; i < outLen; i++) {
+    const pos = i * ratio, j = Math.floor(pos), f = pos - j;
+    out[i] = f === 0 ? filt(j) : filt(j) * (1 - f) + filt(j + 1) * f;
+  }
+  return out;
+}
+
+// Reelle FFT ueber komplexe Radix-2-FFT; liefert Betragsspektrum (N/2+1)
+function taFFTMag(frame, N, cache) {
+  if (!cache.cos || cache.N !== N) {
+    cache.N = N; cache.cos = new Float32Array(N / 2); cache.sin = new Float32Array(N / 2); cache.rev = new Uint32Array(N);
+    for (let i = 0; i < N / 2; i++) { cache.cos[i] = Math.cos(2 * Math.PI * i / N); cache.sin[i] = -Math.sin(2 * Math.PI * i / N); }
+    const bits = Math.log2(N);
+    for (let i = 0; i < N; i++) { let r = 0; for (let b = 0; b < bits; b++) r |= ((i >> b) & 1) << (bits - 1 - b); cache.rev[i] = r; }
+    cache.re = new Float32Array(N); cache.im = new Float32Array(N); cache.mag = new Float32Array(N / 2 + 1);
+  }
+  const re = cache.re, im = cache.im;
+  for (let i = 0; i < N; i++) { re[cache.rev[i]] = frame[i]; im[cache.rev[i]] = 0; }
+  for (let size = 2; size <= N; size <<= 1) {
+    const halfSize = size >> 1, step = N / size;
+    for (let i = 0; i < N; i += size) for (let j = 0, k = 0; j < halfSize; j++, k += step) {
+      const tr = re[i + j + halfSize] * cache.cos[k] - im[i + j + halfSize] * cache.sin[k];
+      const ti = re[i + j + halfSize] * cache.sin[k] + im[i + j + halfSize] * cache.cos[k];
+      re[i + j + halfSize] = re[i + j] - tr; im[i + j + halfSize] = im[i + j] - ti;
+      re[i + j] += tr; im[i + j] += ti;
+    }
+  }
+  const mag = cache.mag;
+  for (let i = 0; i <= N / 2; i++) mag[i] = Math.hypot(re[i], im[i]);
+  return mag;
+}
+
+function taHann(N) { const w = new Float32Array(N); for (let i = 0; i < N; i++) w[i] = 0.5 - 0.5 * Math.cos(2 * Math.PI * i / N); return w; }
+
+// Onset-Funktion: spektraler Fluss auf log-komprimiertem Betrag, lokal mittelwertbereinigt
+function taOnsetEnvelope(x, sr) {
+  const N = 1024, H = 128, win = taHann(N), cache = {}, frame = new Float32Array(N);
+  const frames = Math.max(0, Math.floor((x.length - N) / H) + 1), env = new Float32Array(frames);
+  const envLow = new Float32Array(frames), envMid = new Float32Array(frames);
+  const kLow = Math.round(160 * N / sr), kMid = Math.round(2000 * N / sr);
+  let prev = null;
+  for (let f = 0; f < frames; f++) {
+    const off = f * H;
+    for (let i = 0; i < N; i++) frame[i] = x[off + i] * win[i];
+    const mag = taFFTMag(frame, N, cache), cur = new Float32Array(mag.length);
+    for (let i = 0; i < mag.length; i++) cur[i] = Math.log1p(100 * mag[i]);
+    if (prev) {
+      let s = 0, lo = 0, mi = 0;
+      for (let i = 1; i < cur.length; i++) { const d = cur[i] - prev[i]; if (d > 0) { s += d; if (i < kLow) lo += d; else if (i < kMid) mi += d; } }
+      env[f] = s; envLow[f] = lo; envMid[f] = mi;
+    }
+    prev = cur;
+  }
+  // gleitenden Mittelwert (ca. 0,5 s) abziehen, Halbwellen-Gleichrichtung, normieren
+  const fps = sr / H, w = Math.round(fps * 0.25);
+  const clean = e => {
+    const out = new Float32Array(frames), cs = new Float64Array(frames + 1);
+    for (let i = 0; i < frames; i++) cs[i + 1] = cs[i] + e[i];
+    let mx = 0;
+    for (let i = 0; i < frames; i++) { const a = Math.max(0, i - w), b = Math.min(frames, i + w + 1); out[i] = Math.max(0, e[i] - (cs[b] - cs[a]) / (b - a)); if (out[i] > mx) mx = out[i]; }
+    if (mx > 0) for (let i = 0; i < frames; i++) out[i] /= mx;
+    return out;
+  };
+  return { env: clean(env), low: clean(envLow), mid: clean(envMid), fps, hop: H, frameLen: N };
+}
+
+// Autokorrelation mit gebrochener Verzoegerung (lineare Interpolation)
+function taAcfAt(env, lag) {
+  const i0 = Math.floor(lag), f = lag - i0, n = env.length;
+  let s = 0;
+  for (let i = 0; i + i0 + 1 < n; i++) s += env[i] * (env[i + i0] * (1 - f) + env[i + i0 + 1] * f);
+  return s / (n - i0);
+}
+
+// Tempo: Kammbewertung ueber mehrere Schlaege, Oktavwahl mit schwacher Vorliebe um 120 BPM, Feinabgleich
+function taEstimateTempo(env, fps, opts = {}) {
+  const min = opts.minBpm || 70, max = opts.maxBpm || 190;
+  const score = (bpm, beats) => {
+    const lag = 60 * fps / bpm; let s = 0;
+    for (let k = 1; k <= beats; k++) { const l = k * lag; if (l >= env.length - 2) break; s += taAcfAt(env, l); }
+    return s;
+  };
+  // BPM-Bereich wie in Rekordbox: genau eine Oktave, damit halbes/doppeltes Tempo eindeutig gefaltet wird
+  const range = opts.bpmRange || [88, 175];
+  const fold = bpm => { while (bpm < range[0] - 0.25) bpm *= 2; while (bpm > range[1] + 0.25) bpm /= 2; return bpm; };
+  const coarse = [];
+  for (let bpm = 60; bpm <= 200; bpm += 0.5) coarse.push({ bpm, s: score(bpm, 8) });
+  // nur echte Spitzen mit positiver Bewertung: bei Stille (alle Werte 0) oder flachem Verlauf gibt es kein Tempo
+  const peaks = coarse.filter((c, i) => i > 0 && i < coarse.length - 1 && Number.isFinite(c.s) && c.s > 0 &&
+    c.s >= coarse[i - 1].s && c.s >= coarse[i + 1].s && (c.s > coarse[i - 1].s || c.s > coarse[i + 1].s));
+  if (!peaks.length) return null;
+  // bester Kandidat mit schwacher Vorliebe um 125 BPM, danach nur die Oktave in den Bereich falten
+  const prior = bpm => Math.exp(-0.5 * Math.pow(Math.log2(bpm / 125) / 1.0, 2));
+  for (const p of peaks) p.w = p.s * prior(p.bpm);
+  peaks.sort((a, b) => b.w - a.w);
+  if (!(peaks[0].w > 0) || !Number.isFinite(peaks[0].w)) return null;
+  const peaksOut = peaks.map(p => ({ ...p, bpm: fold(p.bpm) }));
+  let best = { bpm: fold(peaks[0].bpm), w: peaks[0].w };
+  // Feinabgleich auf 0,01 BPM mit langem Kamm (bis 32 Schlaege)
+  let fine = best.bpm, fineS = -Infinity;
+  for (let bpm = best.bpm - 0.6; bpm <= best.bpm + 0.6; bpm += 0.01) { const s = score(bpm, 32); if (s > fineS) { fineS = s; fine = bpm; } }
+  const second = peaksOut.find(p => Math.abs(p.bpm - best.bpm) > 2);
+  const confidence = second ? Math.max(0, Math.min(1, 1 - second.w / best.w)) : 1;
+  return { bpm: Math.round(fine * 100) / 100, confidence, range, candidates: peaksOut.slice(0, 4).map(p => ({ bpm: p.bpm, weight: p.w })) };
+}
+
+// Versatz der Onset-Funktion gegenueber dem Anschlag (Fenster 1024 bei 11'025 Hz), am Referenzset gemessen
+const TA_ONSET_DELAY_S = 0.030;
+
+// Lage der Schlaege: Phase aus dem Gesamtfluss; Entscheidung "auf dem Schlag" gegen "halben Schlag versetzt"
+// (Offbeat-Hi-Hats) ueber die Tiefton-Energie (Kick) direkt nach dem Kandidaten. Taktanfang: Schlag mit der
+// meisten Kick-Energie abzueglich Backbeat (Clap/Snare auf 2 und 4). Der Taktanfang bleibt eine Schaetzung.
+function taBeatGrid(on, bpm, sr, x) {
+  const { env, mid, fps, hop, frameLen } = on;
+  const period = 60 * fps / bpm, at = (e, t) => { const i = Math.floor(t), f = t - i; return i + 1 < e.length ? e[i] * (1 - f) + e[i + 1] * f : 0; };
+  let bestPhase = 0, bestS = -Infinity;
+  for (let p = 0; p < period; p += 0.25) {
+    let s = 0;
+    for (let t = p; t < env.length - 1; t += period) s += at(env, t);
+    if (s > bestS) { bestS = s; bestPhase = p; }
+  }
+  const beatSec = 60 / bpm, toSec = fr => (fr * hop + frameLen / 2 - hop / 2) / sr + TA_ONSET_DELAY_S;
+  // Tiefpass (2 x einpolig, 120 Hz) fuer die Kick-Energie
+  const lp = new Float32Array(x.length), a = Math.exp(-2 * Math.PI * 120 / sr);
+  let y1 = 0, y2 = 0;
+  for (let i = 0; i < x.length; i++) { y1 = (1 - a) * x[i] + a * y1; y2 = (1 - a) * y1 + a * y2; lp[i] = y2; }
+  const lowAt = t => { const i0 = Math.max(0, Math.round(t * sr)), i1 = Math.min(lp.length, i0 + Math.round(0.07 * sr)); let e = 0; for (let i = i0; i < i1; i++) e += lp[i] * lp[i]; return e; };
+  const lowGrid = (t0, step) => { let e = 0; for (let t = t0; t < x.length / sr; t += step) e += lowAt(t); return e; };
+  let first = toSec(bestPhase);
+  // nur bei klarem Uebergewicht kippen (Four-on-the-floor mit Offbeat-Hats); Breakbeats haben Kicks auch neben dem Schlag
+  if (lowGrid(((first + beatSec / 2) % beatSec), beatSec) > 3 * lowGrid(first % beatSec, beatSec)) first += beatSec / 2;
+  first = ((first % beatSec) + beatSec) % beatSec;
+  // Taktanfang: Akkordwechsel liegen auf der Eins. Beat-synchrones Chroma, Aenderung zum vorigen Schlag;
+  // dazu Kick-Energie (bei Breakbeats auf der Eins). Backbeat allein ist um zwei Schlaege symmetrisch.
+  const N = 2048, cache = {}, win = taHann(N), frame = new Float32Array(N), nBeats = Math.floor((x.length / sr - first) / beatSec);
+  const bins = []; for (let k = 1; k < N / 2; k++) { const f = k * sr / N; if (f < 80 || f > 1500) continue; const midi = 69 + 12 * Math.log2(f / 440); if (Math.abs(midi - Math.round(midi)) < 0.4) bins.push([k, ((Math.round(midi) % 12) + 12) % 12]); }
+  const beatChroma = [];
+  for (let bI = 0; bI < nBeats; bI++) {
+    const c = new Float64Array(12), t0 = first + bI * beatSec;
+    for (let t = t0 + 0.02; t + N / sr < t0 + beatSec + N / sr / 2 && Math.round(t * sr) + N < x.length; t += 0.05) {
+      const off = Math.round(t * sr); for (let i = 0; i < N; i++) frame[i] = x[off + i] * win[i];
+      const mag = taFFTMag(frame, N, cache); for (const [k, pc] of bins) c[pc] += Math.sqrt(mag[k]);
+    }
+    const norm = Math.hypot(...c) || 1; beatChroma.push(Array.from(c, v => v / norm));
+  }
+  const novelty = beatChroma.map((c, i) => i === 0 ? 0 : 1 - c.reduce((s, v, j) => s + v * beatChroma[i - 1][j], 0));
+  let bestBar = 0, bestE = -Infinity;
+  const totalE = lowGrid(first, beatSec) || 1;
+  for (let c = 0; c < 4; c++) {
+    let nov = 0, cnt = 0; for (let i = c; i < novelty.length; i += 4) if (i > 0) { nov += novelty[i]; cnt++; }
+    const avgNov = cnt ? nov / cnt : 0, meanNov = novelty.reduce((s, v) => s + v, 0) / Math.max(1, novelty.length - 1);
+    const e = (avgNov - meanNov) * 8 + lowGrid(first + c * beatSec, 4 * beatSec) / totalE;
+    if (e > bestE) { bestE = e; bestBar = c; }
+  }
+  return { firstBeat: first, firstDownbeat: first + bestBar * beatSec };
+}
+
+// Chroma ueber das ganze Stueck (und Bass-Chroma), log-komprimiert
+function taChroma(x, sr) {
+  const N = 4096, H = 2048, win = taHann(N), cache = {}, frame = new Float32Array(N);
+  const chroma = new Float64Array(12), bass = new Float64Array(12);
+  const bins = [];
+  for (let k = 1; k <= N / 2; k++) {
+    const f = k * sr / N;
+    if (f < 55 || f > 2000) continue;
+    const midi = 69 + 12 * Math.log2(f / 440), pc = ((Math.round(midi) % 12) + 12) % 12, dev = Math.abs(midi - Math.round(midi));
+    if (dev > 0.4) continue;
+    bins.push({ k, pc, w: 1 - dev / 0.4, bass: f < 200 });
+  }
+  const frames = Math.max(0, Math.floor((x.length - N) / H) + 1);
+  for (let fI = 0; fI < frames; fI++) {
+    const off = fI * H;
+    for (let i = 0; i < N; i++) frame[i] = x[off + i] * win[i];
+    const mag = taFFTMag(frame, N, cache);
+    const c = new Float64Array(12), b = new Float64Array(12);
+    let fmax = 0; for (const bin of bins) if (mag[bin.k] > fmax) fmax = mag[bin.k];
+    if (fmax <= 0) continue;
+    // nur spektrale Spitzen (Teiltoene), Wurzel-Kompression; Leckage und Rauschteppich zaehlen nicht
+    for (const bin of bins) {
+      const m = mag[bin.k];
+      if (m < 0.02 * fmax || m < mag[bin.k - 1] || m < mag[bin.k + 1]) continue;
+      const v = Math.sqrt(m / fmax) * bin.w; c[bin.pc] += v; if (bin.bass) b[bin.pc] += v;
+    }
+    // pro Rahmen normieren, damit laute Stellen nicht dominieren
+    const sc = c.reduce((a, v) => a + v, 0) || 1, sb = b.reduce((a, v) => a + v, 0) || 1;
+    for (let i = 0; i < 12; i++) { chroma[i] += c[i] / sc; bass[i] += b[i] / sb; }
+  }
+  return { chroma: Array.from(chroma), bass: Array.from(bass), frames };
+}
+
+// Tonartprofile nach Albrecht & Shanahan (2013), in der Abstimmung am Referenzset besser als Krumhansl-Kessler und Temperley
+const TA_PROFILE_MAJOR = [0.238, 0.006, 0.111, 0.006, 0.137, 0.094, 0.016, 0.214, 0.009, 0.080, 0.008, 0.081];
+const TA_PROFILE_MINOR = [0.220, 0.006, 0.104, 0.123, 0.019, 0.103, 0.012, 0.214, 0.062, 0.022, 0.061, 0.052];
+
+function taPearson(a, b) {
+  const n = a.length, ma = a.reduce((s, v) => s + v, 0) / n, mb = b.reduce((s, v) => s + v, 0) / n;
+  let num = 0, da = 0, db = 0;
+  for (let i = 0; i < n; i++) { num += (a[i] - ma) * (b[i] - mb); da += (a[i] - ma) ** 2; db += (b[i] - mb) ** 2; }
+  return da && db ? num / Math.sqrt(da * db) : 0;
+}
+
+// Tonart: Korrelation mit 24 rotierten Profilen; Bass-Chroma stuetzt den Grundton
+function taEstimateKey(ch, P = null) {
+  const PM = P && P.major || TA_PROFILE_MAJOR, Pm = P && P.minor || TA_PROFILE_MINOR, BW = P && P.bass != null ? P.bass : 0.3;
+  const res = [];
+  for (let tonic = 0; tonic < 12; tonic++) for (const mode of ['major', 'minor']) {
+    const prof = mode === 'major' ? PM : Pm;
+    const rot = Array.from({ length: 12 }, (_, i) => prof[(i - tonic + 12) % 12]);
+    const bassNorm = ch.bass.reduce((s, v) => s + v, 0) || 1;
+    const score = taPearson(ch.chroma, rot) + BW * (ch.bass[tonic] / bassNorm);
+    res.push({ tonic, mode, score });
+  }
+  res.sort((a, b) => b.score - a.score);
+  const best = res[0], second = res[1];
+  return { tonic: best.tonic, mode: best.mode, confidence: Math.max(0, Math.min(1, (best.score - second.score) * 5)), ranking: res.slice(0, 3) };
+}
+
+const TA_PC_MAJOR = ['C', 'Db', 'D', 'Eb', 'E', 'F', 'F#', 'G', 'Ab', 'A', 'Bb', 'B'];
+const TA_PC_MINOR = ['Cm', 'C#m', 'Dm', 'Ebm', 'Em', 'Fm', 'F#m', 'Gm', 'G#m', 'Am', 'Bbm', 'Bm'];
+
+// Tonart <-> Camelot: C-Dur = 8B, a-Moll = 8A; eine Quinte aufwaerts = +1
+function taCamelot(tonic, mode) {
+  const major = mode === 'major' ? tonic : (tonic + 3) % 12;
+  return `${((7 * major) % 12 + 7) % 12 + 1}${mode === 'major' ? 'B' : 'A'}`;
+}
+function taKeyName(tonic, mode) { return mode === 'major' ? TA_PC_MAJOR[tonic] : TA_PC_MINOR[tonic]; }
+
+// Tonart aus Text lesen: Camelot (8A), Open Key (1m/1d), klassisch (Am, F#m, Db, A-Moll ...)
+function taParseKey(text) {
+  const t = String(text || '').trim();
+  let m;
+  if ((m = /^(\d{1,2})\s*([AB])$/i.exec(t))) {
+    const num = +m[1]; if (num < 1 || num > 12) return null;
+    const majorPc = ((num - 8) * 7 % 12 + 12) % 12;
+    return m[2].toUpperCase() === 'B' ? { tonic: majorPc, mode: 'major' } : { tonic: (majorPc + 9) % 12, mode: 'minor' };
+  }
+  if ((m = /^(\d{1,2})\s*([dm])$/i.exec(t))) {
+    const num = +m[1]; if (num < 1 || num > 12) return null;
+    const majorPc = ((num - 1) * 7 % 12 + 12) % 12; // Open Key 1d = C-Dur
+    return m[2].toLowerCase() === 'd' ? { tonic: majorPc, mode: 'major' } : { tonic: (majorPc + 9) % 12, mode: 'minor' };
+  }
+  if ((m = /^([A-Ga-g])\s*(#|♯|b|♭)?\s*(m|min|minor|-?moll)?\s*(maj|major|-?dur)?$/i.exec(t))) {
+    const base = { c: 0, d: 2, e: 4, f: 5, g: 7, a: 9, b: 11 }[m[1].toLowerCase()];
+    const acc = m[2] === '#' || m[2] === '♯' ? 1 : m[2] === 'b' || m[2] === '♭' ? -1 : 0;
+    return { tonic: (base + acc + 12) % 12, mode: m[3] ? 'minor' : 'major' };
+  }
+  return null;
+}
+
+// Grobe Energie 1..10 aus Pegel (dBFS RMS) und Onset-Dichte; ausdruecklich eine Schaetzung
+function taEnergy(x, env, fps) {
+  let s = 0; for (let i = 0; i < x.length; i++) s += x[i] * x[i];
+  const rmsDb = 10 * Math.log10(s / Math.max(1, x.length) + 1e-12);
+  let onsets = 0; for (let i = 1; i < env.length - 1; i++) if (env[i] > 0.3 && env[i] >= env[i - 1] && env[i] > env[i + 1]) onsets++;
+  const rate = onsets / (env.length / fps);
+  const loud = Math.max(0, Math.min(1, (rmsDb + 30) / 20)), dens = Math.max(0, Math.min(1, rate / 8));
+  return { energy: Math.max(1, Math.min(10, Math.round(1 + 9 * (0.6 * loud + 0.4 * dens)))), rmsDb, onsetRate: rate };
+}
+
+// Gesamtanalyse eines Tracks
+function analyzeTrack(channels, sampleRate, opts = {}) {
+  const x = taPrepare(channels, sampleRate), sr = TA_RATE;
+  const duration = channels[0].length / sampleRate;
+  const on = taOnsetEnvelope(x, sr);
+  const tempo = taEstimateTempo(on.env, on.fps, opts);
+  const grid = tempo ? taBeatGrid(on, tempo.bpm, sr, x) : null;
+  const ch = taChroma(x, sr);
+  // ohne Teiltoene (Stille, reines Rauschen ohne Spitzen) keine Tonart: sonst stuende dort C-Dur
+  const key = ch.chroma.reduce((s, v) => s + v, 0) > 0 ? taEstimateKey(ch) : null;
+  const en = taEnergy(x, on.env, on.fps);
+  return {
+    duration, bpm: tempo ? tempo.bpm : null, bpmConfidence: tempo ? tempo.confidence : 0, bpmCandidates: tempo ? tempo.candidates : [],
+    firstBeat: grid ? grid.firstBeat : null, firstDownbeat: grid ? grid.firstDownbeat : null,
+    key: key ? taCamelot(key.tonic, key.mode) : null, keyName: key ? taKeyName(key.tonic, key.mode) : null, keyConfidence: key ? key.confidence : 0,
+    energy: en.energy, rmsDb: en.rmsDb, method: 'onset-acf-v1 / chroma-as-v1'
+  };
+}
+
+// ---------- Worker fuer die Track-Analyse ----------
+let trackAnalysisWorker = null, trackAnalysisSeq = 0;
+const trackAnalysisJobs = new Map();
+
+function getTrackAnalysisWorker() {
+  if (trackAnalysisWorker !== null) return trackAnalysisWorker;
+  try {
+    const consts = { TA_RATE, TA_ONSET_DELAY_S, TA_PROFILE_MAJOR, TA_PROFILE_MINOR, TA_PC_MAJOR, TA_PC_MINOR };
+    const src = [
+      ...Object.entries(consts).map(([k, v]) => `const ${k} = ${JSON.stringify(v)};`),
+      taPrepare, taFFTMag, taHann, taOnsetEnvelope, taAcfAt, taEstimateTempo, taBeatGrid, taChroma, taPearson,
+      taEstimateKey, taCamelot, taKeyName, taEnergy, analyzeTrack
+    ].map(f => f.toString()).join('\n') + `
+self.onmessage = e => {
+  const { id, channels, sampleRate, opts } = e.data;
+  try { self.postMessage({ id, result: analyzeTrack(channels, sampleRate, opts) }); }
+  catch (err) { self.postMessage({ id, error: err.message }); }
+};`;
+    const url = URL.createObjectURL(new Blob([src], { type: 'application/javascript' }));
+    trackAnalysisWorker = new Worker(url);
+    trackAnalysisWorker.onmessage = e => {
+      const job = trackAnalysisJobs.get(e.data.id); if (!job) return;
+      trackAnalysisJobs.delete(e.data.id);
+      if (e.data.error) job.reject(new Error(e.data.error)); else job.resolve({ ...e.data.result, mode: 'worker' });
+    };
+    trackAnalysisWorker.onerror = () => { for (const j of trackAnalysisJobs.values()) j.reject(new Error('Analyse-Worker abgestuerzt')); trackAnalysisJobs.clear(); trackAnalysisWorker = false; };
+  } catch (e) { trackAnalysisWorker = false; }
+  return trackAnalysisWorker;
+}
+
+// Analyse im Worker, sonst im Haupt-Thread; die Kanaele werden uebertragen (Kopien uebergeben)
+function analyzeTrackAsync(channels, sampleRate, opts = {}) {
+  const w = window.Worker ? getTrackAnalysisWorker() : false;
+  if (!w) return new Promise((resolve, reject) => setTimeout(() => { try { resolve({ ...analyzeTrack(channels, sampleRate, opts), mode: 'main-thread' }); } catch (e) { reject(e); } }, 0));
+  const id = ++trackAnalysisSeq;
+  return new Promise((resolve, reject) => {
+    trackAnalysisJobs.set(id, { resolve, reject });
+    w.postMessage({ id, channels, sampleRate, opts }, channels.map(c => c.buffer));
+  });
+}
+
+// Datei dekodieren, direkt mit der Analyse-Abtastrate (11'025 Hz, mono)
+async function decodeForAnalysis(file) {
+  const bytes = await file.arrayBuffer();
+  const ctx = new OfflineAudioContext(1, 1, TA_RATE);
+  const buf = await ctx.decodeAudioData(bytes);
+  const chans = [];
+  for (let c = 0; c < buf.numberOfChannels; c++) chans.push(new Float32Array(buf.getChannelData(c)));
+  return { channels: chans, sampleRate: buf.sampleRate, duration: buf.duration };
+}
+
+// ---------- Rekordbox-XML (DJ_PLAYLISTS) ----------
+// Das importierte Dokument bleibt vollstaendig erhalten; geaendert werden nur AverageBpm und Tonality (wenn sie
+// fehlen oder Ueberschreiben gewaehlt ist), TEMPO und Memory-Cue nur bei Tracks ganz ohne Beatgrid bzw. Cues.
+const rbBaseName = loc => { const s = String(loc || ''); const last = s.split('/').pop() || s; try { return decodeURIComponent(last); } catch (e) { return last; } };
+
+// Werte eines TRACK-Elements, immer aus dem aktuellen Element gelesen (nach jeder Aenderung neu)
+function rbTrackValues(el) {
+  const bpm = parseFloat(el.getAttribute('AverageBpm'));
+  const ton = el.getAttribute('Tonality') || '';
+  const k = taParseKey(ton);
+  return {
+    el, trackId: el.getAttribute('TrackID'), name: el.getAttribute('Name') || '', artist: el.getAttribute('Artist') || '',
+    location: el.getAttribute('Location') || '', file: rbBaseName(el.getAttribute('Location')),
+    bpm: bpm > 0 ? bpm : null, tonality: ton, key: k ? taCamelot(k.tonic, k.mode) : null,
+    totalTime: parseFloat(el.getAttribute('TotalTime')) || null,
+    tempos: el.getElementsByTagName('TEMPO').length, marks: el.getElementsByTagName('POSITION_MARK').length
+  };
+}
+
+function rbParse(text) {
+  const doc = new DOMParser().parseFromString(String(text), 'application/xml');
+  const err = doc.getElementsByTagName('parsererror')[0];
+  if (err) throw new Error('Rekordbox-XML nicht lesbar: ' + (err.textContent || '').split('\n')[0].slice(0, 160));
+  if (!doc.documentElement || doc.documentElement.nodeName !== 'DJ_PLAYLISTS') throw new Error('Keine Rekordbox-Bibliothek (Wurzelelement DJ_PLAYLISTS fehlt)');
+  const coll = doc.getElementsByTagName('COLLECTION')[0];
+  const els = coll ? Array.from(coll.children).filter(e => e.nodeName === 'TRACK') : [];
+  const tracks = els.map(rbTrackValues);
+  const camelotStyle = tracks.filter(t => /^\d{1,2}[AB]$/i.test(t.tonality)).length > tracks.filter(t => t.tonality && !/^\d{1,2}[AB]$/i.test(t.tonality)).length;
+  return { doc, coll, tracks, camelotStyle };
+}
+
+function rbFmtBpm(b) { return Number(b).toFixed(2); }
+
+// Ergaenzt fehlende Werte im TRACK-Element; geprueft wird der aktuelle Stand des Elements, nicht der Stand beim Import.
+// Danach werden die Werte in t aktualisiert, damit eine zweite Analyse keine zweite TEMPO-Zeile oder Cue anlegt.
+function rbApplyAnalysis(lib, t, a, overwrite = false) {
+  const el = t.el, changes = [], cur = rbTrackValues(el);
+  if (a.bpm && (!cur.bpm || overwrite)) { el.setAttribute('AverageBpm', rbFmtBpm(a.bpm)); changes.push('AverageBpm'); }
+  if (a.key && (!cur.tonality || overwrite)) {
+    const k = taParseKey(a.key);
+    el.setAttribute('Tonality', lib.camelotStyle ? a.key : taKeyName(k.tonic, k.mode)); changes.push('Tonality');
+  }
+  const doc = el.ownerDocument;
+  if (!cur.tempos && a.bpm && a.firstDownbeat != null) {
+    const te = doc.createElement('TEMPO');
+    te.setAttribute('Inizio', a.firstDownbeat.toFixed(3)); te.setAttribute('Bpm', rbFmtBpm(a.bpm)); te.setAttribute('Metro', '4/4'); te.setAttribute('Battito', '1');
+    el.appendChild(te); changes.push('TEMPO');
+  }
+  if (!cur.marks && a.firstDownbeat != null) {
+    const pm = doc.createElement('POSITION_MARK');
+    pm.setAttribute('Name', 'Beat Architekt: erster Taktanfang'); pm.setAttribute('Type', '0'); pm.setAttribute('Start', a.firstDownbeat.toFixed(3)); pm.setAttribute('Num', '-1');
+    el.appendChild(pm); changes.push('POSITION_MARK');
+  }
+  if (!el.getAttribute('TotalTime') && a.duration) { el.setAttribute('TotalTime', String(Math.round(a.duration))); changes.push('TotalTime'); }
+  Object.assign(t, rbTrackValues(el));
+  return changes;
+}
+
+// Location fuer Rekordbox: file://localhost/ + absoluter Ordner + Dateiname, jedes Segment prozentkodiert.
+// Ohne absoluten Ordner gibt es keine Location (ein erfundener Pfad wuerde auf die Wurzel des Dateisystems zeigen).
+function rbLocation(folder, file) {
+  const f = String(folder || '').trim().replace(/\\/g, '/');
+  if (!f || !(f.startsWith('/') || /^[A-Za-z]:(\/|$)/.test(f)) || !file) return null;
+  const segs = f.split('/').filter(Boolean).map((seg, i) => i === 0 && /^[A-Za-z]:$/.test(seg) ? seg.toUpperCase() : encodeURIComponent(seg));
+  return 'file://localhost/' + [...segs, encodeURIComponent(file)].join('/');
+}
+
+function rbMusicFolder() { return (document.getElementById('rbMusicFolder')?.value || '').trim(); }
+
+function rbNewTrackEl(doc, t, trackId, folder) {
+  const el = doc.createElement('TRACK');
+  el.setAttribute('TrackID', String(trackId)); el.setAttribute('Name', t.title || ''); el.setAttribute('Artist', t.artist || '');
+  el.setAttribute('Kind', (t.file || '').split('.').pop().toUpperCase() + ' File');
+  el.setAttribute('TotalTime', String(Math.round(t.duration || 0)));
+  el.setAttribute('Location', rbLocation(folder, t.file));
+  return el;
+}
+
+// Neue Bibliothek aus analysierten Tracks (wenn keine Rekordbox-XML importiert wurde), mit Playlist der Setlist
+function rbBuild(tracks, playlist, folder) {
+  const doc = document.implementation.createDocument(null, 'DJ_PLAYLISTS', null);
+  const root = doc.documentElement; root.setAttribute('Version', '1.0.0');
+  const prod = doc.createElement('PRODUCT'); prod.setAttribute('Name', 'Beat Architekt'); prod.setAttribute('Version', 'Phase 42'); prod.setAttribute('Company', 'DJ Jesse Jay'); root.appendChild(prod);
+  const coll = doc.createElement('COLLECTION'); coll.setAttribute('Entries', String(tracks.length)); root.appendChild(coll);
+  const lib = { doc, camelotStyle: false };
+  tracks.forEach((t, i) => {
+    const el = rbNewTrackEl(doc, t, i + 1, folder);
+    coll.appendChild(el);
+    t.rbTrackId = String(i + 1);
+    rbApplyAnalysis(lib, { el }, { bpm: t.bpm, key: t.key, firstDownbeat: t.firstDownbeat, duration: t.duration });
+  });
+  const pls = doc.createElement('PLAYLISTS'); root.appendChild(pls);
+  const rootNode = doc.createElement('NODE'); rootNode.setAttribute('Type', '0'); rootNode.setAttribute('Name', 'ROOT'); rootNode.setAttribute('Count', '1'); pls.appendChild(rootNode);
+  const pl = doc.createElement('NODE'); pl.setAttribute('Name', playlist.name); pl.setAttribute('Type', '1'); pl.setAttribute('KeyType', '0'); pl.setAttribute('Entries', String(playlist.ids.length)); rootNode.appendChild(pl);
+  for (const id of playlist.ids) { const r = doc.createElement('TRACK'); r.setAttribute('Key', id); pl.appendChild(r); }
+  return doc;
+}
+
+// Analysierte Tracks, die in der importierten XML fehlen, in deren COLLECTION aufnehmen (neue TrackIDs)
+function rbAppendTracks(lib, entries, folder) {
+  let coll = lib.coll || lib.doc.getElementsByTagName('COLLECTION')[0];
+  if (!coll) { coll = lib.doc.createElement('COLLECTION'); lib.doc.documentElement.insertBefore(coll, lib.doc.getElementsByTagName('PLAYLISTS')[0] || null); lib.coll = coll; }
+  let next = lib.tracks.reduce((m, t) => Math.max(m, parseInt(t.trackId, 10) || 0), 0) + 1;
+  for (const e of entries) {
+    const el = rbNewTrackEl(lib.doc, e, next++, folder);
+    coll.appendChild(el);
+    const t = rbTrackValues(el);
+    e.rbChanges = rbApplyAnalysis(lib, t, e.analysis || e, false);
+    lib.tracks.push(t);
+    e.rbTrackId = t.trackId;
+  }
+  coll.setAttribute('Entries', String(lib.tracks.length));
+}
+
+function rbSerialize(doc) {
+  const xml = new XMLSerializer().serializeToString(doc);
+  return /^<\?xml/.test(xml) ? xml : '<?xml version="1.0" encoding="UTF-8"?>\n' + xml;
+}
+
+// ---------- Bibliothek fuer den Kurator ----------
+// Quelle je Track: 'analyse' (gemessen), 'rekordbox' (aus der XML), Beispiel-Pool bleibt als fiktiv markiert
+let trackLibrarySeq = 0;
+function trackFromFileName(name) {
+  const base = String(name).replace(/\.[^.]+$/, ''), m = /^(.+?)\s+-\s+(.+)$/.exec(base);
+  return m ? { artist: m[1].trim(), title: m[2].trim() } : { artist: '', title: base.trim() };
+}
+
+function activeSetlistPool() {
+  if (setlistState.poolSource === 'bibliothek') return setlistState.library.filter(t => t.bpm && t.key);
+  return setlistState.trackPool;
+}
+
+function taStatus(a) {
+  const missing = [!a.bpm && 'Tempo', !a.key && 'Tonart'].filter(Boolean);
+  return missing.length ? `gemessen; ${missing.join(' und ')} nicht erkennbar` : 'gemessen';
+}
+
+// Analyse mit einem Track der importierten XML verbinden. Danach gilt der Stand der XML: ohne Ueberschreiben bleiben
+// vorhandene Werte (sie koennen von Hand korrigiert sein), fehlende werden aus der Messung ergaenzt.
+// XML-Track zu einer Audiodatei: Dateiname eindeutig, sonst ueber den Musikordner (volle Location).
+// Mehrdeutige Treffer werden nicht geraten: { ambiguous: n } statt des ersten Treffers.
+function rbFindTrack(lib, fileName) {
+  if (!lib) return { track: null, ambiguous: 0 };
+  const name = String(fileName || '').toLowerCase();
+  const hits = lib.tracks.filter(t => t.file.toLowerCase() === name);
+  if (hits.length <= 1) return { track: hits[0] || null, ambiguous: 0 };
+  const loc = rbLocation(rbMusicFolder(), fileName);
+  const dec = v => { try { return decodeURIComponent(v).toLowerCase(); } catch (e) { return String(v).toLowerCase(); } };
+  const exact = loc ? hits.filter(t => dec(t.location) === dec(loc)) : [];
+  return exact.length === 1 ? { track: exact[0], ambiguous: 0 } : { track: null, ambiguous: hits.length };
+}
+
+// Verbindung zur XML loesen: es gelten wieder die eigenen Messwerte
+function rbUnlinkEntry(e) {
+  delete e.rbTrackId; delete e.rbChanges; delete e.location;
+  if (e.analysis) { e.bpm = e.analysis.bpm; e.key = e.analysis.key; e.keyName = e.analysis.keyName; e.status = taStatus(e.analysis); }
+}
+
+function rbAmbiguousStatus(a, n) { return `${taStatus(a)}; Dateiname ${n}x in der XML, nicht zugeordnet: Musikordner angeben`; }
+
+function rbLinkEntry(entry, rb, a, overwrite) {
+  const had = !overwrite && (rb.bpm || rb.key);
+  // derselbe XML-Track erscheint nur einmal in der Bibliothek (reiner Import-Eintrag wird durch die Analyse ersetzt)
+  const lib = setlistState.library;
+  for (let i = lib.length - 1; i >= 0; i--) if (lib[i] !== entry && lib[i].source === 'rekordbox' && lib[i].rbTrackId === rb.trackId) lib.splice(i, 1);
+  entry.rbTrackId = rb.trackId; entry.location = rb.location;
+  entry.title = rb.name || entry.title; entry.artist = rb.artist || entry.artist;
+  entry.rbChanges = rbApplyAnalysis(setlistState.rekordbox, rb, a, overwrite);
+  entry.bpm = rb.bpm; entry.key = rb.key; entry.keyName = rb.key && rb.key === a.key ? a.keyName : (rb.tonality || null);
+  entry.status = taStatus(a) + (had ? '; Rekordbox-Werte behalten' : '');
+}
+
+// Analyse fehlgeschlagen (Datei defekt, Codec fehlt): ein importierter Track bleibt Import-Eintrag mit den Werten der XML,
+// statt als Messung ohne Ergebnis weiterzuleben. Wurde die XML inzwischen ersetzt, fuehrt die neue Sammlung ihren eigenen
+// Eintrag; der alte faellt weg. Eine fruehere Analyse bleibt erhalten.
+function rbAnalysisFailed(entry, before, err) {
+  const why = 'Analyse fehlgeschlagen: ' + err.message;
+  if (before.source === 'rekordbox') {
+    const lib = setlistState.library, still = entry.rbTrackId && entry.rbTrackId === before.rbTrackId;
+    if (!still) { const i = lib.indexOf(entry); if (i >= 0) lib.splice(i, 1); return; }
+    for (const k of Object.keys(entry)) delete entry[k];
+    Object.assign(entry, before, { status: `${before.status}; ${why}` });
+  } else if (entry.analysis) entry.status = `${taStatus(entry.analysis)}; erneute ${why}`;
+  else entry.status = 'Fehler: ' + err.message;
+}
+
+async function analyzeTrackFiles(files) {
+  const range = (document.getElementById('trackBpmRange')?.value || '88-175').split('-').map(Number);
+  const overwrite = !!document.getElementById('rbOverwrite')?.checked;
+  const out = [];
+  for (const file of Array.from(files || [])) {
+    const same = e => (e.file || '').toLowerCase() === file.name.toLowerCase();
+    const rb = rbFindTrack(setlistState.rekordbox, file.name).track;
+    // Track aus der Rekordbox-XML oder eine fruehere Analyse derselben Datei wiederverwenden statt doppelt fuehren
+    let entry = rb ? setlistState.library.find(e => e.rbTrackId === rb.trackId) : setlistState.library.find(e => e.source === 'analyse' && same(e));
+    if (!entry) { entry = { id: 'lib_' + (++trackLibrarySeq), file: file.name, ...trackFromFileName(file.name) }; setlistState.library.push(entry); }
+    const before = { ...entry }; // Stand vor der Analyse, fuer den Fehlerfall
+    Object.assign(entry, { status: 'analysiere ...', source: 'analyse', file: file.name });
+    if (rb) { entry.title = rb.name || entry.title; entry.artist = rb.artist || entry.artist; }
+    renderTrackLibrary();
+    try {
+      const dec = await decodeForAnalysis(file);
+      const a = await analyzeTrackAsync(dec.channels, dec.sampleRate, { bpmRange: range });
+      Object.assign(entry, { bpm: a.bpm, key: a.key, keyName: a.keyName, energy: a.energy, duration: a.duration, firstDownbeat: a.firstDownbeat,
+        bpmConfidence: a.bpmConfidence, keyConfidence: a.keyConfidence, status: taStatus(a), analysis: a });
+      // waehrend der Analyse kann eine andere XML importiert worden sein: Zuordnung gegen die aktuelle Sammlung pruefen
+      rbUnlinkEntry(entry);
+      const cur = rbFindTrack(setlistState.rekordbox, file.name);
+      if (cur.track) rbLinkEntry(entry, cur.track, a, overwrite);
+      else if (cur.ambiguous) entry.status = rbAmbiguousStatus(a, cur.ambiguous);
+    } catch (err) { rbAnalysisFailed(entry, before, err); }
+    out.push(entry);
+    renderTrackLibrary();
+  }
+  if (setlistState.library.some(t => t.bpm && t.key)) setSetlistPool('bibliothek');
+  return out;
+}
+
+async function importRekordboxXml(file) {
+  const msg = document.getElementById('rekordboxStatus');
+  try {
+    const lib = rbParse(await file.text());
+    const overwrite = !!document.getElementById('rbOverwrite')?.checked;
+    setlistState.rekordbox = lib;
+    const withValues = lib.tracks.filter(t => t.bpm && t.key).length;
+    // TrackIDs gelten nur innerhalb einer Bibliothek: Eintraege der vorigen XML entfernen, Analysen neu zuordnen
+    const library = setlistState.library;
+    for (let i = library.length - 1; i >= 0; i--) if (library[i].source === 'rekordbox') library.splice(i, 1);
+    for (const e of library) rbUnlinkEntry(e);
+    let linked = 0;
+    for (const e of library.filter(x => x.source === 'analyse' && x.analysis)) {
+      const m = rbFindTrack(lib, e.file);
+      if (m.track && !library.some(x => x.rbTrackId === m.track.trackId)) { rbLinkEntry(e, m.track, e.analysis, overwrite); linked++; }
+      else if (m.ambiguous) e.status = rbAmbiguousStatus(e.analysis, m.ambiguous);
+    }
+    for (const t of lib.tracks) {
+      if (library.some(x => x.rbTrackId === t.trackId)) continue;
+      library.push({ id: 'rb_' + (++trackLibrarySeq) + '_' + t.trackId, rbTrackId: t.trackId, file: t.file, location: t.location, title: t.name || t.file, artist: t.artist, bpm: t.bpm, key: t.key,
+        keyName: t.tonality, duration: t.totalTime, energy: null, source: 'rekordbox', status: t.bpm && t.key ? 'aus Rekordbox' : 'BPM/Tonart fehlt' });
+    }
+    if (msg) msg.textContent = `${file.name}: ${lib.tracks.length} Tracks, ${withValues} mit BPM und Tonart` + (linked ? `, ${linked} mit vorhandener Analyse verbunden` : '');
+    renderTrackLibrary();
+    if (setlistState.library.some(t => t.bpm && t.key)) setSetlistPool('bibliothek');
+    return lib;
+  } catch (err) { if (msg) msg.textContent = 'Fehler: ' + err.message; return null; }
+}
+
+function exportRekordboxXml() {
+  const list = setlistState.currentSetlist, msg = document.getElementById('rekordboxStatus');
+  const folder = rbMusicFolder(), folderOk = !!rbLocation(folder, 'x');
+  const needFolder = n => { if (msg) msg.textContent = `Export angehalten: ${n} analysierte Tracks brauchen einen Pfad. Bitte den Musikordner als absoluten Pfad angeben (z. B. /Users/dj/Music oder C:\\Music).`; return null; };
+  let doc;
+  if (setlistState.rekordbox) {
+    // analysierte Tracks ohne Zuordnung: mit dem jetzt angegebenen Musikordner erneut zuordnen; mehrdeutige halten
+    // den Export an, Tracks ohne Gegenstueck kommen neu in die Sammlung (nichts wird stillschweigend weggelassen)
+    const overwrite = !!document.getElementById('rbOverwrite')?.checked;
+    // nur erfolgreiche Messungen: eine Analyse ohne Tempo und Tonart (z. B. Stille) hat nichts fuer die XML
+    const open = setlistState.library.filter(e => e.source === 'analyse' && e.analysis && (e.analysis.bpm || e.analysis.key) && !e.rbTrackId);
+    const extra = [], ambiguous = [];
+    for (const e of open) {
+      const m = rbFindTrack(setlistState.rekordbox, e.file);
+      if (m.track && !setlistState.library.some(x => x !== e && x.rbTrackId === m.track.trackId && x.source === 'analyse')) rbLinkEntry(e, m.track, e.analysis, overwrite);
+      else if (m.track || m.ambiguous) ambiguous.push(e);
+      else if (e.analysis.bpm) extra.push(e); // neue Sammlungseintraege wie beim Export ohne XML nur mit Tempo
+    }
+    if (open.length) renderTrackLibrary();
+    if (ambiguous.length) { if (msg) msg.textContent = `Export angehalten: ${ambiguous.length} analysierte Tracks passen auf mehrere gleichnamige Dateien in der XML. Bitte den Musikordner dieser Dateien angeben.`; return null; }
+    if (extra.length) { if (!folderOk) return needFolder(extra.length); rbAppendTracks(setlistState.rekordbox, extra, folder); renderTrackLibrary(); }
+    doc = setlistState.rekordbox.doc;
+  } else {
+    const tracks = setlistState.library.filter(t => t.source === 'analyse' && t.bpm);
+    if (!tracks.length) return null;
+    if (!folderOk) return needFolder(tracks.length);
+    doc = rbBuild(tracks, { name: 'Beat Architekt Setlist', ids: [] }, folder);
+    const ids = list.map(t => t.rbTrackId).filter(Boolean);
+    const pl = doc.getElementsByTagName('NODE')[1];
+    pl.setAttribute('Entries', String(ids.length));
+    for (const id of ids) { const r = doc.createElement('TRACK'); r.setAttribute('Key', id); pl.appendChild(r); }
+  }
+  const xml = rbSerialize(doc);
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([xml], { type: 'application/xml' }));
+  a.download = setlistState.rekordbox ? 'rekordbox-beat-architekt.xml' : 'beat-architekt-rekordbox.xml';
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  if (msg && setlistState.rekordbox) msg.textContent = `Exportiert: ${setlistState.rekordbox.tracks.length} Tracks`;
+  return xml;
+}
+
+function setSetlistPool(src) {
+  setlistState.poolSource = src;
+  const sel = document.getElementById('setlistPoolSelect'); if (sel) sel.value = src;
+  const note = document.getElementById('setlistPoolNote');
+  if (note) note.textContent = src === 'bibliothek' ? `${activeSetlistPool().length} Tracks mit gemessenen oder importierten Werten` : 'Beispiel-Pool: 20 fiktive Tracks mit hinterlegten Werten';
+}
+
+function renderTrackLibrary() {
+  const body = document.getElementById('trackLibraryBody');
+  if (!body) return;
+  const lib = setlistState.library;
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  body.innerHTML = lib.length ? lib.map(t => `<tr style="border-bottom:1px solid var(--border)">
+      <td style="padding:4px 6px">${esc(t.artist ? t.artist + ' — ' : '')}${esc(t.title)}</td>
+      <td style="padding:4px 6px;text-align:center">${t.bpm ? Number(t.bpm).toFixed(2) : '–'}</td>
+      <td style="padding:4px 6px;text-align:center">${t.key ? esc(t.key) + (t.keyName ? ' · ' + esc(t.keyName) : '') : '–'}</td>
+      <td style="padding:4px 6px;font-size:9px;color:var(--text-secondary)">${esc(t.status)}${t.source === 'analyse' && t.bpmConfidence != null ? ` (Sicherheit ${Math.round(t.bpmConfidence * 100)}/${Math.round(t.keyConfidence * 100)} %)` : ''}${t.rbChanges && t.rbChanges.length ? ' · XML: ' + esc(t.rbChanges.join(', ')) : ''}</td>
+    </tr>`).join('') : '<tr><td colspan="4" style="padding:8px;color:var(--text-secondary)">Noch keine Tracks. Audiodateien analysieren oder Rekordbox-XML importieren.</td></tr>';
+  setSetlistPool(setlistState.poolSource || 'beispiel');
+}
 
 // Function 1: Parse a Camelot wheel key like "8A" / "12B"
 function parseCamelotKey(key) {
@@ -17382,7 +18083,10 @@ function generateSetlist() {
 
   const n = setlistState.targetLength;
   const curve = computeEnergyCurve(setlistState.energyProfile, n);
-  const pool = setlistState.trackPool.filter(t => t.bpm >= vibeBpm[0] - 2 && t.bpm <= vibeBpm[1] + 2);
+  const all = activeSetlistPool();
+  let pool = all.filter(t => t.bpm >= vibeBpm[0] - 2 && t.bpm <= vibeBpm[1] + 2);
+  // eigene Bibliothek passt oft nicht in das Tempo-Fenster des Vibes: dann alle Tracks mit Werten verwenden
+  if (setlistState.poolSource === 'bibliothek' && pool.length < 2) pool = all;
   const used = new Set();
   const list = [];
 
@@ -17397,7 +18101,8 @@ function generateSetlist() {
     if (!candidates.length) break;
     let best = null, bestScore = Infinity;
     for (const t of candidates) {
-      let score = Math.abs(t.energy - curve[i]) * 2;
+      // Tracks ohne Energiewert (aus Rekordbox) werden nicht nach Energie bewertet
+      let score = t.energy == null ? 0 : Math.abs(t.energy - curve[i]) * 2;
       if (prev) {
         score += Math.abs(t.bpm - prev.bpm) * 0.5;
         score += camelotDistance(prev.key, t.key) * 1.5;
@@ -17436,19 +18141,28 @@ function renderSetlistTable() {
   body.innerHTML = list.map((t, i) => {
     const prev = i > 0 ? list[i - 1] : null;
     const trans = prev
-      ? `${t.bpm - prev.bpm >= 0 ? '+' : ''}${t.bpm - prev.bpm} BPM · Key ${rel(camelotDistance(prev.key, t.key))}`
+      ? `${t.bpm - prev.bpm >= 0 ? '+' : ''}${Math.round((t.bpm - prev.bpm) * 10) / 10} BPM · Key ${rel(camelotDistance(prev.key, t.key))}`
       : 'Opener';
     return `<tr style="border-bottom:1px solid var(--border)">
-      <td style="padding:6px 8px">${i + 1}. ${t.artist} — ${t.title}</td>
-      <td style="padding:6px 8px;text-align:center">${t.bpm}</td>
-      <td style="padding:6px 8px;text-align:center">${t.key}</td>
-      <td style="padding:6px 8px;text-align:center">${'▮'.repeat(Math.round(t.energy / 2))}</td>
+      <td style="padding:6px 8px">${i + 1}. ${collabEsc(t.artist ? t.artist + ' — ' : '')}${collabEsc(t.title)} <span style="font-size:8px;color:var(--text-secondary)">${t.source === 'analyse' ? 'gemessen' : t.source === 'rekordbox' ? 'Rekordbox' : 'Beispiel'}</span></td>
+      <td style="padding:6px 8px;text-align:center">${Number.isInteger(t.bpm) ? t.bpm : Number(t.bpm).toFixed(1)}</td>
+      <td style="padding:6px 8px;text-align:center">${collabEsc(t.key)}</td>
+      <td style="padding:6px 8px;text-align:center">${t.energy == null ? '–' : '▮'.repeat(Math.round(t.energy / 2))}</td>
       <td style="padding:6px 8px;font-size:9px;color:var(--text-secondary)">${trans}</td>
     </tr>`;
   }).join('');
-  const total = list.reduce((s, t) => s + t.duration, 0);
+  const total = list.reduce((s, t) => s + (t.duration || 0), 0);
   const info = document.getElementById('setlistSummary');
   if (info) info.textContent = `${list.length} Tracks · ${Math.round(total / 60)} min · ${setlistState.vibe} / ${setlistState.energyProfile}`;
+}
+
+// Rekordbox-Location (file://localhost/...) als lokaler Pfad: /Users/dj/Music/x.wav oder C:/Music/x.wav
+function rbLocationPath(loc) {
+  const m = /^file:\/\/(?:localhost)?(\/[^?#]*)$/i.exec(String(loc || ''));
+  if (!m) return null;
+  let p; try { p = decodeURIComponent(m[1]); } catch (e) { return null; }
+  if (/[\x00-\x1f]/.test(p)) return null; // Zeilenumbruch im Pfad wuerde eine eigene M3U8-Zeile erzeugen
+  return /^\/[A-Za-z]:\//.test(p) ? p.slice(1) : p;
 }
 
 // Function 6: Export the setlist as an M3U8 playlist (browser Blob download)
@@ -17458,9 +18172,12 @@ function exportSetlistM3U8() {
   const lines = ['#EXTM3U'];
   lines.push(`# ${setlistState.transparency.notice}`);
   lines.push(`# Generator: ${setlistState.transparency.generator} (${setlistState.transparency.method})`);
+  lines.push(`# Werte: ${setlistState.transparency.valueSource}`);
+  const oneLine = v => String(v).replace(/[\x00-\x1f]/g, ' '); // importierte Texte duerfen keine eigenen Zeilen erzeugen
   for (const t of list) {
-    lines.push(`#EXTINF:${t.duration},${t.artist} - ${t.title} [${t.key} ${t.bpm}BPM]`);
-    lines.push(`tracks/${t.id}.mp3`);
+    lines.push(oneLine(`#EXTINF:${Math.round(t.duration || 0)},${t.artist ? t.artist + ' - ' : ''}${t.title} [${t.key} ${t.bpm}BPM]`));
+    // bekannter Ort aus der Rekordbox-XML als Pfad (gleichnamige Dateien in verschiedenen Ordnern bleiben unterscheidbar)
+    lines.push(oneLine(rbLocationPath(t.location) || (t.file ? t.file : `tracks/${t.id}.mp3`)));
   }
   const content = lines.join('\n') + '\n';
   const blob = new Blob([content], { type: 'application/vnd.apple.mpegurl' });
