@@ -137,6 +137,11 @@ test.describe('Track-Analyse (Phase 42)', () => {
     const s = await page.evaluate(() => { const e = setlistState.library.find(t => t.rbTrackId === '102'); const el = setlistState.rekordbox.tracks.find(t => t.trackId === '102').el;
       return { status: e.status, bpm: e.bpm, key: e.key, inPool: activeSetlistPool().includes(e), xml: [el.getAttribute('AverageBpm'), el.getAttribute('Tonality'), el.children.length], changes: e.rbChanges }; });
     expect(s).toEqual({ status: 'gemessen; Tempo und Tonart nicht erkennbar', bpm: null, key: null, inPool: false, xml: ['0.00', '', 0], changes: [] });
+    // stille Datei ohne Gegenstueck in der XML: haelt den Export nicht an (kein Musikordner noetig) und wird nicht angehaengt
+    await page.setInputFiles('#trackAnalysisInput', [{ name: 'Stille ohne Gegenstueck.wav', mimeType: 'audio/wav', buffer: wav16(new Float32Array(44100 * 5), 44100) }]);
+    await page.waitForFunction(() => setlistState.library.find(t => t.file === 'Stille ohne Gegenstueck.wav')?.status?.startsWith('gemessen'));
+    const ex = await page.evaluate(() => { document.getElementById('rbMusicFolder').value = ''; const xml = exportRekordboxXml(); return { ok: !!xml, n: setlistState.rekordbox.tracks.length, stille: xml ? xml.includes('Stille') : null, status: document.getElementById('rekordboxStatus').textContent }; });
+    expect(ex).toEqual({ ok: true, n: 4, stille: false, status: 'Exportiert: 4 Tracks' });
   });
 
   test('Importierte Titel werden in Bibliothek und Setlist nur als Text angezeigt', async ({ app, page }) => {

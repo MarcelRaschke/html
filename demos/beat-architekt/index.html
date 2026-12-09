@@ -17709,13 +17709,14 @@ function exportRekordboxXml() {
     // analysierte Tracks ohne Zuordnung: mit dem jetzt angegebenen Musikordner erneut zuordnen; mehrdeutige halten
     // den Export an, Tracks ohne Gegenstueck kommen neu in die Sammlung (nichts wird stillschweigend weggelassen)
     const overwrite = !!document.getElementById('rbOverwrite')?.checked;
-    const open = setlistState.library.filter(e => e.source === 'analyse' && e.analysis && !e.rbTrackId);
+    // nur erfolgreiche Messungen: eine Analyse ohne Tempo und Tonart (z. B. Stille) hat nichts fuer die XML
+    const open = setlistState.library.filter(e => e.source === 'analyse' && e.analysis && (e.analysis.bpm || e.analysis.key) && !e.rbTrackId);
     const extra = [], ambiguous = [];
     for (const e of open) {
       const m = rbFindTrack(setlistState.rekordbox, e.file);
       if (m.track && !setlistState.library.some(x => x !== e && x.rbTrackId === m.track.trackId && x.source === 'analyse')) rbLinkEntry(e, m.track, e.analysis, overwrite);
       else if (m.track || m.ambiguous) ambiguous.push(e);
-      else extra.push(e);
+      else if (e.analysis.bpm) extra.push(e); // neue Sammlungseintraege wie beim Export ohne XML nur mit Tempo
     }
     if (open.length) renderTrackLibrary();
     if (ambiguous.length) { if (msg) msg.textContent = `Export angehalten: ${ambiguous.length} analysierte Tracks passen auf mehrere gleichnamige Dateien in der XML. Bitte den Musikordner dieser Dateien angeben.`; return null; }
