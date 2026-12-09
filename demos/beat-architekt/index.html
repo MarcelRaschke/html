@@ -17607,8 +17607,32 @@ function taStatus(a) {
 
 // Analyse mit einem Track der importierten XML verbinden. Danach gilt der Stand der XML: ohne Ueberschreiben bleiben
 // vorhandene Werte (sie koennen von Hand korrigiert sein), fehlende werden aus der Messung ergaenzt.
+// XML-Track zu einer Audiodatei: Dateiname eindeutig, sonst ueber den Musikordner (volle Location).
+// Mehrdeutige Treffer werden nicht geraten: { ambiguous: n } statt des ersten Treffers.
+function rbFindTrack(lib, fileName) {
+  if (!lib) return { track: null, ambiguous: 0 };
+  const name = String(fileName || '').toLowerCase();
+  const hits = lib.tracks.filter(t => t.file.toLowerCase() === name);
+  if (hits.length <= 1) return { track: hits[0] || null, ambiguous: 0 };
+  const loc = rbLocation(rbMusicFolder(), fileName);
+  const dec = v => { try { return decodeURIComponent(v).toLowerCase(); } catch (e) { return String(v).toLowerCase(); } };
+  const exact = loc ? hits.filter(t => dec(t.location) === dec(loc)) : [];
+  return exact.length === 1 ? { track: exact[0], ambiguous: 0 } : { track: null, ambiguous: hits.length };
+}
+
+// Verbindung zur XML loesen: es gelten wieder die eigenen Messwerte
+function rbUnlinkEntry(e) {
+  delete e.rbTrackId; delete e.rbChanges;
+  if (e.analysis) { e.bpm = e.analysis.bpm; e.key = e.analysis.key; e.keyName = e.analysis.keyName; e.status = taStatus(e.analysis); }
+}
+
+function rbAmbiguousStatus(a, n) { return `${taStatus(a)}; Dateiname ${n}x in der XML, nicht zugeordnet: Musikordner angeben`; }
+
 function rbLinkEntry(entry, rb, a, overwrite) {
   const had = !overwrite && (rb.bpm || rb.key);
+  // derselbe XML-Track erscheint nur einmal in der Bibliothek (reiner Import-Eintrag wird durch die Analyse ersetzt)
+  const lib = setlistState.library;
+  for (let i = lib.length - 1; i >= 0; i--) if (lib[i] !== entry && lib[i].source === 'rekordbox' && lib[i].rbTrackId === rb.trackId) lib.splice(i, 1);
   entry.rbTrackId = rb.trackId;
   entry.title = rb.name || entry.title; entry.artist = rb.artist || entry.artist;
   entry.rbChanges = rbApplyAnalysis(setlistState.rekordbox, rb, a, overwrite);
@@ -17622,7 +17646,7 @@ async function analyzeTrackFiles(files) {
   const out = [];
   for (const file of Array.from(files || [])) {
     const same = e => (e.file || '').toLowerCase() === file.name.toLowerCase();
-    const rb = setlistState.rekordbox && setlistState.rekordbox.tracks.find(same);
+    const rb = rbFindTrack(setlistState.rekordbox, file.name).track;
     // Track aus der Rekordbox-XML oder eine fruehere Analyse derselben Datei wiederverwenden statt doppelt fuehren
     let entry = rb ? setlistState.library.find(e => e.rbTrackId === rb.trackId) : setlistState.library.find(e => e.source === 'analyse' && same(e));
     if (!entry) { entry = { id: 'lib_' + (++trackLibrarySeq), file: file.name, ...trackFromFileName(file.name) }; setlistState.library.push(entry); }
@@ -17634,7 +17658,11 @@ async function analyzeTrackFiles(files) {
       const a = await analyzeTrackAsync(dec.channels, dec.sampleRate, { bpmRange: range });
       Object.assign(entry, { bpm: a.bpm, key: a.key, keyName: a.keyName, energy: a.energy, duration: a.duration, firstDownbeat: a.firstDownbeat,
         bpmConfidence: a.bpmConfidence, keyConfidence: a.keyConfidence, status: taStatus(a), analysis: a });
-      if (rb) rbLinkEntry(entry, rb, a, overwrite);
+      // waehrend der Analyse kann eine andere XML importiert worden sein: Zuordnung gegen die aktuelle Sammlung pruefen
+      rbUnlinkEntry(entry);
+      const cur = rbFindTrack(setlistState.rekordbox, file.name);
+      if (cur.track) rbLinkEntry(entry, cur.track, a, overwrite);
+      else if (cur.ambiguous) entry.status = rbAmbiguousStatus(a, cur.ambiguous);
     } catch (err) { entry.status = 'Fehler: ' + err.message; }
     out.push(entry);
     renderTrackLibrary();
@@ -17653,11 +17681,15 @@ async function importRekordboxXml(file) {
     // TrackIDs gelten nur innerhalb einer Bibliothek: Eintraege der vorigen XML entfernen, Analysen neu zuordnen
     const library = setlistState.library;
     for (let i = library.length - 1; i >= 0; i--) if (library[i].source === 'rekordbox') library.splice(i, 1);
-    for (const e of library) { delete e.rbTrackId; delete e.rbChanges; }
+    for (const e of library) rbUnlinkEntry(e);
     let linked = 0;
+    for (const e of library.filter(x => x.source === 'analyse' && x.analysis)) {
+      const m = rbFindTrack(lib, e.file);
+      if (m.track && !library.some(x => x.rbTrackId === m.track.trackId)) { rbLinkEntry(e, m.track, e.analysis, overwrite); linked++; }
+      else if (m.ambiguous) e.status = rbAmbiguousStatus(e.analysis, m.ambiguous);
+    }
     for (const t of lib.tracks) {
-      const e = library.find(x => x.source === 'analyse' && x.analysis && !x.rbTrackId && (x.file || '').toLowerCase() === t.file.toLowerCase());
-      if (e) { rbLinkEntry(e, t, e.analysis, overwrite); linked++; continue; }
+      if (library.some(x => x.rbTrackId === t.trackId)) continue;
       library.push({ id: 'rb_' + (++trackLibrarySeq) + '_' + t.trackId, rbTrackId: t.trackId, file: t.file, title: t.name || t.file, artist: t.artist, bpm: t.bpm, key: t.key,
         keyName: t.tonality, duration: t.totalTime, energy: null, source: 'rekordbox', status: t.bpm && t.key ? 'aus Rekordbox' : 'BPM/Tonart fehlt' });
     }
@@ -17674,8 +17706,19 @@ function exportRekordboxXml() {
   const needFolder = n => { if (msg) msg.textContent = `Export angehalten: ${n} analysierte Tracks brauchen einen Pfad. Bitte den Musikordner als absoluten Pfad angeben (z. B. /Users/dj/Music oder C:\\Music).`; return null; };
   let doc;
   if (setlistState.rekordbox) {
-    // analysierte Tracks ohne Gegenstueck in der XML nicht stillschweigend weglassen
-    const extra = setlistState.library.filter(e => e.source === 'analyse' && e.analysis && !e.rbTrackId);
+    // analysierte Tracks ohne Zuordnung: mit dem jetzt angegebenen Musikordner erneut zuordnen; mehrdeutige halten
+    // den Export an, Tracks ohne Gegenstueck kommen neu in die Sammlung (nichts wird stillschweigend weggelassen)
+    const overwrite = !!document.getElementById('rbOverwrite')?.checked;
+    const open = setlistState.library.filter(e => e.source === 'analyse' && e.analysis && !e.rbTrackId);
+    const extra = [], ambiguous = [];
+    for (const e of open) {
+      const m = rbFindTrack(setlistState.rekordbox, e.file);
+      if (m.track && !setlistState.library.some(x => x !== e && x.rbTrackId === m.track.trackId && x.source === 'analyse')) rbLinkEntry(e, m.track, e.analysis, overwrite);
+      else if (m.track || m.ambiguous) ambiguous.push(e);
+      else extra.push(e);
+    }
+    if (open.length) renderTrackLibrary();
+    if (ambiguous.length) { if (msg) msg.textContent = `Export angehalten: ${ambiguous.length} analysierte Tracks passen auf mehrere gleichnamige Dateien in der XML. Bitte den Musikordner dieser Dateien angeben.`; return null; }
     if (extra.length) { if (!folderOk) return needFolder(extra.length); rbAppendTracks(setlistState.rekordbox, extra, folder); renderTrackLibrary(); }
     doc = setlistState.rekordbox.doc;
   } else {

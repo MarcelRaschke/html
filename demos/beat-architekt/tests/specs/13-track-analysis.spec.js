@@ -157,6 +157,71 @@ test.describe('Track-Analyse (Phase 42)', () => {
     expect(await page.evaluate(() => window.__xss)).toBeUndefined();
   });
 
+  test('Rekordbox-XML: Zuordnung eindeutig (Import waehrend der Analyse, Loesen der Verbindung, gleichnamige Dateien)', async ({ app, page }, testInfo) => {
+    test.setTimeout(120_000);
+    await app.load();
+    await page.evaluate(() => { document.getElementById('phase34SetlistPanel').style.display = 'block'; });
+    const mk = (i, name) => { const tr = renderReferenceTrack(REF_SET[i], { seed: 900 + i, duration: 30 }); return { name, mimeType: 'audio/wav', buffer: wav16(tr.samples, tr.sampleRate) }; };
+    const xmlOf = tracks => `<?xml version="1.0" encoding="UTF-8"?><DJ_PLAYLISTS Version="1.0.0"><COLLECTION Entries="${tracks.length}">${tracks.join('')}</COLLECTION><PLAYLISTS><NODE Type="0" Name="ROOT" Count="0"/></PLAYLISTS></DJ_PLAYLISTS>`;
+    const idle = () => page.waitForFunction(() => setlistState.library.every(t => t.status !== 'analysiere ...'), null, { timeout: 60_000 });
+    const trackAttrs = id => page.evaluate(id => { const t = setlistState.rekordbox.tracks.find(x => x.trackId === id); return { bpm: t.el.getAttribute('AverageBpm'), ton: t.el.getAttribute('Tonality'), kids: t.el.children.length }; }, id);
+
+    // 1) Import waehrend der Analyse: die Analyse gehoert danach zur neuen Sammlung, nicht zur alten TrackID 102
+    await page.setInputFiles('#rekordboxInput', RB_SAMPLE);
+    await expect(page.locator('#rekordboxStatus')).toContainText('4 Tracks');
+    await page.evaluate(() => { const orig = analyzeTrackAsync; window.__gate = new Promise(r => { window.__release = r; }); analyzeTrackAsync = async (...a) => { await window.__gate; return orig(...a); }; });
+    await page.setInputFiles('#trackAnalysisInput', [mk(2, 'Tram 13 - Hardbrücke Nights.wav')]);
+    await page.waitForFunction(() => setlistState.library.some(t => t.status === 'analysiere ...'));
+    const second = xmlOf([
+      '<TRACK TrackID="102" Name="Zwei" Artist="Andere" Tonality="" TotalTime="200" Location="file://localhost/Volumes/USB/Andere%20-%20Zwei.wav"/>',
+      '<TRACK TrackID="7" Name="Hardbrücke Nights" Artist="Tram 13" Tonality="" TotalTime="291" Location="file://localhost/Volumes/USB/Tram%2013%20-%20Hardbr%C3%BCcke%20Nights.wav"/>']);
+    await page.setInputFiles('#rekordboxInput', { name: 'zweite.xml', mimeType: 'application/xml', buffer: Buffer.from(second) });
+    await expect(page.locator('#rekordboxStatus')).toContainText('zweite.xml: 2 Tracks');
+    await page.evaluate(() => window.__release());
+    await idle();
+    const e1 = await page.evaluate(() => setlistState.library.filter(t => t.file === 'Tram 13 - Hardbrücke Nights.wav').map(t => [t.source, t.rbTrackId]));
+    expect(e1).toEqual([['analyse', '7']]);
+    expect((await trackAttrs('7')).kids).toBe(2);
+    expect(await trackAttrs('102')).toEqual({ bpm: null, ton: '', kids: 0 });
+    expect(await page.evaluate(() => setlistState.library.filter(t => t.rbTrackId === '7').length)).toBe(1);
+
+    // 2) Verbindung loesen: es gelten wieder die Messwerte, nicht die Werte der verworfenen XML
+    await page.setInputFiles('#rekordboxInput', RB_SAMPLE);
+    await page.setInputFiles('#trackAnalysisInput', [mk(0, 'Aqua Verde - Limmat Lights.wav')]);
+    await idle();
+    const kept = await page.evaluate(() => { const e = setlistState.library.find(t => t.file === 'Aqua Verde - Limmat Lights.wav'); return [e.bpm, e.key, e.analysis.bpm, e.analysis.key]; });
+    expect(kept.slice(0, 2)).toEqual([122, '8A']);
+    expect(Math.abs(kept[2] - 124)).toBeLessThanOrEqual(0.5);
+    await page.setInputFiles('#rekordboxInput', { name: 'zweite.xml', mimeType: 'application/xml', buffer: Buffer.from(second) });
+    await expect(page.locator('#rekordboxStatus')).toContainText('zweite.xml');
+    const detached = await page.evaluate(() => { const e = setlistState.library.find(t => t.file === 'Aqua Verde - Limmat Lights.wav'); return [e.bpm, e.key, e.keyName, e.status, e.rbTrackId || null]; });
+    expect(detached).toEqual([kept[2], kept[3], await page.evaluate(() => setlistState.library.find(t => t.file === 'Aqua Verde - Limmat Lights.wav').analysis.keyName), 'gemessen', null]);
+
+    // 3) gleicher Dateiname in zwei Ordnern: nicht raten; erst der Musikordner entscheidet
+    const twins = xmlOf([
+      '<TRACK TrackID="1" Name="Track 01 (A)" Artist="" Tonality="" TotalTime="200" Location="file://localhost/Volumes/USB/AlbumA/track01.wav"/>',
+      '<TRACK TrackID="2" Name="Track 01 (B)" Artist="" Tonality="" TotalTime="200" Location="file://localhost/Volumes/USB/Album%20B/track01.wav"/>']);
+    await page.setInputFiles('#rekordboxInput', { name: 'zwillinge.xml', mimeType: 'application/xml', buffer: Buffer.from(twins) });
+    await page.setInputFiles('#trackAnalysisInput', [mk(3, 'track01.wav')]);
+    await idle();
+    const amb = await page.evaluate(() => setlistState.library.find(t => t.file === 'track01.wav' && t.source === 'analyse'));
+    expect(amb.status).toContain('Dateiname 2x in der XML, nicht zugeordnet');
+    expect(amb.rbTrackId).toBeUndefined();
+    expect([await trackAttrs('1'), await trackAttrs('2')]).toEqual([{ bpm: null, ton: '', kids: 0 }, { bpm: null, ton: '', kids: 0 }]);
+    let downloads = 0; page.on('download', () => downloads++);
+    await page.fill('#rbMusicFolder', '/Users/dj/Music');
+    await page.click('#rekordboxExportBtn');
+    await expect(page.locator('#rekordboxStatus')).toContainText('passen auf mehrere gleichnamige Dateien');
+    expect(downloads).toBe(0);
+    await page.fill('#rbMusicFolder', '/Volumes/USB/Album B');
+    const [dl] = await Promise.all([page.waitForEvent('download'), page.click('#rekordboxExportBtn')]);
+    const out = testInfo.outputPath('zwillinge.xml'); await dl.saveAs(out);
+    const res = await page.evaluate(x => { const d = new DOMParser().parseFromString(x, 'application/xml'); return Array.from(d.querySelectorAll('COLLECTION > TRACK'), t => [t.getAttribute('TrackID'), !!t.getAttribute('AverageBpm'), t.children.length]); }, fs.readFileSync(out, 'utf8'));
+    // Track 1 unveraendert, Track 2 ergaenzt; die beiden frueher analysierten Dateien kommen als 3 und 4 dazu
+    expect(res).toEqual([['1', false, 0], ['2', true, 2], ['3', true, 2], ['4', true, 2]]);
+    expect(await page.evaluate(() => setlistState.library.find(t => t.file === 'track01.wav' && t.source === 'analyse').rbTrackId)).toBe('2');
+  });
+
   test('Rekordbox-XML: Roundtrip ohne Verlust, Analyse ergaenzt nur Fehlendes', async ({ app, page }, testInfo) => {
     test.skip(!XMLLINT && !process.env.CI, 'xmllint fehlt (in CI Pflicht)');
     test.setTimeout(120_000);
