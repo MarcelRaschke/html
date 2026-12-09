@@ -67,7 +67,8 @@ function toOsc(msg, latencyMs) {
   } else if (msg.t === 'b') {
     out.push(encodeOscMessage('/ba/beat/tick', [i(msg.bar), i(msg.beat)]));
   } else return null;
-  out.push(encodeOscMessage('/ba/ts', [{ type: 's', value: String(msg.ts) }]));
+  // nur endliche Zahlen umwandeln: String() auf ein Objekt mit kaputtem toString wirft
+  out.push(encodeOscMessage('/ba/ts', [{ type: 's', value: Number.isFinite(msg.ts) ? String(msg.ts) : '' }]));
   if (Number.isFinite(latencyMs)) out.push(encodeOscMessage('/ba/latency', [f(latencyMs)]));
   return encodeOscBundle(out);
 }
@@ -166,7 +167,7 @@ function startBridge(opts = {}) {
         if (msg.t === 'clock') { if (Number.isFinite(msg.offset)) client.offset = msg.offset; if (Number.isFinite(msg.rtt)) client.rtt = msg.rtt; continue; }
         // Latenz: Browser-Erfassung (auf Bridge-Uhr umgerechnet) bis Versand
         const sendAt = Date.now(), lat = Number.isFinite(msg.ts) ? sendAt - (msg.ts + client.offset) : NaN;
-        const pkt = toOsc(msg, lat);
+        let pkt; try { pkt = toOsc(msg, lat); } catch { continue; } // eine kaputte Nachricht beendet nie die Verbindung
         if (!pkt) continue;
         udp.send(pkt, cfg.oscPort, cfg.oscHost, err => { if (err) stats.udpErrors++; });
         stats.sent++;

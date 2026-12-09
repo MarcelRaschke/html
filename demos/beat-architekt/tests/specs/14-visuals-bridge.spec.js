@@ -75,10 +75,17 @@ test.describe('Live-Visuals-Bridge (Phase 43)', () => {
       ws.send('kein json'); ws.send(JSON.stringify({ t: 'unbekannt' }));
       ws.send(JSON.stringify({ t: 'o', k: 'kick', s: 3.5, ts: Date.now() }));
       ws.send(JSON.stringify({ t: 'f', ts: Date.now(), b: [0.9, 0.5, 0.25, 0.1], lufs: -9.5, bpm: 125, bar: 2, beat: 1, phase: 0.5 }));
+      // Zeitmarke ohne Zahl (Objekt mit kaputtem toString, Text): leer weitergeben, Verbindung bleibt offen
+      ws.send('{"t":"b","bar":1,"beat":0,"ts":{"toString":null}}');
+      ws.send(JSON.stringify({ t: 'o', k: 'snare', s: 1, ts: 'abc' }));
+      ws.send(JSON.stringify({ t: 'o', k: 'hat', s: 2, ts: Date.now() }));
       await new Promise(r => setTimeout(r, 300));
+      expect(ws.readyState).toBe(WebSocket.OPEN);
       ws.close();
       const addr = rx.msgs.map(m => m.address);
-      expect(addr).toEqual(['/ba/onset/kick', '/ba/ts', '/ba/latency', '/ba/bands', '/ba/loudness', '/ba/beat', '/ba/bpm', '/ba/ts', '/ba/latency']); // ohne ol keine /ba/audio-latency
+      expect(addr).toEqual(['/ba/onset/kick', '/ba/ts', '/ba/latency', '/ba/bands', '/ba/loudness', '/ba/beat', '/ba/bpm', '/ba/ts', '/ba/latency', // ohne ol keine /ba/audio-latency
+        '/ba/beat/tick', '/ba/ts', '/ba/onset/snare', '/ba/ts', '/ba/onset/hat', '/ba/ts', '/ba/latency']);
+      expect([rx.msgs[10].args, rx.msgs[12].args]).toEqual([[''], ['']]);
       expect(rx.msgs[0].args[0]).toBeCloseTo(3.5, 5);
       expect(rx.msgs[3].args.map(v => Math.round(v * 100) / 100)).toEqual([0.9, 0.5, 0.25, 0.1]);
       expect(rx.msgs[5].args[0]).toBe(2); expect(rx.msgs[5].args[1]).toBe(1);

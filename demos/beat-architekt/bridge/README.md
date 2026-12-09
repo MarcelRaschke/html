@@ -45,7 +45,7 @@ Jede Nachricht des Browsers wird zu einem OSC-Bundle (Zeitmarke "sofort").
 | `/ba/audio-latency` | f | mit den Baendern; Ausgabe-Latenz des Browsers in ms |
 | `/ba/onset/kick`, `/ba/onset/snare`, `/ba/onset/hat` | f | sofort beim Onset; Staerke (Verhaeltnis schnelle/langsame Huellkurve) |
 | `/ba/beat/tick` | i i | bei jedem neuen Schlag; Takt, Schlag. Ist die Bridge vor dem ersten Play verbunden, kommt auch der erste Schlag (Takt 1, Schlag 0) an |
-| `/ba/ts` | s | in jedem Bundle; Erfassungszeit im Browser (Unix-Millisekunden als Text) |
+| `/ba/ts` | s | in jedem Bundle; Erfassungszeit im Browser (Unix-Millisekunden als Text; leer, wenn der Browser keine Zahl geschickt hat) |
 | `/ba/latency` | f | in jedem Bundle; Erfassung bis Versand an der Bridge in ms |
 
 ## Latenz
