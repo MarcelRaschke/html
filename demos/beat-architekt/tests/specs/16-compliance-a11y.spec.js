@@ -439,7 +439,7 @@ test.describe('Datenschutz, KI-Transparenz, Barrierefreiheit (Phase 45)', () => 
     expect(human.sheet).toContain('keine KI-generierten Inhalte im Master-Take erfasst');
   });
 
-  test('KI-Kennzeichnung: Herkunft gehoert zum exportierten Take und endet mit der Aufnahmegrenze', async ({ app, page }) => {
+  test('KI-Kennzeichnung: Herkunft gehoert zum exportierten Take und endet mit der Aufnahmegrenze und mit Stop', async ({ app, page }) => {
     test.setTimeout(90_000);
     await app.load();
     await app.initAudio();
@@ -490,6 +490,20 @@ test.describe('Datenschutz, KI-Transparenz, Barrierefreiheit (Phase 45)', () => 
     try {
       expect(await take(300, 600)).toMatchObject({ truncated: false, ai: true });
       expect(await take(0.5, 1200)).toEqual({ seconds: 0.5, truncated: true, ai: false });
+      // 3) Ausklingphase nach Stop: der Take laeuft noch, ein jetzt geladenes KI-Pattern wird aber nicht gespielt
+      const tail = async aiBeforeStop => {
+        await page.evaluate(() => { clearGrid(); masterRecorder.maxSeconds = 300; window.__prevTake = playbackState.audioBuffer; });
+        await app.fillPattern();
+        await app.play(); await page.waitForTimeout(400);
+        if (aiBeforeStop) { await page.evaluate(grid => applyAIPattern({ name: 'KI vor Stop', genre: 'techno', grid }), AI_GRID); await page.waitForTimeout(300); }
+        await app.stop();
+        const recording = await page.evaluate(grid => { const r = masterRecorder.recording && !isPlaying;
+          clearGrid(); applyAIPattern({ name: 'KI nach Stop', genre: 'techno', grid }); return r; }, AI_GRID);
+        await page.waitForFunction(() => !masterRecorder.recording && playbackState.audioBuffer && playbackState.audioBuffer !== window.__prevTake, null, { timeout: 15_000 });
+        return { recording, ai: await page.evaluate(() => !!currentTakeProvenance()) };
+      };
+      expect(await tail(false)).toEqual({ recording: true, ai: false });
+      expect(await tail(true)).toEqual({ recording: true, ai: true });
     } finally {
       await page.evaluate(() => { masterRecorder.maxSeconds = 300; });
     }
