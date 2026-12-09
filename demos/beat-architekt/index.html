@@ -1603,14 +1603,57 @@ let gridProvenance = null;
 
 function setGridProvenance(prov) {
   gridProvenance = prov ? { ...prov } : null;
+  takeNoteProvenance();
   renderAIBadge();
 }
 
 function markGridEditedByUser() {
   if (gridProvenance && !gridProvenance.editedByUser) {
     gridProvenance.editedByUser = true;
+    takeNoteProvenance();
     renderAIBadge();
   }
+}
+
+// KI-Herkunft des Master-Takes: jede generative KI-Quelle, die waehrend der Aufnahme im Grid lag.
+// Die Herkunft ist an genau den aufgenommenen AudioBuffer gebunden; wird playbackState.audioBuffer
+// anderweitig ersetzt, gilt sie nicht mehr.
+let takeAiSources = null;      // Map system -> Herkunft, nur waehrend einer Aufnahme
+let takeProvenanceRecord = null; // { buffer, provenance }
+
+function takeNoteProvenance() {
+  // nach Erreichen der Aufnahmegrenze kommt kein Audio mehr in den Take, also auch keine Herkunft
+  if (takeAiSources && !masterRecorderFull() && gridProvenance && gridProvenance.aiGenerated) takeAiSources.set(gridProvenance.system, { ...gridProvenance });
+}
+
+function buildTakeProvenance(sources) {
+  const list = sources ? [...sources.values()] : [];
+  if (!list.length) return null;
+  const uniq = arr => [...new Set(arr.filter(Boolean))];
+  return {
+    aiGenerated: true,
+    notice: AI_NOTICE,
+    scope: 'Master-Take',
+    systems: list.map(x => x.system),
+    generator: uniq(list.map(x => x.generator)).join(' + '),
+    method: uniq(list.map(x => x.method)).join(' + '),
+    model: uniq(list.map(x => x.model)).join(', ') || null,
+    editedByUser: list.every(x => x.editedByUser),
+    createdAt: new Date().toISOString()
+  };
+}
+
+function currentTakeProvenance() {
+  const pb = typeof playbackState !== 'undefined' ? playbackState : null;
+  return takeProvenanceRecord && pb && takeProvenanceRecord.buffer === pb.audioBuffer ? takeProvenanceRecord.provenance : null;
+}
+
+// Kennzeichnung fuer Audio-Metadaten: Klartextzeile und kompaktes JSON (maschinenlesbar, Art. 50 Abs. 2)
+function aiAudioTags(ai) {
+  if (!ai || !ai.aiGenerated) return null;
+  const compact = { aiGenerated: true, notice: ai.notice || AI_NOTICE, systems: ai.systems || [ai.system], generator: ai.generator,
+    method: ai.method, model: ai.model || null, editedByUser: !!ai.editedByUser, scope: ai.scope || null, createdAt: ai.createdAt || null };
+  return { line: aiNoticeLine(ai), json: JSON.stringify(compact) };
 }
 
 function renderAIBadge() {
@@ -2784,6 +2827,10 @@ class MasterRecorderProcessor extends AudioWorkletProcessor {
 registerProcessor('master-recorder', MasterRecorderProcessor);
 `;
 
+function masterRecorderFull() {
+  return !!(audioCtx && masterRecorder.frames >= masterRecorder.maxSeconds * audioCtx.sampleRate);
+}
+
 function masterRecorderPush(l, r) {
   if (!masterRecorder.recording) return;
   const max = masterRecorder.maxSeconds * audioCtx.sampleRate;
@@ -2851,6 +2898,8 @@ function startMasterRecording() {
   masterRecorder.chunksL = []; masterRecorder.chunksR = [];
   masterRecorder.frames = 0; masterRecorder.truncated = false;
   masterRecorder.recording = true;
+  takeAiSources = new Map(); // Phase 45: KI-Herkunft dieses Takes
+  takeNoteProvenance();
   updateRecordingInfo('Aufnahme laeuft ...');
   initMasterRecorder().then(() => {
     if (masterRecorder.mode === 'worklet' && masterRecorder.recording) masterRecorder.node.port.postMessage('start');
@@ -2864,6 +2913,8 @@ function stopMasterRecording() {
     masterRecorder.recording = false;
     masterRecorder.pendingStop = null;
     const frames = masterRecorder.frames;
+    const takeSources = takeAiSources;
+    takeAiSources = null;
     if (!frames) { updateRecordingInfo('Kein Signal aufgenommen'); return playbackState.audioBuffer; }
     const buf = audioCtx.createBuffer(2, frames, audioCtx.sampleRate);
     const L = buf.getChannelData(0), R = buf.getChannelData(1);
@@ -2875,9 +2926,11 @@ function stopMasterRecording() {
     }
     masterRecorder.chunksL = []; masterRecorder.chunksR = [];
     playbackState.audioBuffer = buf;
+    takeProvenanceRecord = { buffer: buf, provenance: buildTakeProvenance(takeSources) };
     if (typeof renderReleasePreflight === 'function') renderReleasePreflight();
     updateRecordingInfo(`Take: ${buf.duration.toFixed(1)} s, ${buf.sampleRate / 1000} kHz Stereo` +
-      (masterRecorder.truncated ? ` (auf ${masterRecorder.maxSeconds} s begrenzt)` : ''));
+      (masterRecorder.truncated ? ` (auf ${masterRecorder.maxSeconds} s begrenzt)` : '') +
+      (takeProvenanceRecord.provenance ? ' · enthaelt KI-generierte Inhalte (wird in Exporten gekennzeichnet)' : ''));
     return buf;
   };
   if (masterRecorder.mode === 'worklet' && masterRecorder.node) {
@@ -4260,7 +4313,9 @@ function deliveryMetadata(fallbackTitle) {
     genre: s(m.genre),
     date: s(m.releaseDate),
     isrc: s(m.isrc).replace(/-/g, '').toUpperCase(),
-    coverFile: m.coverArtFile || null
+    coverFile: m.coverArtFile || null,
+    // Phase 45: KI-Herkunft des Master-Takes (EU AI Act Art. 50), null bei rein menschlichem Inhalt
+    ai: currentTakeProvenance()
   };
 }
 
@@ -4337,11 +4392,15 @@ function encodeWAV(buffer, opts = {}) {
   const chunks = [riffChunk('fmt ', fmt), riffChunk('data', data)];
   const m = opts.metadata;
   if (m) {
+    const ai = aiAudioTags(m.ai);
     const info = [];
     const add = (id, v) => { if (v) info.push(riffChunk(id, concatBytes([textEnc.encode(v), u8(0)]))); };
     add('INAM', m.title); add('IART', m.artist); add('IPRD', m.album); add('IGNR', m.genre);
-    add('ICRD', m.date); add('ICMT', m.isrc ? 'ISRC ' + m.isrc : ''); add('ISFT', DELIVERY_ENCODER_NAME);
+    add('ICRD', m.date); add('ICMT', [m.isrc ? 'ISRC ' + m.isrc : '', ai ? ai.line : ''].filter(Boolean).join(' | '));
+    add('ISFT', DELIVERY_ENCODER_NAME);
     if (info.length) chunks.push(riffChunk('LIST', concatBytes([ascii('INFO'), ...info])));
+    // Phase 45: maschinenlesbare KI-Herkunft als eigener Chunk (Leser ueberspringen unbekannte Chunks)
+    if (ai) chunks.push(riffChunk('aipv', textEnc.encode(ai.json)));
   }
   const body = concatBytes([ascii('WAVE'), ...chunks]);
   return new Blob([concatBytes([ascii('RIFF'), u32le(body.length), body])], { type: 'audio/wav' });
@@ -4376,10 +4435,13 @@ function encodeAIFF(buffer, opts = {}) {
   const chunks = [iffChunk('COMM', comm)];
   const m = opts.metadata;
   if (m) {
+    const ai = aiAudioTags(m.ai);
     if (m.title) chunks.push(iffChunk('NAME', textEnc.encode(m.title)));
     if (m.artist) chunks.push(iffChunk('AUTH', textEnc.encode(m.artist)));
+    // Phase 45: JSON-Herkunft in einem eigenen ANNO-Chunk vor dem Klartext-ANNO (ffmpeg zeigt den letzten als comment)
+    if (ai) chunks.push(iffChunk('ANNO', textEnc.encode('AI-PROVENANCE ' + ai.json)));
     const anno = [m.album && 'Album: ' + m.album, m.genre && 'Genre: ' + m.genre, m.date && 'Date: ' + m.date,
-      m.isrc && 'ISRC: ' + m.isrc, 'Encoder: ' + DELIVERY_ENCODER_NAME].filter(Boolean).join('; ');
+      m.isrc && 'ISRC: ' + m.isrc, 'Encoder: ' + DELIVERY_ENCODER_NAME, ai && ai.line].filter(Boolean).join('; ');
     chunks.push(iffChunk('ANNO', textEnc.encode(anno)));
   }
   chunks.push(iffChunk('SSND', ssnd));
@@ -4396,6 +4458,13 @@ function buildID3v24(meta, cover) {
   const text = (id, v) => { if (v) frame(id, concatBytes([u8(3), textEnc.encode(v)])); }; // 3 = UTF-8
   text('TIT2', meta.title); text('TPE1', meta.artist); text('TALB', meta.album); text('TCON', meta.genre);
   text('TDRC', meta.date); text('TSRC', meta.isrc); text('TSSE', DELIVERY_ENCODER_NAME);
+  const ai = aiAudioTags(meta.ai);
+  if (ai) { // Phase 45: COMM (Klartext) und TXXX (maschinenlesbar)
+    frame('COMM', concatBytes([u8(3), ascii('deu'), u8(0), textEnc.encode(ai.line)]));
+    const txxx = (desc, v) => frame('TXXX', concatBytes([u8(3), textEnc.encode(desc), u8(0), textEnc.encode(v)]));
+    txxx('AI_GENERATED', 'true');
+    txxx('AI_PROVENANCE', ai.json);
+  }
   if (cover) frame('APIC', concatBytes([u8(3), ascii(cover.mime), u8(0), u8(3), u8(0), cover.bytes])); // 3 = Front Cover
   const body = concatBytes(frames);
   return concatBytes([ascii('ID3'), u8(4, 0, 0), synchsafe(body.length), body]);
@@ -4537,7 +4606,9 @@ function buildOggOpus({ packets, channels, inputSampleRate, preSkip, totalSample
   const serial = (Math.random() * 4294967295) >>> 0;
   const head = concatBytes([ascii('OpusHead'), u8(1, channels), u16le(preSkip), u32le(inputSampleRate), u16le(0), u8(0)]);
   const m = metadata || {};
-  const comments = [['TITLE', m.title], ['ARTIST', m.artist], ['ALBUM', m.album], ['GENRE', m.genre], ['DATE', m.date], ['ISRC', m.isrc], ['ENCODER', DELIVERY_ENCODER_NAME]]
+  const ai = aiAudioTags(m.ai);
+  const comments = [['TITLE', m.title], ['ARTIST', m.artist], ['ALBUM', m.album], ['GENRE', m.genre], ['DATE', m.date], ['ISRC', m.isrc], ['ENCODER', DELIVERY_ENCODER_NAME],
+    ['COMMENT', ai && ai.line], ['AI_GENERATED', ai && 'true'], ['AI_PROVENANCE', ai && ai.json]]
     .filter(([, v]) => v).map(([k, v]) => `${k}=${v}`);
   const tags = concatBytes([ascii('OpusTags'), vorbisComments('Beat Architekt', comments)]);
   const pages = [oggPage([head], 0, serial, 0, 0x02), oggPage([tags], 0, serial, 1, 0)];
@@ -4596,9 +4667,14 @@ function ilstItems(meta, cover) {
   const text = (name, v) => { if (v) items.push(mp4box(name, mp4box('data', u32be(1), u32be(0), textEnc.encode(v)))); };
   text('©nam', meta.title); text('©ART', meta.artist); text('©alb', meta.album);
   text('©gen', meta.genre); text('©day', meta.date); text('©too', DELIVERY_ENCODER_NAME);
-  if (meta.isrc) {
-    items.push(mp4box('----', mp4full('mean', 0, 0, textEnc.encode('com.apple.iTunes')), mp4full('name', 0, 0, textEnc.encode('ISRC')),
-      mp4box('data', u32be(1), u32be(0), textEnc.encode(meta.isrc))));
+  const freeform = (name, v) => items.push(mp4box('----', mp4full('mean', 0, 0, textEnc.encode('com.apple.iTunes')),
+    mp4full('name', 0, 0, textEnc.encode(name)), mp4box('data', u32be(1), u32be(0), textEnc.encode(v))));
+  if (meta.isrc) freeform('ISRC', meta.isrc);
+  const ai = aiAudioTags(meta.ai);
+  if (ai) { // Phase 45
+    text('©cmt', ai.line);
+    freeform('AI_GENERATED', 'true');
+    freeform('AI_PROVENANCE', ai.json);
   }
   if (cover) items.push(mp4box('covr', mp4box('data', u32be(cover.mime === 'image/png' ? 14 : 13), u32be(0), cover.bytes)));
   return items;
@@ -9714,14 +9790,14 @@ function showStepMenu(e, track, step) {
 
   menu.innerHTML = `
     <div style="color:#00f0ff;font-size:12px;margin-bottom:8px">VEL: ${(stepData.velocity * 100).toFixed(0)}%</div>
-    <input type="range" min="10" max="100" value="${stepData.velocity * 100}"
-      onchange="grid['${track}'][${step}].velocity = this.value / 100; renderGrid()"
+    <input type="range" min="10" max="100" value="${stepData.velocity * 100}" aria-label="Velocity"
+      onchange="grid['${track}'][${step}].velocity = this.value / 100; markGridEditedByUser(); renderGrid()"
       style="width:100px;cursor:pointer;margin-bottom:8px;display:block">
     <div style="color:#aaff00;font-size:12px;margin-bottom:8px">PAN: ${(stepData.pan * 100).toFixed(0)}%</div>
-    <input type="range" min="-100" max="100" value="${stepData.pan * 100}"
-      onchange="grid['${track}'][${step}].pan = this.value / 100; renderGrid()"
+    <input type="range" min="-100" max="100" value="${stepData.pan * 100}" aria-label="Pan"
+      onchange="grid['${track}'][${step}].pan = this.value / 100; markGridEditedByUser(); renderGrid()"
       style="width:100px;cursor:pointer;margin-bottom:8px;display:block">
-    <button onclick="grid['${track}'][${step}] = {active: false, velocity: 1.0, pan: 0}; renderGrid(); document.getElementById('stepMenu').remove()"
+    <button onclick="grid['${track}'][${step}] = {active: false, velocity: 1.0, pan: 0}; markGridEditedByUser(); renderGrid(); document.getElementById('stepMenu').remove()"
       style="width:100%;padding:4px;background:#ff3355;color:#fff;border:0;border-radius:4px;cursor:pointer;font-size:11px">Clear</button>
   `;
 
@@ -11765,6 +11841,9 @@ async function applyRemixToBatch() {
         const pattern = e.target.result;
         if (pattern) {
           pattern.grid = JSON.parse(JSON.stringify(currentRemixPair.remixed));
+          // Step-Anzahl an das Remix-Grid anpassen, sonst laedt ein 32-Step-Datensatz 16 Zellen je Spur
+          const remixSteps = (Object.values(pattern.grid)[0] || []).length;
+          if (remixSteps) pattern.steps = remixSteps;
           pattern.provenance = aiProvenance('remix', { strategy: currentRemixPair.strategy });
           pattern.lastModified = new Date().toISOString();
           store.put(pattern);
@@ -14756,6 +14835,8 @@ async function performExport(exportTask) {
 
   try {
     let buffer = playbackState.audioBuffer;
+    // Phase 45: Herkunft zusammen mit dem Buffer festhalten; ein waehrend des Exports fertiger Take aendert sie nicht
+    const takeAi = currentTakeProvenance();
 
     if (buffer.sampleRate !== exportTask.sampleRate) {
       buffer = await resampleAudio(buffer, exportTask.sampleRate);
@@ -14782,11 +14863,11 @@ async function performExport(exportTask) {
 
     // Phase 35: echte Encoder; Metadaten aus dem Release-Editor (Titel faellt auf den Dateinamen zurueck)
     const encoded = await encodeToFormat(buffer, exportTask.format, exportTask.bitrate,
-      deliveryMetadata(exportTask.title || exportTask.filename), {
+      { ...deliveryMetadata(exportTask.title || exportTask.filename), ai: takeAi }, {
         bitDepth: exportTask.bitDepth,
         onProgress: f => { bar.style.width = (75 + f * 25).toFixed(0) + '%'; }
       });
-    exportTask.result.info = `${encoded.info} · ${loudText}`;
+    exportTask.result.info = `${encoded.info} · ${loudText}` + (takeAi ? ' · KI-gekennzeichnet' : '');
     exportTask.result.bytes = encoded.blob.size;
 
     const url = URL.createObjectURL(encoded.blob);
@@ -14864,7 +14945,7 @@ function renderReleasePreflight() {
   return v;
 }
 
-function releaseDatasheet(m, files, mastered, ernIncluded, warnings) {
+function releaseDatasheet(m, files, mastered, ernIncluded, warnings, ai = null) {
   const line = (k, v) => `${(k + ':').padEnd(26)}${v}`;
   const isrc = validateISRC(m.isrc), icpn = validateICPN(m.upc);
   return [
@@ -14880,6 +14961,10 @@ function releaseDatasheet(m, files, mastered, ernIncluded, warnings) {
     line('Limiter', mastered.limitedDb < -0.05 ? `${mastered.limitedDb.toFixed(1)} dB` : 'nicht eingegriffen'), '',
     'COVER', '-----',
     line('Format', `${files.cover.format.toUpperCase()} ${files.cover.width}x${files.cover.height} px, ${files.cover.colorModel}`), '',
+    'KI-HERKUNFT (EU AI Act Art. 50)', '-------------------------------',
+    ...(ai ? [line('Kennzeichnung', ai.notice), line('Generator', ai.generator), line('Methode', ai.method + (ai.model ? `, Modell ${ai.model}` : '')),
+      line('Manuell bearbeitet', ai.editedByUser ? 'ja' : 'nein'), line('Maschinenlesbar', 'WAV-Chunk aipv (JSON) und INFO/ICMT')]
+      : [line('Kennzeichnung', 'keine KI-generierten Inhalte im Master-Take erfasst')]), '',
     'DATEIEN (SHA-256, IPFS-CID)', '---------------------------',
     ...files.list.map(f => `${f.path}\n  ${f.size} Bytes  ${f.sha256}\n  ipfs://${f.cid}`), '',
     ernIncluded ? `DDEX ERN 4.3 (AVS ${RELEASE_PACKAGE.AVS_VERSION}): ${files.xmlPath}, Absender ${m.senderDpid}, Empfaenger ${m.recipientDpid}`
@@ -14902,11 +14987,12 @@ async function createReleasePackage(opts = {}) {
   const startedAt = performance.now();
   try {
     let source = playbackState.audioBuffer;
+    const takeAi = currentTakeProvenance(); // Phase 45: vor dem Resampling, die Herkunft haengt am Original-Take
     if (source.sampleRate !== 48000) { say('Resampling auf 48 kHz ...'); source = await resampleAudio(source, 48000); }
     const mastered = await masterForDeliveryAsync(source, targetLUFS, -1.0, (f, step) => say(`Mastering: ${step} (${Math.round(f * 100)} %)`));
     const buffer = pcmToAudioBuffer(mastered.buffer);
     say('WAV 24 Bit schreiben ...');
-    const wav = await encodeToFormat(buffer, 'wav', null, { ...deliveryMetadata(m.title), isrc: m.isrc }, { bitDepth: 24 });
+    const wav = await encodeToFormat(buffer, 'wav', null, { ...deliveryMetadata(m.title), isrc: m.isrc, ai: takeAi }, { bitDepth: 24 });
     const wavBytes = new Uint8Array(await wav.blob.arrayBuffer());
     say('Pruefsummen berechnen ...');
     const root = m.upc, audioPath = `resources/${m.isrc}.wav`, coverPath = `resources/${m.upc}_cover.${cover.ext}`, xmlPath = `${m.upc}.xml`;
@@ -14926,7 +15012,7 @@ async function createReleasePackage(opts = {}) {
       entries.push({ name: files.xmlPath, data: xml });
     }
     entries.push({ name: `${root}/${audioPath}`, data: wavBytes }, { name: `${root}/${coverPath}`, data: coverBytes });
-    entries.push({ name: `${root}/Datenblatt.txt`, data: releaseDatasheet(m, files, mastered, !!xml, warnings) });
+    entries.push({ name: `${root}/Datenblatt.txt`, data: releaseDatasheet(m, files, mastered, !!xml, warnings, takeAi) });
     const zip = buildZip(entries);
     const filename = `${m.upc}_${m.isrc}.zip`;
     // Pruefsumme und Inhalts-Hash des ganzen Pakets (Phase 44): Grundlage fuer die Pruefung nach dem Veroeffentlichen
@@ -14942,7 +15028,7 @@ async function createReleasePackage(opts = {}) {
       artist: m.artist, status: 'delivered', timestamp: new Date().toISOString(), deliveryId: filename, bytes: zip.size,
       durationMs: Math.round(performance.now() - startedAt) });
     const summary = { filename, bytes: zip.size, sha256: zipSha256, cid: zipCid, ern: !!xml, xml, files: entries.map(e => e.name),
-      contents: files.list.map(f => ({ path: f.path, size: f.size, sha256: f.sha256, cid: f.cid })), lufs: mastered.lufs,
+      contents: files.list.map(f => ({ path: f.path, size: f.size, sha256: f.sha256, cid: f.cid })), lufs: mastered.lufs, ai: takeAi,
       truePeak: mastered.truePeak, targetLUFS: mastered.targetLUFS, warnings, blob: zip };
     distributionState.lastPackage = summary;
     updateDeliveryQueueUI();
