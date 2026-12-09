@@ -130,7 +130,7 @@ Pruefung: axe-core 4.14.1 (alle Regeln inkl. Best Practices) auf der Startansich
 
 ## 4. Offene Punkte
 
-1. API-Schluessel liegen im Klartext im localStorage. Produktiv: Aufruf ueber einen eigenen Proxy mit Authentifizierung, Schluessel nur serverseitig.
-2. Die direkten Browser-Aufrufe an `api.anthropic.com` senden die Header `anthropic-version` und `anthropic-dangerous-direct-browser-access` nicht; gegen die echte API schlagen sie fehl. Behebung zusammen mit Punkt 1.
-3. Audio: kein Wasserzeichen (siehe 2.4). Video-Export (WebM ueber MediaRecorder) traegt keine Kennzeichnung. Die Funktion "Neural Stem Separation" (`separateSampleToStems`, `createStemBuffer`) trennt nicht, sondern erzeugt skaliertes Rauschen; sie ist weder KI noch gekennzeichnet, ihre Stem-Exporte nutzen einen eigenen WAV-Schreiber ohne Metadaten. Die Bezeichnung ist irrefuehrend und sollte bis zu einer echten Umsetzung geaendert werden.
-4. Bildschirmleser-Test mit NVDA/VoiceOver steht aus; axe deckt nur automatisch pruefbare Kriterien ab.
+1. API-Schluessel liegen im Klartext im localStorage. Produktiv: Aufruf ueber einen eigenen Proxy mit Authentifizierung, Schluessel nur serverseitig. Umsetzung: Phase 49 ([Roadmap](ROADMAP-PHASE-46-53.md)).
+2. Die direkten Browser-Aufrufe an `api.anthropic.com` senden die Header `anthropic-version` und `anthropic-dangerous-direct-browser-access` nicht; gegen die echte API schlagen sie fehl. Behebung zusammen mit Punkt 1 in Phase 49.
+3. Audio: kein Wasserzeichen (siehe 2.4). Video-Export (WebM ueber MediaRecorder) traegt keine Kennzeichnung. Die Funktion "Neural Stem Separation" (`separateSampleToStems`, `createStemBuffer`) trennt nicht, sondern erzeugt skaliertes Rauschen; sie ist weder KI noch gekennzeichnet, ihre Stem-Exporte nutzen einen eigenen WAV-Schreiber ohne Metadaten. Die Bezeichnung ist irrefuehrend und sollte bis zu einer echten Umsetzung geaendert werden. Umsetzung: Phase 47 entfernt die Attrappe, Phase 50 kennzeichnet Video und Stems, Phase 52 baut die Trennung echt.
+4. Bildschirmleser-Test mit NVDA/VoiceOver steht aus; axe deckt nur automatisch pruefbare Kriterien ab. Umsetzung: Phase 53.

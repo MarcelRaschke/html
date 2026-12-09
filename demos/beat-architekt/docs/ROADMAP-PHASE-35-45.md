@@ -151,3 +151,5 @@ Stand: umgesetzt, Abnahme in `tests/specs/16-compliance-a11y.spec.js`, Dokumenta
 - Jede Phase als eigener Draft-PR gegen `main`, Commits mit Sign-off (DCO).
 - Gestapelte PRs nur, wenn eine Phase den Code der vorigen braucht; nach jedem Merge wird die Basis des naechsten PRs auf `main` umgestellt, bevor er gemergt wird.
 - Abnahmekriterien werden ab Phase 36 als Tests im Repo umgesetzt.
+
+Fortsetzung: [ROADMAP-PHASE-46-53.md](ROADMAP-PHASE-46-53.md).
