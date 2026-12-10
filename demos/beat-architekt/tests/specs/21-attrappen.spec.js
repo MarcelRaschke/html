@@ -169,13 +169,16 @@ test.describe('Phase 47: Laufzeit', () => {
     expect(r.foreign).toBe('bleibt');
   });
 
-  test('Kommentar ohne Live-Raum: nichts wird lokal abgelegt, Hinweis statt stiller Erfolg', async ({ app, page }) => {
+  test('Kommentar ohne Live-Raum: nichts wird lokal abgelegt, Hinweis statt stiller Erfolg, Entwurf bleibt', async ({ app, page }) => {
     await app.load();
-    const r = await page.evaluate(() => {
-      const before = Object.keys(localStorage).sort();
-      const id = collabAddComment('Kick lauter?');
-      return { id, notice: document.getElementById('collabNotice').textContent, same: JSON.stringify(Object.keys(localStorage).sort()) === JSON.stringify(before) };
-    });
-    expect(r).toEqual({ id: null, notice: 'Erst einen Raum erstellen oder beitreten', same: true });
+    const before = await page.evaluate(() => Object.keys(localStorage).sort());
+    expect(await page.evaluate(() => collabAddComment('Kick lauter?'))).toBeNull();
+    // ueber die Oberflaeche: der Entwurf bleibt im Feld, damit er nach dem Beitritt gesendet werden kann (Copilot, #331)
+    await openTool(page, '#phase33CollaborationToggleBtn');
+    await page.fill('#commentInput', 'Bass in Takt 2 ok?');
+    await page.click('#collabCommentBtn');
+    await expect(page.locator('#collabNotice')).toHaveText('Erst einen Raum erstellen oder beitreten');
+    await expect(page.locator('#commentInput')).toHaveValue('Bass in Takt 2 ok?');
+    expect(await page.evaluate(() => Object.keys(localStorage).sort())).toEqual(before);
   });
 });

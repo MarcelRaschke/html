@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <!-- Phase 46: Content-Security-Policy. Die sha256-Werte sind die Hashes der beiden Inline-Skripte; nach jeder Skript-Aenderung: node demos/beat-architekt/tools/csp-hash.cjs --write -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' blob: 'sha256-FgL3tuihfB9N0W4evKFpqUC+/RUekD0dynb45nZAFKo=' 'sha256-kHhqpnVseaI6foxQ8/iYar4zoqvgw4+9KDz48etDJSY='; worker-src blob:; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob:; media-src 'self' data: blob:; connect-src 'self' https: wss: ws://localhost:* ws://127.0.0.1:* http://localhost:* http://127.0.0.1:*; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' blob: 'sha256-MnR0oEjp+IJ1MeOMAyymce/eaAtBEYZmKEc0FzR49DE=' 'sha256-kHhqpnVseaI6foxQ8/iYar4zoqvgw4+9KDz48etDJSY='; worker-src blob:; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob:; media-src 'self' data: blob:; connect-src 'self' https: wss: ws://localhost:* ws://127.0.0.1:* http://localhost:* http://127.0.0.1:*; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>DJ Jesse Jay — Beat Architekt | AI v2.0</title>
 <link rel="icon" type="image/png" href="assets/djjj-favicon.png">
@@ -1508,7 +1508,7 @@ function uiCollabCreate() { collabCreateRoom(uiCollabName()); }
 function uiCollabJoin() {
   try { collabJoinRoom(document.getElementById('collabRoomInput').value, uiCollabName()); } catch (e) { collabSetNotice(e.message); }
 }
-function uiCollabComment() { const input = document.getElementById('commentInput'); collabAddComment(input.value); input.value = ''; }
+function uiCollabComment() { const input = document.getElementById('commentInput'); if (collabAddComment(input.value) !== null) input.value = ''; } // Entwurf bleibt bei Ablehnung (Copilot, #331)
 function uiCollabSetRole(v) { collabSetRole(this.dataset.collabRole, v); }
 function uiVisualsConnect() {
   visualsConnect(document.getElementById('visualsUrl').value.trim(), document.getElementById('visualsToken').value.trim());
