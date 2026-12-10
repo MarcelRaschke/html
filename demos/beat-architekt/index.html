@@ -8,7 +8,7 @@
      connect-src: eigene Origin, beliebige HTTPS-Ziele (KI-Proxy, IPFS-Proxy, spaeter Firebase), dazu nur lokal
      http und ws auf 127.0.0.1 und localhost (Visuals-Bridge, lokaler IPFS-Knoten). Die Hashes prueft der Test
      19-security-baseline; nach jeder Aenderung an einem Inline-Skript: node tests/static-audit.js csp-update -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' blob: 'sha256-T3DnFPrSKC9WWGvv5yRM4JfiszyfbHwEXEDmq/n1v+k=' 'sha256-ILqU5mceIXOQL066qffBdbodnr8flqkXg0nPfpC6c24='; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob:; media-src 'self' data: blob:; connect-src 'self' https: http://127.0.0.1:* http://localhost:* ws://127.0.0.1:* ws://localhost:*; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' blob: 'sha256-5qqo7ifaJ6WNC8CMvVqejHHCZOKJDFFqNfNcERGQvR0=' 'sha256-NKbdKWNXowyFQ1mxOT8TB4RyQwA3hA49V1Tb2iHSD9E='; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob:; media-src 'self' data: blob:; connect-src 'self' https: http://127.0.0.1:* http://localhost:* ws://127.0.0.1:* ws://localhost:*; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>DJ Jesse Jay — Beat Architekt | AI v2.0</title>
 <link rel="icon" type="image/png" href="assets/djjj-favicon.png">
 <style>
@@ -10419,7 +10419,7 @@ function deletePattern(id) {
     req.onerror = () => reject(req.error);
     req.onsuccess = () => {
       if (currentPatternId === id) currentPatternId = null;
-      loadPatternLibrary();
+      Promise.resolve(loadPatternLibrary()).catch(err => console.warn('Pattern-Bibliothek nicht lesbar:', err && err.message || err));
 
       // Cloud Sync: delete from Firebase if connected
       if (firebaseDb && currentUserId) {
@@ -10436,7 +10436,7 @@ function deletePattern(id) {
 function loadPatternLibrary() {
   if (!db) return;
 
-  return new Promise((resolve) => {
+  return new Promise((resolve, reject) => {
     const tx = db.transaction([STORE_NAME], 'readonly');
     const store = tx.objectStore(STORE_NAME);
     const req = store.getAll();
@@ -10444,6 +10444,7 @@ function loadPatternLibrary() {
       patternLibrary = req.result.sort((a, b) => new Date(b.created) - new Date(a.created));
       resolve(patternLibrary);
     };
+    req.onerror = () => reject(req.error || new Error('Pattern-Bibliothek nicht lesbar'));
   });
 }
 
@@ -11098,8 +11099,9 @@ function importPatternJSON(file) {
         const store = tx.objectStore(STORE_NAME);
         const req = store.add(pattern);
         req.onsuccess = () => {
-          // erst nach dem Neuladen aufloesen, sonst rendert handleImport() die alte Liste
-          Promise.resolve(loadPatternLibrary()).then(() => resolve(pattern.id), () => resolve(pattern.id));
+          // erst nach dem Neuladen aufloesen, sonst rendert handleImport() die alte Liste;
+          // ein Lesefehler geht an handleImport() (Meldung) statt als Erfolg durch
+          Promise.resolve(loadPatternLibrary()).then(() => resolve(pattern.id), err => reject('gespeichert, aber Bibliothek nicht lesbar: ' + (err && err.message || err)));
         };
         req.onerror = () => reject(req.error);
       } catch (err) {
@@ -11409,7 +11411,7 @@ setTimeout(initViz, 100);
 initDB().then(() => {
   loadPatternLibrary().then(() => {
     renderPatternLibrary();
-  });
+  }, err => console.warn('Pattern-Bibliothek nicht lesbar:', err && err.message || err));
   loadAutomationFromDB().catch(err => console.error('Automation load failed:', err));
 
   // Phase 10: Initialize Remix Presets from localStorage
@@ -11486,7 +11488,8 @@ function testCloudConnection() {
     return;
   }
 
-  alert('Cloud Sync configuration saved. Patterns will sync when enabled.');
+  // Phase 46: das Firebase-SDK wird nicht geladen (Phase 48 bringt es selbst gehostet zurueck); keine Erfolgsmeldung
+  alert('Firebase-Konfiguration gespeichert. Cloud Sync ist in dieser Version nicht verfuegbar (Firebase-SDK wird erst mit Phase 48 wieder geladen); Patterns werden nicht synchronisiert.');
   closeCloudSyncModal();
 }
 
@@ -11859,7 +11862,7 @@ function toggleBatchSelectionMode() {
     btn.style.borderColor = batchSelectionMode ? 'var(--cyan)' : 'var(--border)';
   }
 
-  loadPatternLibrary();
+  Promise.resolve(loadPatternLibrary()).catch(err => console.warn('Pattern-Bibliothek nicht lesbar:', err && err.message || err));
   updateBatchUI();
 }
 
@@ -11869,7 +11872,7 @@ function toggleBatchSelection(patternId) {
   } else {
     batchSelectedPatterns.add(patternId);
   }
-  loadPatternLibrary();
+  Promise.resolve(loadPatternLibrary()).catch(err => console.warn('Pattern-Bibliothek nicht lesbar:', err && err.message || err));
 }
 
 function updateBatchUI() {
@@ -11923,7 +11926,7 @@ async function applyRemixToBatch() {
 
     tx.oncomplete = () => {
       updateRemixStatus('success', `✓ Applied to ${results.success} pattern${results.success !== 1 ? 's' : ''}`);
-      loadPatternLibrary();
+      Promise.resolve(loadPatternLibrary()).catch(err => console.warn('Pattern-Bibliothek nicht lesbar:', err && err.message || err));
 
       pushUndoState(`Batch remix to ${results.success} pattern${results.success !== 1 ? 's' : ''}`);
 
@@ -12297,6 +12300,7 @@ function toggleVideoExportVisualizer(analyzer) {
   <div style="background:var(--bg-card);border:1px solid var(--border);padding:24px;border-radius:12px;max-width:400px;width:90%;box-shadow:0 20px 60px rgba(0,0,0,0.5)">
     <h2 style="color:var(--cyan);margin-bottom:16px;font-size:18px">☁️ Cloud Sync Settings</h2>
     <p style="color:var(--text-secondary);font-size:12px;margin-bottom:16px">Enable multi-device pattern synchronization via Firebase Firestore. No signup required!</p>
+    <p id="cloudSyncUnavailable" role="note" style="color:var(--gold);font-size:11px;margin-bottom:16px">Derzeit nicht verfuegbar: das Firebase-SDK wird seit Phase 46 nicht mehr geladen, Patterns werden nicht synchronisiert. Die Firebase-Felder werden nur gespeichert. Der Anthropic-Schluessel unten funktioniert weiterhin.</p>
 
     <div style="margin-bottom:12px">
       <label style="display:block;font-size:11px;color:var(--text-dim);margin-bottom:4px">API Key (from Firebase Console)</label>
@@ -15134,7 +15138,8 @@ const ipfsDeliveryState = { busy: false, last: null, error: null };
 function ipfsEndpoint(raw) {
   let u;
   try { u = new URL(String(raw || '').trim()); } catch { throw new Error('Adresse des Proxys ungueltig'); }
-  const local = ['127.0.0.1', 'localhost', '[::1]'].includes(u.hostname);
+  // Phase 46: die CSP (connect-src) erlaubt http nur auf 127.0.0.1 und localhost; [::1] laesst sich dort nicht angeben
+  const local = ['127.0.0.1', 'localhost'].includes(u.hostname);
   if (u.protocol !== 'https:' && !(u.protocol === 'http:' && local)) throw new Error('Proxy nur ueber https erreichbar machen (http nur fuer 127.0.0.1 und localhost)');
   if (u.username || u.password || u.search || u.hash) throw new Error('Adresse ohne Zugangsdaten, Parameter und Anker angeben');
   return u.origin + u.pathname.replace(/\/+$/, '');
@@ -17404,12 +17409,12 @@ function collabRenderPanel() {
   const canAdmin = R.active && collabCan(R.doc, R.clientId, 'admin');
   const list = document.getElementById('presenceList');
   if (list) {
-    const rows = R.active ? [`<div style="color:${collabEsc(collabColor(R.clientId))}">● ${collabEsc(R.name)} (du, ${collabRoleLabel(role)})</div>`] : ['<div>Nicht verbunden</div>'];
+    const rows = R.active ? [`<div style="color:${collabEsc(collabColor(R.clientId))}">● ${collabEsc(R.name)} (du, ${collabEsc(collabRoleLabel(role))})</div>`] : ['<div>Nicht verbunden</div>'];
     for (const [id, p] of R.peers) {
       const r = collabRoleOf(R.doc, id);
       const sel = canAdmin && r !== 'owner'
-        ? ` <select data-collab-role="${collabEsc(id)}" data-on-change="collabSetRole" style="font-size:9px">${['viewer', 'editor', 'admin'].map(x => `<option value="${collabEsc(x)}"${x === r ? ' selected' : ''}>${collabRoleLabel(x)}</option>`).join('')}</select>`
-        : ` (${collabRoleLabel(r)})`;
+        ? ` <select data-collab-role="${collabEsc(id)}" data-on-change="collabSetRole" style="font-size:9px">${['viewer', 'editor', 'admin'].map(x => `<option value="${collabEsc(x)}"${x === r ? ' selected' : ''}>${collabEsc(collabRoleLabel(x))}</option>`).join('')}</select>`
+        : ` (${collabEsc(collabRoleLabel(r))})`;
       rows.push(`<div style="color:${collabEsc(collabColor(id))};margin-top:2px">● ${collabEsc(p.name)}${sel}${p.cursor ? ` · ${collabEsc(p.cursor.track)} ${Number(p.cursor.step) + 1}` : ''}</div>`);
     }
     list.innerHTML = rows.join('');

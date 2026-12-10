@@ -44,19 +44,58 @@ function lineOf(src, pos) { let n = 1; for (let i = 0; i < pos; i++) if (src.cha
 // Gesucht wird im gesamten Dokument; Treffer in Kommentaren zaehlen mit, damit nichts durchrutscht.
 function inlineHandlers(src = readIndex()) {
   const hits = [];
-  const re = /<[a-zA-Z][^<>]*?\s(on[a-z]+)\s*=\s*(\\?["'`])/g;
+  // Attributnamen ohne Ruecksicht auf Gross-/Kleinschreibung, Wert mit oder ohne Anfuehrungszeichen
+  const re = /<[a-zA-Z][^<>]*?\s(on[a-z]+)\s*=/gi;
   let m;
-  while ((m = re.exec(src))) hits.push({ line: lineOf(src, m.index), attr: m[1] });
+  while ((m = re.exec(src))) hits.push({ line: lineOf(src, m.index), attr: m[1].toLowerCase() });
   return hits;
 }
 
 // --- Maskierungspruefung --------------------------------------------------------------------------
 // Escape-Funktionen: liefern HTML-sicheren Text fuer Element- und Attributinhalt in Anfuehrungszeichen.
-const ESCAPERS = new Set(['escHtml', 'collabEsc', 'escA', 'xmlEsc']);
+// Escape-Funktionen werden nicht am Namen erkannt, sondern an der Bindung am Aufruf: der Name muss in seinem
+// Gueltigkeitsbereich auf eine Funktion (oder einen Alias davon) aufloesen, die in einer VM nachweislich
+// & < > " ' ersetzt (verifyEscaper). Eine gleichnamige Funktion in einem anderen Bereich zaehlt nicht.
 // Funktionen, die nachweislich HTML aus maskierten Teilen bauen und deren Ergebnis eingefuegt werden darf
-const SAFE_BUILDERS = new Set(['collabRoleLabel', 'galleryOriginHtml', 'escHtml']);
+const SAFE_BUILDERS = new Set(['galleryOriginHtml']); // nur als Deklaration auf Programmebene
 const NUMERIC_METHODS = new Set(['toFixed', 'toPrecision', 'round', 'floor', 'ceil', 'min', 'max', 'abs', 'log10', 'sqrt', 'pow', 'trunc']);
-const NUMERIC_FUNCS = new Set(['Number', 'parseInt', 'parseFloat', 'isoDuration']);
+const NUMERIC_FUNCS = new Set(['Number', 'parseInt', 'parseFloat']);
+
+// Probe: alle fuenf Zeichen muessen ersetzt sein, Entitaeten duerfen nur mit & beginnen
+const ESC_PROBE = `<a title="x" data-y='z'>&amp;</a>`;
+const ESC_EXPECTED = ['&#39;', '&#x27;', '&apos;'].map(q => `&lt;a title=&quot;x&quot; data-y=${q}z${q}&gt;&amp;amp;&lt;/a&gt;`);
+const vm = require('vm');
+const verified = new WeakMap();
+const nodeCode = new WeakMap(); // Funktionsknoten -> Quelltext seines Skripts
+function verifyEscaper(fnNode) {
+  if (verified.has(fnNode)) return verified.get(fnNode);
+  let ok = false;
+  try {
+    const src = nodeCode.get(fnNode).slice(fnNode.start, fnNode.end);
+    const f = fnNode.type === 'FunctionDeclaration' ? vm.runInNewContext(`${src}; ${fnNode.id.name}`, {}, { timeout: 50 }) : vm.runInNewContext(`(${src})`, {}, { timeout: 50 });
+    ok = typeof f === 'function' && ESC_EXPECTED.includes(String(f(ESC_PROBE))) && f(null) !== undefined;
+  } catch { ok = false; }
+  verified.set(fnNode, ok);
+  return ok;
+}
+// Loest einen Bezeichner auf Funktionsknoten auf (Deklaration, Pfeilfunktion, Alias); null, wenn unklar
+function resolveFunctions(name, scope, seen = new Set()) {
+  if (seen.has(name)) return null; seen.add(name);
+  const defs = scope.resolve ? scope.resolve(name) : [];
+  if (!defs.length) return null;
+  const out = [];
+  for (const d of defs) {
+    if (/Function/.test(d.type)) out.push(d);
+    else if (d.type === 'Identifier') { const r = resolveFunctions(d.name, scope, seen); if (!r) return null; out.push(...r); }
+    else return null;
+  }
+  return out;
+}
+function isEscaperCall(node, scope) {
+  if (node.callee.type !== 'Identifier') return false;
+  const fns = resolveFunctions(node.callee.name, scope);
+  return !!fns && fns.length > 0 && fns.every(f => verifyEscaper(f));
+}
 
 // HTML-Tags sind in dieser Datei klein geschrieben; XML (ERN, Rekordbox) nutzt Grossbuchstaben und landet nicht im DOM
 const TAG_RE = /<\/?[a-z][a-z0-9-]*[\s>/]/;
@@ -92,7 +131,8 @@ function isSafe(node, scope, depth = 0) {
       return !node.computed && node.property.name === 'length';
     case 'CallExpression': {
       const name = calleeName(node);
-      if (ESCAPERS.has(name) || SAFE_BUILDERS.has(name)) return true;
+      if (isEscaperCall(node, scope)) return true;
+      if (SAFE_BUILDERS.has(name) && node.callee.type === 'Identifier' && (resolveFunctions(name, { ...scope, resolve: scope.resolveTop }) || []).some(f => f.type === 'FunctionDeclaration')) return true;
       if (NUMERIC_METHODS.has(name) || NUMERIC_FUNCS.has(name)) return true;
       if (name === 'toLocaleTimeString' || name === 'toLocaleString' || name === 'toLocaleDateString') return true;
       if (node.callee.type === 'MemberExpression') {
@@ -151,6 +191,7 @@ function buildAssignments(ast) {
       else add(n.id.name, { type: 'Literal', value: null });
     }
     if (n.type === 'AssignmentExpression' && n.left.type === 'Identifier') add(n.left.name, n.right);
+    if (n.type === 'FunctionDeclaration' && n.id) add(n.id.name, n);
     if (/Function/.test(n.type)) {
       // Indexparameter von map/forEach/filter ist eine Zahl
       const parent = anc[anc.length - 2];
@@ -163,19 +204,22 @@ function buildAssignments(ast) {
 
 function unsafeInterpolations(src = readIndex()) {
   const findings = [];
-  for (const s of parseScripts(src)) {
-    // Lokale Escape-Funktionen erkennen: Alias einer bekannten oder eigene Ersetzung von & < > " '
-    walk.full(s.ast, n => {
-      if (n.type !== 'VariableDeclarator' || n.id.type !== 'Identifier' || !n.init) return;
-      const code = s.body.slice(n.init.start, n.init.end);
-      if ((n.init.type === 'Identifier' && ESCAPERS.has(n.init.name)) || /\.replace\(\/\[&<>"'\]\/g/.test(code)) ESCAPERS.add(n.id.name);
-    });
-    const byFn = buildAssignments(s.ast);
+  const parsed = parseScripts(src).map(s => ({ ...s, byFn: buildAssignments(s.ast) }));
+  // Programmebene aller Inline-Skripte zusammen: klassische Skripte teilen sich den globalen Bereich
+  const top = new Map();
+  for (const s of parsed) {
+    walk.full(s.ast, n => { if (/Function/.test(n.type)) nodeCode.set(n, s.body); });
+    const m = s.byFn.get(s.ast);
+    if (m) for (const [k, v] of m) top.set(k, (top.get(k) || []).concat(v));
+  }
+  for (const s of parsed) {
+    const byFn = s.byFn;
     const report = (node, kind) => findings.push({ line: lineOf(src, s.offset + node.start), kind, expr: s.body.slice(node.start, node.end).replace(/\s+/g, ' ').slice(0, 160) });
     walk.fullAncestor(s.ast, (n, _st, anc) => {
       const fns = [...anc].reverse().filter(a => a !== n && /Function/.test(a.type)).concat([s.ast]);
       const scope = {
-        resolve(name) { for (const f of fns) { const m = byFn.get(f); if (m && m.has(name)) return m.get(name); } return []; }
+        resolve(name) { for (const f of fns) { if (f === s.ast) break; const m = byFn.get(f); if (m && m.has(name)) return m.get(name); } return top.get(name) || []; },
+        resolveTop(name) { return top.get(name) || []; }
       };
       if (isHtmlTemplate(n)) for (const e of n.expressions) if (!isSafe(e, scope)) report(e, 'template');
       if (n.type === 'BinaryExpression' && n.operator === '+' && !(anc[anc.length - 2] && anc[anc.length - 2].type === 'BinaryExpression' && anc[anc.length - 2].operator === '+')) {

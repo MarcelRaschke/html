@@ -40,9 +40,11 @@ test.describe('Phase 46: statische Pruefungen', () => {
     expect(csp, 'Meta-CSP fehlt').not.toBeNull();
     expect(csp['default-src']).toEqual(["'self'"]);
     const scriptSrc = csp['script-src'];
-    expect(scriptSrc).not.toContain("'unsafe-inline'");
-    expect(scriptSrc).not.toContain("'unsafe-eval'");
-    expect(scriptSrc.filter(s => /^https?:|^\*|^data:/.test(s)), 'Fremdquellen in script-src').toEqual([]);
+    // ausser den Hashes genau 'self' und blob:; jede weitere Quelle (auch Host ohne Schema) faellt auf
+    expect(scriptSrc.filter(s => !s.startsWith("'sha256-")).sort(), 'Quellen in script-src').toEqual(["'self'", 'blob:']);
+    // keine Direktive, die script-src fuer Elemente, Attribute oder Worker aufweicht
+    for (const d of ['script-src-elem', 'script-src-attr']) expect(csp[d], d).toBeUndefined();
+    expect(csp['worker-src'].sort()).toEqual(["'self'", 'blob:']);
     const hashes = audit.inlineScripts().map(s => `'${s.hash}'`);
     expect(hashes.length).toBe(2);
     expect(scriptSrc.filter(s => s.startsWith("'sha256-")).sort(), 'Hashes veraltet: node tests/static-audit.js csp-update').toEqual(hashes.sort());
@@ -56,6 +58,11 @@ test.describe('Phase 46: statische Pruefungen', () => {
   });
 
   test('keine Inline-Handler; jede data-on-Aktion ist registriert', () => {
+    // Selbsttest des Suchmusters: Gross-/Kleinschreibung, ohne und mit Anfuehrungszeichen, im Template
+    for (const probe of ['<b onclick="x()">', '<b ONCLICK=x()>', "<b\nOnMouseOver='x()'>", '<img src=a onerror=x>', '`<i onload=${f}>`'])
+      expect(audit.inlineHandlers(probe).length, probe).toBe(1);
+    for (const probe of ['<b data-on-click="x">', '<b class="one">', 'if (a.onclick) b.onload = c;'])
+      expect(audit.inlineHandlers(probe).length, probe).toBe(0);
     const src = audit.readIndex();
     expect(audit.inlineHandlers(src)).toEqual([]);
     const used = new Set([...src.matchAll(/data-on-[a-z]+="([^"$]+)"/g)].map(m => m[1]));
@@ -67,6 +74,13 @@ test.describe('Phase 46: statische Pruefungen', () => {
 
   test('keine Template-Interpolation in HTML ohne Escape-Aufruf', () => {
     expect(audit.unsafeInterpolations()).toEqual([]);
+    // Selbsttest: unmaskiert, falscher Escaper, gleichnamiger Escaper in anderem Bereich
+    const page = body => `<html><script>function escHtml(v) { return String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]); }\n${body}</script>`;
+    expect(audit.unsafeInterpolations(page('el.innerHTML = `<b>${name}</b>`;')).length).toBe(1);
+    expect(audit.unsafeInterpolations(page('el.innerHTML = `<b>${escHtml(name)}</b>`;')).length).toBe(0);
+    expect(audit.unsafeInterpolations(page("function f() { const escHtml = v => String(v).replace(/[<>]/g, ''); el.innerHTML = `<b>${escHtml(name)}</b>`; }")).length).toBe(1);
+    expect(audit.unsafeInterpolations(page("function g() { const esc = v => v; return 1; } function f() { el.innerHTML = `<b>${esc(name)}</b>`; }")).length).toBe(1);
+    expect(audit.unsafeInterpolations(page('const e2 = escHtml; el.innerHTML = `<b>${e2(name)}</b>`;')).length).toBe(0);
   });
 
   test('keine Fremdquellen fuer Skripte, Styles und Schriften; lamejs mit passender SRI', () => {
@@ -95,11 +109,34 @@ test.describe('Phase 46: Laufzeit', () => {
     expect(new Set(fonts)).toEqual(new Set(['JetBrains Mono', 'Outfit']));
     const navs = await page.locator('.nav-btn').count();
     for (let i = 0; i < navs; i++) { await page.locator('.nav-btn').nth(i).click(); await page.waitForTimeout(150); }
+    // Alle schwebenden Panels ueber ihre Toggles oeffnen und wieder schliessen (Distribution, Analytics, Visuals, ...)
+    await page.waitForFunction(() => window.__a11yReady === true);
+    const toggles = await page.evaluate(() => [...a11yState.panels.values()].map(e => ({ panel: e.panel.id, toggle: [...e.toggles].map(t => t.id).find(Boolean) })).filter(x => x.toggle));
+    expect(toggles.length).toBeGreaterThan(10);
+    let opened = 0;
+    for (const t of toggles) {
+      const btn = page.locator('#' + t.toggle);
+      if (!(await btn.isVisible())) continue;
+      await btn.click();
+      if (await page.locator('#' + t.panel).isVisible()) { opened++; await page.waitForTimeout(150); await page.keyboard.press('Escape'); }
+    }
+    expect(opened).toBeGreaterThan(10);
     await app.initAudio();
     await page.waitForTimeout(500);
     expect(foreign, 'Anfragen an fremde Origins').toEqual([]);
     // TF.js, onnxruntime und Firebase werden beim Start nicht geladen
     expect(await page.evaluate(() => [typeof tf, typeof ort, typeof firebase])).toEqual(['undefined', 'undefined', 'undefined']);
+  });
+
+  test('CSP-Verletzung in einem Worker wird erkannt (Nachweis fuer die Fixture)', async ({ app, page }) => {
+    app.allowErrors(/CSP-Verletzung \(Worker\): connect-src blockiert http:\/\/example\.com/);
+    app.allowErrors(/fetch-blockiert/);
+    await app.load();
+    await page.evaluate(() => {
+      const u = URL.createObjectURL(new Blob(["fetch('http://example.com/x').catch(() => console.error('fetch-blockiert'))"], { type: 'application/javascript' }));
+      new Worker(u); URL.revokeObjectURL(u);
+    });
+    await expect.poll(() => app.errors.filter(e => /CSP-Verletzung \(Worker\)/.test(e)).length).toBe(1);
   });
 
   test('MP3-Export laedt lamejs aus assets/vendor mit SRI', async ({ app, page, baseURL }) => {
@@ -143,15 +180,16 @@ test.describe('Phase 46: Laufzeit', () => {
       buffer: Buffer.from(JSON.stringify({ name: PAYLOAD, genre: PAYLOAD, bpm: PAYLOAD, created: Date.now(), grid: {} })) });
     await expect.poll(() => page.locator('#patternLibraryList').textContent()).toContain(PAYLOAD_TEXT);
 
-    // Sample-Upload mit Nutzlast im Dateinamen
+    // Sample-Upload mit Nutzlast im Dateinamen: die Bibliothek zeigt den Namen als Text
     await page.setInputFiles('#sampleUploadInput', { name: `${PAYLOAD}.wav`, mimeType: 'audio/wav', buffer: wavSine() });
-    await expect.poll(() => page.evaluate(() => sampleLibrary.length), { timeout: 15_000 }).toBeGreaterThan(0);
-    await page.evaluate(() => renderSampleLibrary());
+    await expect.poll(() => page.locator('#sampleLibrary').textContent(), { timeout: 15_000 }).toContain(`${PAYLOAD}.wav`);
 
-    // Analytics-CSV mit Nutzlast in Kopfzeile und Zellen
+    // Analytics-CSV mit Nutzlast in Kopfzeile und Zelle: die Zuordnungsvorschau zeigt beides als Text
+    const csvCell = PAYLOAD.replace(/[",]/g, '');
     await page.setInputFiles('#analyticsCsvInput', { name: 'report.csv', mimeType: 'text/csv',
-      buffer: Buffer.from(`Date,Platform,${PAYLOAD.replace(/[",]/g, '')}\n2026-01-01,Spotify,${PAYLOAD.replace(/[",]/g, '')}\n`) });
-    await page.waitForTimeout(500);
+      buffer: Buffer.from(`Date,Platform,Head${csvCell}\n2026-01-01,Spotify,Cell${csvCell}\n`) });
+    await expect.poll(() => page.locator('#analyticsMapping').textContent()).toContain(`Head${csvCell}`);
+    await expect(page.locator('#analyticsMapping')).toContainText(`Cell${csvCell}`);
 
     await expectInert(page);
     expect(await page.evaluate(() => document.body.textContent.includes('<b class="xss-marker">'))).toBe(true);

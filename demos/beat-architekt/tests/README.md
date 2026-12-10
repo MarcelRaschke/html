@@ -46,7 +46,7 @@ Der Testserver (`serve.js`) liefert das Demo-Verzeichnis auf `http://127.0.0.1:8
 | `19-security-baseline` | Phase 46: Meta-CSP (script-src ohne `unsafe-inline`/`unsafe-eval`, Hashes der beiden Inline-Skripte aktuell, `object-src` und `base-uri` gesperrt, http/ws nur lokal), keine Inline-Handler und jede `data-on-*`-Aktion registriert, keine unmaskierte Interpolation in HTML-Templates (statisch mit acorn), keine Fremdquellen, lamejs mit passender SRI, frischer Start und Rundgang durch alle Panels nur gegen die eigene Origin, XSS-Nutzlasten ueber Preset-, Pattern-, Sample- und CSV-Import sowie in allen Listen bleiben Text |
 | `18-sequencer-timing` | Instrumente starten zur geplanten Audio-Zeit: exakter Step-Abstand, Beat-Zeit der Visuals gleich Startzeit, Swing verschiebt die ungeraden Steps, geplanter Start ohne 440-Hz-Klick, wiederverwendeter Pool-Knoten klingt fuer die vorige Stimme normal aus, Stop verwirft vorausgeplante Steps, Vorhoeren klingt sofort |
 
-Jeder Test schlaegt zusaetzlich fehl, wenn auf der Seite unerwartete Fehler, Konsolenfehler oder CSP-Verletzungen (`securitypolicyviolation`) auftreten (Fixture `app` in `helpers.js`). Test-Skripte wie axe-core laufen wegen der CSP ueber `injectScript()` statt `page.addScriptTag()`. Erwartete Fehler meldet ein Test ausdruecklich mit `app.allowErrors(/.../)`.
+Jeder Test schlaegt zusaetzlich fehl, wenn auf der Seite unerwartete Fehler oder Konsolenfehler auftreten oder wenn in einem Tab des Kontexts oder einem seiner Worker eine CSP-Verletzung gemeldet wird (Fixture `app` in `helpers.js`). Test-Skripte wie axe-core laufen wegen der CSP ueber `injectScript()` statt `page.addScriptTag()`. Erwartete Fehler meldet ein Test ausdruecklich mit `app.allowErrors(/.../)`.
 
 ## Grundsaetze
 
