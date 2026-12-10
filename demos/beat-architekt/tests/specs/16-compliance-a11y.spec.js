@@ -10,7 +10,11 @@ const INDEX = path.join(__dirname, '..', '..', 'index.html');
 const AXE = require.resolve('axe-core/axe.min.js');
 const NOTICE = 'KI-generierter Inhalt — Transparenz gemäss EU AI Act Art. 50';
 const NOTICE_ASCII = 'KI-generierter Inhalt - Transparenz gemaess EU AI Act Art. 50';
-const FAKE_KEY = 'sk-ant-test-0123456789abcdef';
+// Phase 49: KI ueber den eigenen Proxy; Zugangsdaten sind Benutzer und Passwort des Proxys (sessionStorage)
+const AI_PROXY = 'https://ki-proxy.test';
+const AI_PROXY_USER = 'jj_nachtfahrt_49';
+const AI_PROXY_PASSWORD = 'proxy-passwort-0123456789';
+const FAKE_AUTH = 'Basic ' + Buffer.from(`${AI_PROXY_USER}:${AI_PROXY_PASSWORD}`).toString('base64');
 const FFMPEG = hasFfmpeg();
 
 // Alle Schluessel, die der Quelltext in localStorage bzw. sessionStorage schreibt (Literale und benannte Konstanten)
@@ -45,13 +49,25 @@ async function readDownload(dl) {
   return fs.readFileSync(await dl.path());
 }
 
-// Anthropic-API simulieren (keine echten Aufrufe in Tests)
+// KI-Proxy simulieren (keine echten Aufrufe in Tests); Antwort wie die Messages-API mit Denkblock vor dem Text
 async function mockAnthropic(page, text) {
-  await page.route('https://api.anthropic.com/**', route => route.fulfill({
+  await page.route(`${AI_PROXY}/v1/messages`, route => route.fulfill({
     status: 200,
-    headers: { 'content-type': 'application/json', 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' },
-    body: JSON.stringify({ content: [{ type: 'text', text }] })
+    headers: { 'content-type': 'application/json', 'access-control-allow-origin': '*', 'access-control-allow-headers': 'authorization, content-type' },
+    body: JSON.stringify({ type: 'message', model: 'claude-opus-5-5', stop_reason: 'end_turn',
+      content: [{ type: 'thinking', thinking: '', signature: 'x' }, { type: 'text', text }] })
   }));
+}
+
+// Proxy ueber den Einstellungsdialog der App eintragen (Adresse gespeichert, Anmeldung nur fuer die Sitzung)
+async function configureAiProxy(page) {
+  await page.evaluate(([url, user, password]) => {
+    showCloudSyncSettings();
+    document.getElementById('aiProxyUrlInput').value = url;
+    document.getElementById('aiProxyUserInput').value = user;
+    document.getElementById('aiProxyPasswordInput').value = password;
+    closeCloudSyncModal();
+  }, [AI_PROXY, AI_PROXY_USER, AI_PROXY_PASSWORD]);
 }
 
 const AI_GRID = {
@@ -62,9 +78,8 @@ const AI_GRID = {
 
 // Befuellt jeden registrierten Speicher ueber die App-Funktionen selbst (kein direktes Schreiben)
 async function seedData(page) {
+  await configureAiProxy(page);
   await page.evaluate(async () => {
-    anthropicApiKey = 'sk-ant-test-0123456789abcdef';
-    localStorage.setItem('anthropicApiKey', anthropicApiKey);
     setAIMixBalanceProfile('neutral');
     // Phase 47: statt der entfernten Workspaces die Cloud-Sync-Einstellungen (ohne Verbindung bleibt der Abgleich aus)
     document.getElementById('firebaseProjectId').value = 'demo-projekt';
@@ -93,9 +108,11 @@ test.describe('Datenschutz, KI-Transparenz, Barrierefreiheit (Phase 45)', () => 
     expect([...writtenSession].filter(k => !registeredSession.has(k)), 'nicht registrierte sessionStorage-Schluessel').toEqual([]);
     expect(registry.notStored).not.toContain('sessionStorage');
     // Jeder geheime Eintrag ist als Zugangsdatum markiert
-    for (const k of ['anthropicApiKey', 'claudeApiKey', 'firebaseApiKey']) {
-      expect(registry.localStorage.find(e => e.key === k).secret).toBe(true);
-    }
+    expect(registry.localStorage.find(e => e.key === 'firebaseApiKey').secret).toBe(true);
+    expect(registry.sessionStorage.find(e => e.key === 'aiProxyAuth').secret).toBe(true);
+    // Phase 49: kein Anthropic-Schluessel mehr im Browser; die alten Schluessel stehen nur noch in der Loeschliste
+    for (const k of ['anthropicApiKey', 'claudeApiKey']) expect(registry.localStorage.some(e => e.key === k), k).toBe(false);
+    expect(src).not.toMatch(/x-api-key|api\.anthropic\.com\/v1/);
     // indexedDB.open nur fuer die registrierte Datenbank
     const opens = [...src.matchAll(/indexedDB\.open\(\s*([^,)]+)/g)].map(m => m[1]);
     expect(opens).toEqual(['DB_NAME']);
@@ -115,10 +132,12 @@ test.describe('Datenschutz, KI-Transparenz, Barrierefreiheit (Phase 45)', () => 
     const registeredSession = await page.evaluate(() => DATA_REGISTRY.sessionStorage.map(e => e.key));
     expect(sessionNow.filter(k => !registeredSession.includes(k))).toEqual([]);
     expect(sessionNow).toContain('baCollabIds');
+    expect(sessionNow).toContain('aiProxyAuth');
 
     await openTool(page, '#privacyToggleBtn');
     await expect(page.locator('#privacyPanel')).toBeVisible();
-    await expect(page.locator('#privacyInventory')).toContainText('anthropicApiKey');
+    await expect(page.locator('#privacyInventory')).toContainText('aiProxyUrl');
+    await expect(page.locator('#privacyInventory')).toContainText('sessionStorage: aiProxyAuth');
     await expect(page.locator('#privacyInventory')).toContainText('IndexedDB: iVDJBeatArchitekt/patterns');
 
     const [dl] = await Promise.all([page.waitForEvent('download'), page.click('#privacyExportBtn')]);
@@ -127,7 +146,8 @@ test.describe('Datenschutz, KI-Transparenz, Barrierefreiheit (Phase 45)', () => 
     const data = JSON.parse(raw);
     expect(data.schema).toBe('beat-architekt/datenexport@1');
     expect(data.secretsIncluded).toBe(false);
-    expect(raw).not.toContain(FAKE_KEY);
+    expect(raw).not.toContain(FAKE_AUTH);
+    expect(raw).not.toContain(AI_PROXY_PASSWORD);
     const stored = await page.evaluate(() => Object.fromEntries(Object.keys(localStorage).map(k => [k, localStorage.getItem(k)])));
     for (const [key, value] of Object.entries(stored)) {
       const entry = data.localStorage.find(e => e.key === key);
@@ -140,7 +160,7 @@ test.describe('Datenschutz, KI-Transparenz, Barrierefreiheit (Phase 45)', () => 
     for (const [key, value] of Object.entries(storedSession)) {
       const entry = data.sessionStorage.find(e => e.key === key);
       expect(entry, key).toBeTruthy();
-      expect(entry).toMatchObject({ present: true, bytes: value.length, value: JSON.parse(value) });
+      expect(entry).toMatchObject({ present: true, bytes: value.length, value: entry.secret ? `[geschwaerzt: ${value.length} Zeichen]` : JSON.parse(value) });
     }
     const absent = data.localStorage.filter(e => !(e.key in stored));
     for (const e of absent) expect(e.present, e.key).toBe(false);
@@ -160,7 +180,7 @@ test.describe('Datenschutz, KI-Transparenz, Barrierefreiheit (Phase 45)', () => 
     const [dl2] = await Promise.all([page.waitForEvent('download'), page.click('#privacyExportBtn')]);
     const data2 = JSON.parse((await readDownload(dl2)).toString('utf8'));
     expect(data2.secretsIncluded).toBe(true);
-    expect(data2.localStorage.find(e => e.key === 'anthropicApiKey').value).toBe(FAKE_KEY);
+    expect(data2.sessionStorage.find(e => e.key === 'aiProxyAuth').value).toBe(FAKE_AUTH);
   });
 
   test('Loeschung: zweistufig, entfernt alle registrierten Daten, fremde Schluessel bleiben, Nachweis bleibt', async ({ app }) => {
@@ -172,7 +192,7 @@ test.describe('Datenschutz, KI-Transparenz, Barrierefreiheit (Phase 45)', () => 
     await page.click('#privacyDeleteBtn');
     // Erster Klick loescht nichts
     await expect(page.locator('#privacyDeleteBtn')).toHaveText(/Endgültig löschen/);
-    expect(await page.evaluate(() => localStorage.getItem('anthropicApiKey'))).toBe(FAKE_KEY);
+    expect(await page.evaluate(() => sessionStorage.getItem('aiProxyAuth'))).toBe(FAKE_AUTH);
     // Abbrechen setzt zurueck
     await page.click('#privacyDeleteCancelBtn');
     await expect(page.locator('#privacyDeleteBtn')).toHaveText('Alle lokalen Daten löschen');
@@ -191,13 +211,13 @@ test.describe('Datenschutz, KI-Transparenz, Barrierefreiheit (Phase 45)', () => 
     expect(after.keys).toEqual(['beatArchitekt.privacyLog', 'fremdeApp.einstellung']);
     expect(after.log.complete).toBe(true);
     expect(after.log.indexedDB).toEqual([{ name: 'iVDJBeatArchitekt', deleted: true, blocked: false }]);
-    expect(after.log.localStorageKeys).toEqual(expect.arrayContaining(['anthropicApiKey', 'beatArchitekt.aiMixBalanceProfile',
+    expect(after.log.localStorageKeys).toEqual(expect.arrayContaining(['aiProxyUrl', 'beatArchitekt.aiMixBalanceProfile',
       'phase34Setlist']));
     expect(after.log.localStorageKeys).not.toContain('fremdeApp.einstellung');
     // sessionStorage ueberlebt das Neuladen im selben Tab; die Loeschung muss ihn daher selbst leeren
-    expect(after.log.sessionStorageKeys).toEqual(['baCollabIds']);
+    expect(after.log.sessionStorageKeys).toEqual(['baCollabIds', 'aiProxyAuth']);
     expect(after.sessionKeys).toEqual([]);
-    expect(JSON.stringify(after.log)).not.toContain(FAKE_KEY);
+    expect(JSON.stringify(after.log)).not.toContain(FAKE_AUTH);
     // Neu angelegte Datenbank ist leer
     for (const store of after.export.indexedDB[0].stores) expect(store.count, store.name).toBe(0);
     expect(after.export.localStorage.filter(e => e.present).map(e => e.key)).toEqual(['beatArchitekt.privacyLog']);
@@ -211,7 +231,7 @@ test.describe('Datenschutz, KI-Transparenz, Barrierefreiheit (Phase 45)', () => 
     await app.load();
     await app.openBeatArchitekt();
     await mockAnthropic(page, JSON.stringify({ name: 'KI Test', genre: 'techno', grid: AI_GRID }));
-    await page.evaluate(() => { anthropicApiKey = 'sk-ant-test-0123456789abcdef'; });
+    await configureAiProxy(page);
     await expect(page.locator('#aiPatternBadge')).toBeHidden();
     await page.fill('#aiPrompt', 'Techno mit Offbeat-Hats');
     await page.click('#aiGeneratePanel button:has-text("Generate")');

@@ -350,14 +350,19 @@ test.describe('Sicherheitsbasis (Phase 46): Escaping ohne CSP', () => {
   test('KI-Antwort (Pattern-Generator): Name aus der API nur als Text', async ({ app, page }) => {
     await page.addInitScript(SENTINEL);
     const grid = Object.fromEntries(['kick', 'snare', 'clap', 'hihat', 'perc', 'bass', 'fx', 'shaker'].map(t => [t, Array(16).fill(0).map((_, i) => i % 4 === 0 ? 1 : 0)]));
-    await page.route('https://api.anthropic.com/**', route => route.fulfill({
+    // Phase 49: Antwort kommt vom eigenen KI-Proxy (simuliert), mit Denkblock vor dem Text
+    await page.route('https://ki-proxy.test/v1/messages', route => route.fulfill({
       status: 200,
-      headers: { 'content-type': 'application/json', 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' },
-      body: JSON.stringify({ content: [{ type: 'text', text: JSON.stringify({ name: P_IMG, genre: P_SVG, grid }) }] })
+      headers: { 'content-type': 'application/json', 'access-control-allow-origin': '*', 'access-control-allow-headers': 'authorization, content-type' },
+      body: JSON.stringify({ type: 'message', model: P_SVG, stop_reason: 'end_turn',
+        content: [{ type: 'thinking', thinking: '' }, { type: 'text', text: JSON.stringify({ name: P_IMG, genre: P_SVG, grid }) }] })
     }));
     await app.load();
     await app.openBeatArchitekt();
-    await page.evaluate(() => { anthropicApiKey = 'sk-ant-test-0123456789abcdef'; });
+    await page.evaluate(() => {
+      localStorage.setItem('aiProxyUrl', 'https://ki-proxy.test');
+      sessionStorage.setItem('aiProxyAuth', ipfsBasicAuth('jj_nachtfahrt_49', 'proxy-passwort-0123456789'));
+    });
     await page.fill('#aiPrompt', 'Techno');
     await page.click('#aiGeneratePanel button:has-text("Generate")');
     await expect(page.locator('#aiPatternBadge')).toBeVisible();

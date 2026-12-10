@@ -164,17 +164,27 @@ jobs:
           openssl rand -hex 32 > secrets/kubo_api_secret
           openssl rand -base64 30 | tr -d '\n' > secrets/publish_password
           openssl rand -hex 32 > secrets/gateway_token
+          # Phase 49: KI-Proxy; der Schluessel ist ein Zufallswert, die Gegenstelle eine Attrappe (docker-compose.test.yml)
+          openssl rand -base64 30 | tr -d '\n' > secrets/ai_password
+          printf 'sk-ant-ci-%s' "$(openssl rand -hex 24)" > secrets/anthropic_api_key
           openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes -days 1 -subj "/CN=localhost" \
             -addext "subjectAltName=DNS:localhost,IP:127.0.0.1" -keyout certs/privkey.pem -out certs/fullchain.pem 2>/dev/null
           # Die Container laufen als uid 1000; der Runner-Benutzer ist ein anderer. Lesbar machen, nur in diesem Wegwerf-Lauf.
           chmod 0444 secrets/* certs/*
           printf 'PUBLISH_USER=ci_lieferung_%s\nPROXY_PUBLISH=8443\nALLOWED_ORIGINS=\n' "$(openssl rand -hex 4)" > .env
+          # Alle folgenden "docker compose"-Aufrufe mit KI-Proxy und Attrappe; Kontingent klein, damit 429 pruefbar ist
+          printf 'COMPOSE_FILE=docker-compose.yml:docker-compose.test.yml\nCOMPOSE_PROFILES=ki\nAI_USER=ci_ki_%s\nAI_PROXY_PUBLISH=8444\nAI_RATE_PER_MIN=3\n' \
+            "$(openssl rand -hex 4)" >> .env
 
       - name: Compose-Datei pruefen
         run: |
           docker compose config --quiet
-          # Kubo darf keine Ports veroeffentlichen
+          # Kubo und die Attrappe duerfen keine Ports veroeffentlichen
           test "$(docker compose config --format json | jq '.services.ipfs.ports // [] | length')" = 0
+          test "$(docker compose config --format json | jq '.services["anthropic-mock"].ports // [] | length')" = 0
+          # KI-Proxy: genau ein Port, nur im Netz edge (kein Weg zu Kubo)
+          test "$(docker compose config --format json | jq -c '[.services["ai-proxy"].ports[].target]')" = '[8444]'
+          test "$(docker compose config --format json | jq -c '.services["ai-proxy"].networks | keys')" = '["edge"]'
 
       - name: Stack starten
         run: docker compose up -d --wait --wait-timeout 240
@@ -184,10 +194,12 @@ jobs:
           set -euo pipefail
           ip=$(hostname -I | awk '{print $1}')
           echo "Host-Adresse: $ip"
-          node check-ports.cjs --host "$ip" --host 127.0.0.1 --closed 5001,8080,4001 --open 8443
-          # Gegenprobe: der Scan erkennt einen offenen Port
+          # Offen nur die beiden Proxys (8443 Auslieferung, 8444 KI); RPC-API, Gateway, Swarm und Attrappe geschlossen
+          node check-ports.cjs --host "$ip" --host 127.0.0.1 --closed 5001,8080,4001,8099 --open 8443,8444
+          # Gegenprobe: der Scan erkennt offene Ports
           if node check-ports.cjs --host "$ip" --closed 8443; then echo "Gegenprobe fehlgeschlagen"; exit 1; fi
-          if command -v nmap >/dev/null; then nmap -Pn -p 5001,8080,8443 "$ip" | tee -a "$GITHUB_STEP_SUMMARY"; fi
+          if node check-ports.cjs --host "$ip" --closed 8444; then echo "Gegenprobe fehlgeschlagen"; exit 1; fi
+          if command -v nmap >/dev/null; then nmap -Pn -p 5001,8080,8099,8443,8444 "$ip" | tee -a "$GITHUB_STEP_SUMMARY"; fi
 
       - name: Veroeffentlichen, Pin pruefen, ueber das Gateway zuruecklesen
         run: |
@@ -215,11 +227,51 @@ jobs:
             echo "- Paket 3 MB: CID \`$cid\`, Pin rekursiv, SHA-256 nach Rueckweg ueber das Gateway gleich"
           } >> "$GITHUB_STEP_SUMMARY"
 
+      - name: KI-Proxy pruefen (Phase 49)
+        run: |
+          set -euo pipefail
+          url=https://localhost:8444
+          user=$(sed -n 's/^AI_USER=//p' .env)
+          auth="$user:$(cat secrets/ai_password)"
+          tls=(--cacert certs/fullchain.pem)
+          json=(-H 'content-type: application/json')
+          body='{"max_tokens":200,"messages":[{"role":"user","content":"CI-Prompt-Phase49 Techno"}]}'
+          code() { curl -s -o /dev/null -w '%{http_code}' "${tls[@]}" "$@"; }
+          # Ohne Anmeldung 401, andere Methode 405, anderer Pfad 404
+          test "$(code "${json[@]}" -d "$body" $url/v1/messages)" = 401
+          test "$(code -u "$auth" $url/v1/messages)" = 405
+          test "$(code -u "$auth" -X POST $url/v1/models)" = 404
+          # Modell aus dem Browser und Token ueber der Obergrenze: 400
+          test "$(code -u "$auth" "${json[@]}" -d '{"model":"x","max_tokens":10,"messages":[{"role":"user","content":"x"}]}' $url/v1/messages)" = 400
+          test "$(code -u "$auth" "${json[@]}" -d '{"max_tokens":99999,"messages":[{"role":"user","content":"x"}]}' $url/v1/messages)" = 400
+          # Gueltige Anfrage: Modell setzt der Proxy, Antwort mit Denkblock vor dem Text
+          curl -fsS "${tls[@]}" -u "$auth" "${json[@]}" -d "$body" $url/v1/messages \
+            | jq -e '.model == "claude-opus-5-5" and .content[0].type == "thinking" and .content[1].type == "text"'
+          # Kontingent 3 je Minute: zwei weitere gehen durch, die vierte 429
+          test "$(code -u "$auth" "${json[@]}" -d "$body" $url/v1/messages)" = 200
+          test "$(code -u "$auth" "${json[@]}" -d "$body" $url/v1/messages)" = 200
+          test "$(code -u "$auth" "${json[@]}" -d "$body" $url/v1/messages)" = 429
+          # Die Attrappe hat Schluessel, anthropic-version, Modell und Denkaufwand vom Proxy erhalten
+          docker compose logs --no-color anthropic-mock > "$RUNNER_TEMP/mock.log"
+          cat "$RUNNER_TEMP/mock.log"
+          test "$(grep -c 'key=ok version=2026-10-21 beta=server-side-fallback-2026-07-01 model=claude-opus-5-5 effort=medium' "$RUNNER_TEMP/mock.log")" = 3
+          if grep -q 'key=falsch' "$RUNNER_TEMP/mock.log"; then echo "falscher Schluessel bei der Attrappe"; exit 1; fi
+          {
+            echo "### KI-Proxy (Phase 49)"
+            echo "- 401 ohne Anmeldung, 405 fuer GET, 404 fuer andere Pfade, 400 fuer Modell im Body und zu grosses max_tokens"
+            echo "- Modell \`claude-opus-5-5\`, \`anthropic-version: 2026-10-21\` und Schluessel setzt der Proxy (Attrappe bestaetigt)"
+            echo "- Kontingent: 429 nach 3 Anfragen je Minute"
+          } >> "$GITHUB_STEP_SUMMARY"
+
       - name: Protokolle
         if: always()
         run: |
           docker compose ps
           docker compose logs --no-color --tail 100
+          # Phase 49: weder Schluessel, Passwort noch Prompt-Text in irgendeinem Protokoll des Stacks
+          if docker compose logs --no-color | grep -F -e "$(cat secrets/ai_password)" -e "$(cat secrets/anthropic_api_key)" -e "CI-Prompt-Phase49"; then
+            echo "Geheimnis oder Prompt im Protokoll"; exit 1
+          fi
           # Das Protokoll des Proxys enthaelt keine Zugangsdaten
           ! docker compose logs delivery-proxy | grep -F -e "$(cat secrets/publish_password)" -e "$(cat secrets/gateway_token)"
 

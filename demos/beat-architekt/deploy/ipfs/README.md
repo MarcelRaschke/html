@@ -81,6 +81,49 @@ Im Panel "Distribution" ein Release-Paket erstellen, dann unter "Eigener IPFS-Kn
 
 Die Seite, die den Beat Architekt ausliefert, muss in `ALLOWED_ORIGINS` stehen. Zugangsdaten bleiben nur in den Eingabefeldern; die App speichert sie nicht.
 
+## KI-Proxy (Phase 49)
+
+KI-Pattern und KI-Remix gehen nicht mehr direkt aus dem Browser an Anthropic. Der Anthropic-Schluessel liegt nur auf dem Server in `secrets/anthropic_api_key`; der Browser kennt die Adresse des KI-Proxys und ein eigenes Login.
+
+```mermaid
+flowchart LR
+  B["Browser: Beat Architekt"] -- "HTTPS :8444<br/>POST /v1/messages (Basic-Auth)<br/>nur messages, max_tokens, system" --> A["ai-proxy<br/>TLS, Auth, Kontingent"]
+  A -- "x-api-key, anthropic-version,<br/>Modell, Denkaufwand" --> C["api.anthropic.com"]
+```
+
+| Schicht | Schutz |
+| --- | --- |
+| Netz | Eigener Port (`AI_PROXY_PUBLISH`, Standard 8444), nur im Netz `edge`; kein Weg zum Kubo-Knoten. Dienst im Compose-Profil `ki`, startet also nur auf Wunsch. |
+| Proxy | TLS, Basic-Auth mit nicht naheliegendem Benutzer (nicht admin, claude, api ...) und Passwort ab 16 Zeichen, Vergleich in konstanter Zeit, Sperre nach 10 Fehlversuchen in 10 Minuten. Nur `POST /v1/messages`; andere Methoden 405, andere Pfade 404. |
+| Anfrage | Erlaubt sind nur `messages`, `max_tokens` und `system`. `model`, `stream`, `temperature`, `tools` und unbekannte Felder: 400. `max_tokens` ueber `AI_MAX_TOKENS`: 400. Body ueber 64 KiB: 413. |
+| Weiterleitung | Der Proxy setzt `x-api-key`, `anthropic-version: 2026-10-21`, das Modell (`AI_MODEL`, Standard `claude-opus-5-5`) und den Denkaufwand (`AI_EFFORT`). Gegenstelle ist fest `https://api.anthropic.com`. |
+| Kontingent | Je Login `AI_RATE_PER_MIN` (10) und `AI_RATE_PER_DAY` (300); darueber 429 mit `Retry-After`. |
+| Protokoll | Zeit, Methode, Route, Status, Dauer, Bytes, tatsaechliches Modell und Token-Zahlen. Keine Prompts, keine Antworten, keine IP-Adressen, keine Zugangsdaten. |
+
+Server-Fallbacks: Mit `AI_FALLBACKS=default` (Standard) beantwortet Anthropic eine Anfrage bei Ueberlast serverseitig mit einem anderen Claude-Modell, statt einen Fehler zu liefern. Die App nennt im Herkunftsnachweis das Modell aus der Antwort. Mit `AI_FALLBACKS=off` gibt es stattdessen den Fehler.
+
+### Einrichten
+
+```bash
+cd demos/beat-architekt/deploy/ipfs
+# in .env: COMPOSE_PROFILES=ki, AI_USER (eigener Name), AI_PROXY_PUBLISH, ALLOWED_ORIGINS (Seite des Beat Architekt)
+umask 077
+openssl rand -base64 30 | tr -d '\n' > secrets/ai_password
+printf '%s' 'sk-ant-...' > secrets/anthropic_api_key      # Schluessel aus der Anthropic Console, nur hier ablegen
+sudo chown 1000:1000 secrets/ai_password secrets/anthropic_api_key
+sudo chmod 0400 secrets/ai_password secrets/anthropic_api_key
+docker compose up -d --wait
+node check-ports.cjs --host ki.example.ch --closed 5001,8080,4001 --open 443,8444
+```
+
+Im Beat Architekt unter "☁️ Cloud Sync" die Adresse des KI-Proxys (z. B. `https://ki.example.ch:8444`), Benutzer und Passwort eintragen. Die Adresse wird gespeichert, die Anmeldung nur fuer die Sitzung des Tabs (sessionStorage, im Datenexport geschwaerzt). Ein frueher im Browser gespeicherter Anthropic-Schluessel wird beim ersten Start geloescht; die App weist darauf hin.
+
+Schluessel wechseln: neuen Schluessel in `secrets/anthropic_api_key` schreiben, `docker compose restart ai-proxy`, alten Schluessel in der Anthropic Console widerrufen. Passwort wechseln genauso mit `secrets/ai_password`.
+
+Datenschutz: Der Proxy ist Empfaenger der Prompts; Anthropic PBC (USA) verarbeitet sie als Auftragsverarbeiter. Fuer den Betrieb einen Vertrag zur Auftragsverarbeitung mit Anthropic abschliessen und die Uebermittlung in die USA dokumentieren (Art. 28 und 44 ff. DSGVO / Art. 9 und 16 revDSG).
+
+Testen ohne echten Schluessel: `docker-compose.test.yml` ersetzt die Gegenstelle durch eine Attrappe (`test/mock-anthropic.cjs`, nur mit `AI_UPSTREAM_TEST=1`); so prueft die CI den Stack.
+
 ## Optional: Verbindung ins IPFS-Netz
 
 Standard ist ein privater Knoten: Pakete sind nur ueber das eigene Gateway abrufbar. Sollen sie auch ueber das oeffentliche IPFS-Netz auffindbar sein, `IPFS_SWARM=on` in `.env` setzen, in `docker-compose.yml` den Dienst `ipfs` zusaetzlich ins Netz `edge` nehmen und `4001:4001/tcp` sowie `4001:4001/udp` veroeffentlichen. Dann sind die CIDs (nicht die Zugangsdaten) im Netz sichtbar; vertrauliche Pakete daher nicht so betreiben.
@@ -90,4 +133,5 @@ Standard ist ein privater Knoten: Pakete sind nur ueber das eigene Gateway abruf
 - Das Gateway-Token schuetzt das Lesen ueber diesen Proxy. Wer die CID kennt und das Paket ueber einen anderen Knoten erhaelt (nur mit `IPFS_SWARM=on`), braucht kein Token. Fuer vertrauliche Inhalte privat bleiben.
 - Loeschen (`pin/rm`, `repo/gc`) geht bewusst weder ueber den Proxy noch ueber die API (die Kubo-Freigabe kennt nur `add` und `pin/ls`), sondern nur auf dem Server bei gestopptem Knoten:
   `docker compose stop ipfs && docker compose run --rm --no-deps --entrypoint ipfs ipfs pin rm <cid> && docker compose run --rm --no-deps --entrypoint ipfs ipfs repo gc && docker compose up -d --wait`.
+- Der KI-Proxy begrenzt Menge und Form der Anfragen, nicht deren Inhalt. Wer das Login kennt, kann im Rahmen des Kontingents beliebige Prompts senden; Login daher wie ein Passwort behandeln.
 - Abbilder sind auf Versionen festgelegt (`ipfs/kubo:v0.32.1`, `node:22-alpine`). Fuer reproduzierbare Staende zusaetzlich auf den Digest festlegen und Updates bewusst einspielen.

@@ -1,0 +1,33 @@
+# Beat Architekt (Phase 49): Ueberlagerung NUR fuer Tests und CI. Der KI-Proxy spricht hier mit einer Attrappe der
+# Anthropic-API statt mit api.anthropic.com; der Schluessel ist ein Zufallswert. Nie produktiv verwenden.
+#
+#   docker compose -f docker-compose.yml -f docker-compose.test.yml --profile ki up -d --wait
+services:
+  ai-proxy:
+    environment:
+      ANTHROPIC_BASE_URL: http://anthropic-mock:8099
+      AI_UPSTREAM_TEST: "1"
+    depends_on:
+      anthropic-mock:
+        condition: service_started
+
+  anthropic-mock:
+    image: node:22-alpine
+    profiles: [ki]
+    user: node
+    read_only: true
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    working_dir: /app
+    command: ["node", "mock-anthropic.cjs"]
+    environment:
+      MOCK_PORT: "8099"
+      MOCK_API_KEY_FILE: /run/secrets/anthropic_api_key
+    volumes:
+      - ./test/mock-anthropic.cjs:/app/mock-anthropic.cjs:ro
+    secrets:
+      - anthropic_api_key
+    # Kein "ports:": nur der KI-Proxy erreicht die Attrappe
+    networks:
+      - edge

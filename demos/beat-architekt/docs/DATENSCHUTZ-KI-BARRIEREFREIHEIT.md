@@ -1,6 +1,6 @@
 # Beat Architekt: Datenschutz, KI-Transparenz, Barrierefreiheit
 
-Stand: 2026-12-10 (Phase 46). Abnahme: `tests/specs/16-compliance-a11y.spec.js`, Sicherheit `tests/specs/19-security.spec.js`.
+Stand: 2026-12-10 (Phase 49). Abnahme: `tests/specs/16-compliance-a11y.spec.js`, Sicherheit `tests/specs/19-security.spec.js`.
 
 Dieses Dokument beschreibt den technischen Stand der Demo. Es ist keine Rechtsberatung; die Einordnung nach DSGVO, revDSG und EU AI Act ist vor einem produktiven Einsatz durch die verantwortliche Stelle zu pruefen.
 
@@ -13,8 +13,7 @@ Massgeblich ist die Konstante `DATA_REGISTRY` in `index.html`. Der Test prueft, 
 | Speicher | Schluessel / Store | Zweck | Kategorie |
 |---|---|---|---|
 | localStorage | `beatArchitekt.aiMixBalanceProfile` | Zielprofil der KI-Mix-Frequenzbalance | Einstellung |
-| localStorage | `anthropicApiKey` | API-Schluessel fuer KI-Pattern und KI-Remix | Zugangsdaten (geheim) |
-| localStorage | `claudeApiKey` | Altbestand, wird nur noch geloescht | Zugangsdaten (geheim) |
+| localStorage | `aiProxyUrl` | Adresse des eigenen KI-Proxys (Phase 49) | Konfiguration |
 | localStorage | `firebaseApiKey` | Schluessel des eigenen Firebase-Projekts | Zugangsdaten (geheim) |
 | localStorage | `firebaseProjectId`, `firebaseAuthDomain` | Cloud-Sync-Konfiguration | Konfiguration |
 | localStorage | `cloudSyncEnabled` | Cloud Sync ein/aus | Einstellung |
@@ -22,10 +21,13 @@ Massgeblich ist die Konstante `DATA_REGISTRY` in `index.html`. Der Test prueft, 
 | localStorage | `phase34Setlist` | letzte KI-Setlist | Inhalt, KI-generiert |
 | localStorage | `beatArchitekt.privacyLog` | Loeschnachweis ohne Inhalte | Nachweis |
 | sessionStorage | `baCollabIds` | Technische Client-ID je Live-Raum (Phase 41), zufaellig, endet mit dem Tab | Technisch |
+| sessionStorage | `aiProxyAuth` | Anmeldung am eigenen KI-Proxy (Basic-Auth), endet mit dem Tab | Zugangsdaten (geheim) |
 | IndexedDB `iVDJBeatArchitekt` | `patterns` | Pattern-Bibliothek inkl. KI-Herkunft | Inhalt |
 | IndexedDB `iVDJBeatArchitekt` | `automation` | Automationskurven, Modulationsmatrix | Inhalt |
 
 Seit Phase 47 entfallen die Workspaces aus Phase 33. Ihre Schluessel `collaborationWorkspaces`, `collaborationVersions` und `collaborationActivityLog` (Mitgliedernamen, Kommentare, Aktivitaetsprotokoll) loescht die Anwendung beim naechsten Start einmalig (`RETIRED_STORAGE_KEYS`); sie stehen nicht mehr im Verzeichnis.
+
+Seit Phase 49 liegt kein Anthropic-Schluessel mehr im Browser. Frueher gespeicherte Schluessel (`anthropicApiKey`, `claudeApiKey`) loescht die Anwendung beim naechsten Start einmalig und weist sichtbar darauf hin (Statusmeldung, `role="status"`). Der Schluessel liegt nur noch auf dem eigenen KI-Proxy (`deploy/ipfs/ai-proxy.cjs`, Abnahme `tests/specs/22-ki-proxy.spec.js`).
 
 Nicht verwendet: Cookies, Cache Storage, Tracking oder Analyse durch Dritte (statisch geprueft), Abrufe fremder Server beim Start (seit Phase 46; Schriften und Bibliotheken liegen bei der Anwendung, Netzwerkprotokoll im Test geprueft).
 
@@ -33,13 +35,13 @@ Nicht verwendet: Cookies, Cache Storage, Tracking oder Analyse durch Dritte (sta
 
 | Empfaenger | Daten | Ausloeser |
 |---|---|---|
-| Anthropic PBC (`api.anthropic.com`, USA) | Prompt-Text, beim Remix zusaetzlich das aktuelle Pattern | nur Klick auf Generate bzw. Remix, nur mit eigenem API-Schluessel |
+| Eigener KI-Proxy (Phase 49); dahinter Anthropic PBC (`api.anthropic.com`, USA) als Auftragsverarbeiter | Prompt-Text, beim Remix zusaetzlich das aktuelle Pattern; der Proxy protokolliert nur Zeit, Status, Modell und Token-Zahlen | nur Klick auf Generate bzw. Remix mit eigener Proxy-Adresse und Anmeldung; nur https, http nur zu 127.0.0.1 und localhost |
 | Andere Tabs dieses Browsers (BroadcastChannel, gleiche Origin) | Live-Raum: Anzeigename, Rolle, Grid-Aenderungen, Tempo, Swing, KI-Herkunft des Patterns, Kommentare | nur nach Erstellen oder Betreten eines Live-Raums; verlaesst den Browser nicht |
 | Google Firebase (eigenes Projekt) | Pattern-Daten | nur bei aktiviertem Cloud Sync mit eigener Konfiguration; seit Phase 46 wird das SDK nicht geladen, Cloud Sync ist bis Phase 48 inaktiv |
 | Eigener IPFS-Proxy (Kubo hinter Reverse Proxy mit Anmeldung, Phase 44) | Release-Paket: Audio, Cover, Metadaten (Titel, Kuenstlername, ISRC), Pruefsummen | nur Klick auf Veroeffentlichen mit eigener Adresse und eigenen Zugangsdaten; nur https, http nur zu 127.0.0.1 und localhost |
 | Live-Visuals-Bridge (eigener Rechner, Phase 43) | Beat-Zeiten, Onsets, Pegel, Tempo; keine Personendaten | nur nach Verbinden mit Token; ws:// nur zu 127.0.0.1 und localhost, entfernt nur wss:// |
 
-Drittlanduebermittlung in die USA: Art. 44 ff. DSGVO bzw. Art. 16 revDSG sind von der verantwortlichen Stelle zu pruefen. Daten im eigenen Firebase-Projekt werden durch die lokale Loeschung nicht entfernt. Inhalte im IPFS-Netz sind oeffentlich abrufbar, solange ein Knoten sie bereithaelt; die lokale Loeschung entfernt sie nicht.
+Drittlanduebermittlung in die USA: Art. 44 ff. DSGVO bzw. Art. 16 revDSG sind von der verantwortlichen Stelle zu pruefen. Fuer den KI-Proxy ist Anthropic Auftragsverarbeiter (Art. 28 DSGVO / Art. 9 revDSG); der Vertrag dazu ist Sache der Betreiberin des Proxys. Modell (Standard `claude-opus-5-5`), Denkaufwand und Token-Obergrenze setzt der Proxy. Mit eingeschalteten Server-Fallbacks (Standard) kann Anthropic bei Ueberlast ein anderes Claude-Modell verwenden; die Herkunftsangabe eines Patterns nennt das Modell aus der Antwort. Daten im eigenen Firebase-Projekt werden durch die lokale Loeschung nicht entfernt. Inhalte im IPFS-Netz sind oeffentlich abrufbar, solange ein Knoten sie bereithaelt; die lokale Loeschung entfernt sie nicht.
 
 Bis Phase 45 gingen bei jedem Start ohne Anlass Anfragen und damit die IP-Adresse an Google Fonts (fonts.googleapis.com, fonts.gstatic.com), gstatic.com (Firebase-SDK) und jsDelivr (TF.js, onnxruntime), beim MP3-Export zusaetzlich an jsDelivr (lamejs). Seit Phase 46 entfallen alle diese Abrufe.
 
@@ -149,7 +151,7 @@ manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'
 - Hash-Pflege: nach jeder Aenderung an einem Inline-Skript `node demos/beat-architekt/tools/csp-hash.cjs --write`. Die CI prueft mit `--check` vor den Tests; ein veralteter Hash wuerde die Seite im Browser stilllegen.
 - `connect-src`: https und wss frei, weil die Ziele frei konfigurierbar sind (Anthropic, eigener IPFS-Proxy, entfernte Bridge). Klartext (http, ws) nur zu diesem Rechner. Die App prueft dieselbe Regel vor dem Verbinden und meldet sie verstaendlich.
 - `style-src 'unsafe-inline'` bleibt: die Oberflaeche nutzt rund 1 200 style-Attribute. Styles fuehren keinen Code aus.
-- Grenzen der Meta-CSP: kein `frame-ancestors`, kein `report-to`, kein `Trusted Types`. Diese gehoeren in den HTTP-Header des Servers (Phase 49, Compose-Stack).
+- Grenzen der Meta-CSP: kein `frame-ancestors`, kein `report-to`, kein `Trusted Types`. Diese gehoeren in den HTTP-Header des Servers, der die Seite ausliefert. Der Compose-Stack aus Phase 44 und 49 liefert die Seite nicht aus; offen.
 
 Selbst gehostete Dateien:
 
@@ -161,7 +163,7 @@ Selbst gehostete Dateien:
 
 ## 5. Offene Punkte
 
-1. API-Schluessel liegen im Klartext im localStorage. Produktiv: Aufruf ueber einen eigenen Proxy mit Authentifizierung, Schluessel nur serverseitig. Umsetzung: Phase 49 ([Roadmap](ROADMAP-PHASE-46-53.md)).
-2. Die direkten Browser-Aufrufe an `api.anthropic.com` senden die Header `anthropic-version` und `anthropic-dangerous-direct-browser-access` nicht; gegen die echte API schlagen sie fehl. Behebung zusammen mit Punkt 1 in Phase 49.
+1. Erledigt mit Phase 49: Der Anthropic-Schluessel liegt nur noch auf dem eigenen KI-Proxy; im Browser stehen Adresse (localStorage) und Anmeldung fuer die Sitzung (sessionStorage, im Export geschwaerzt). Der Firebase-Schluessel liegt weiter im localStorage (Phase 48).
+2. Erledigt mit Phase 49: Der Proxy sendet `anthropic-version: 2026-10-21`; der Browser spricht Anthropic nicht mehr direkt an.
 3. Audio: kein Wasserzeichen (siehe 2.4). Video-Export (WebM ueber MediaRecorder) traegt keine Kennzeichnung. Die fruehere Attrappe "Neural Stem Separation" (skaliertes Rauschen statt Trennung) ist mit Phase 47 entfernt. Umsetzung: Phase 50 kennzeichnet Video, Phase 52 baut die Stem-Trennung echt und kennzeichnet deren Exporte.
 4. Bildschirmleser-Test mit NVDA/VoiceOver steht aus; axe deckt nur automatisch pruefbare Kriterien ab. Umsetzung: Phase 53.
