@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <!-- Phase 46: Content-Security-Policy. Die sha256-Werte sind die Hashes der beiden Inline-Skripte; nach jeder Skript-Aenderung: node demos/beat-architekt/tools/csp-hash.cjs --write -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' blob: 'sha256-kj4FGJqmDvaAjkuRFisWOHMdhZJT/eXRnU8wazb0F1I=' 'sha256-pPazS0D4psWRlSBfsXuxIPDmqz2RevtUNJ1pK2K8VTM='; worker-src blob:; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob:; media-src 'self' data: blob:; connect-src 'self' https: wss: ws://localhost:* ws://127.0.0.1:* http://localhost:* http://127.0.0.1:*; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' blob: 'sha256-kj4FGJqmDvaAjkuRFisWOHMdhZJT/eXRnU8wazb0F1I=' 'sha256-M+C+XqU/LdyKPQmnNBffqe48y/+BKWVtKRxwIIdivHc='; worker-src blob:; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob:; media-src 'self' data: blob:; connect-src 'self' https: wss: ws://localhost:* ws://127.0.0.1:* http://localhost:* http://127.0.0.1:*; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>DJ Jesse Jay — Beat Architekt | AI v2.0</title>
 <link rel="icon" type="image/png" href="assets/djjj-favicon.png">
@@ -16468,7 +16468,7 @@ function updatePhase32Dashboard() {
   empty.style.display = s ? 'none' : 'block';
   data.style.display = s ? 'block' : 'none';
   const imp = document.getElementById('analyticsImports');
-  if (imp) imp.innerHTML = st.imports.map(i => `<div style="margin:2px 0">${escA(i.name)} · ${escapeHtml(i.rowCount)} Zeilen${i.rejected.length ? ` · ${i.rejected.length} abgelehnt (${i.rejected.slice(0, 3).map(r => `Z. ${r.line}: ${escA(r.reason)}`).join('; ')}${i.rejected.length > 3 ? ' …' : ''})` : ''}${i.warnings.map(w => `<div style="color:rgba(255,210,80,1)">Hinweis: ${escA(w)}</div>`).join('')}</div>`).join('');
+  if (imp) imp.innerHTML = st.imports.map(i => `<div style="margin:2px 0">${escA(i.name)} · ${escapeHtml(i.rowCount)} Zeilen${i.rejected.length ? ` · ${i.rejected.length} abgelehnt (${i.rejected.slice(0, 3).map(r => `Z. ${escapeHtml(r.line)}: ${escA(r.reason)}`).join('; ')}${i.rejected.length > 3 ? ' …' : ''})` : ''}${i.warnings.map(w => `<div style="color:rgba(255,210,80,1)">Hinweis: ${escA(w)}</div>`).join('')}</div>`).join('');
   if (!s) { drawAnalyticsMonthChart(null); return s; }
   const set = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
   set('analyticsTotalStreams', fmtNum(s.totalStreams));

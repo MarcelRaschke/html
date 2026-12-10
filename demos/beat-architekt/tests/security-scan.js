@@ -3,7 +3,8 @@
 //   - escapeHtml(...), attrJson(...) oder einer der bestehenden lokalen Escaper (esc, collabEsc, escA, escapeXml, xmlEsc)
 //   - Zahlformatierung oder Arithmetik (toFixed, Math.*, Number(), parseInt, .length, -, *, /, %)
 //   - Literale, Ternaere und logische Ausdruecke mit sicheren Zweigen, '+' aus sicheren Teilen
-//   - verschachtelte Vorlagen (werden selbst geprueft) und .map(x => `...`).join()
+//   - verschachtelte Vorlagen und .map(x => `...`).join(sep): deren Interpolationen und der Trenner werden
+//     rekursiv im HTML-Kontext geprueft, auch ohne eigene Tags
 //   - Schleifenindizes (i, idx, s, n) und eine kurze Liste bereits aus Vorlagen gebauter HTML-Fragmente
 // Alles andere ist ein Befund. Neue Ausnahmen gehoeren begruendet in die Listen unten, nicht in den Aufrufer.
 const acorn = require('acorn');
@@ -25,42 +26,48 @@ function walk(node, visit) {
   }
 }
 
-function isMapJoin(e) {
+function mapJoinParts(e) {
+  // x.map(cb => `...`).join(sep): liefert Callback-Vorlage und Trenner, sonst null
   const c = e.callee;
-  if (!(c.type === 'MemberExpression' && !c.computed && c.property.name === 'join' && c.object.type === 'CallExpression')) return false;
+  if (!(c.type === 'MemberExpression' && !c.computed && c.property.name === 'join' && c.object.type === 'CallExpression')) return null;
   const inner = c.object.callee;
-  if (!(inner.type === 'MemberExpression' && !inner.computed && inner.property.name === 'map')) return false;
+  if (!(inner.type === 'MemberExpression' && !inner.computed && inner.property.name === 'map')) return null;
   const cb = c.object.arguments[0];
-  return !!cb && /Function/.test(cb.type) && cb.body.type === 'TemplateLiteral';
+  if (!cb || !/Function/.test(cb.type) || cb.body.type !== 'TemplateLiteral') return null;
+  return { body: cb.body, sep: e.arguments };
 }
 
+// Liefert die Teilausdruecke, deren Wert unmaskiert in der HTML-Ausgabe landen kann.
+// Verschachtelte Vorlagen, Ternaere, logische Ausdruecke, '+' und map/join werden rekursiv
+// im HTML-Kontext der aeusseren Vorlage geprueft, auch wenn sie selbst keine Tags enthalten.
 function makeChecker(src) {
-  function safe(e) {
-    if (e.type === 'Identifier' && INDEX_NAMES.has(e.name)) return true;
-    if (HTML_FRAGMENTS.has(src.slice(e.start, e.end))) return true;
+  function unsafe(e) {
+    if (e.type === 'Identifier' && INDEX_NAMES.has(e.name)) return [];
+    if (HTML_FRAGMENTS.has(src.slice(e.start, e.end))) return [];
     switch (e.type) {
-      case 'Literal': return typeof e.value === 'number' || typeof e.value === 'string';
-      case 'TemplateLiteral': return true;
-      case 'ChainExpression': return safe(e.expression);
-      case 'UpdateExpression': return true;
-      case 'UnaryExpression': return e.operator === '-' || e.operator === '+';
-      case 'ConditionalExpression': return safe(e.consequent) && safe(e.alternate);
-      case 'LogicalExpression': return safe(e.left) && safe(e.right);
-      case 'MemberExpression': return !e.computed && (e.property.name === 'length' || e.property.name === 'size');
+      case 'Literal': return typeof e.value === 'number' || typeof e.value === 'string' ? [] : [e];
+      case 'TemplateLiteral': return e.expressions.flatMap(unsafe);
+      case 'ChainExpression': return unsafe(e.expression);
+      case 'UpdateExpression': return [];
+      case 'UnaryExpression': return e.operator === '-' || e.operator === '+' ? [] : [e];
+      case 'ConditionalExpression': return [...unsafe(e.consequent), ...unsafe(e.alternate)];
+      case 'LogicalExpression': return [...unsafe(e.left), ...unsafe(e.right)];
+      case 'MemberExpression': return !e.computed && (e.property.name === 'length' || e.property.name === 'size') ? [] : [e];
       case 'BinaryExpression':
-        if (['-', '*', '/', '%'].includes(e.operator)) return true;
-        return e.operator === '+' && safe(e.left) && safe(e.right);
+        if (['-', '*', '/', '%'].includes(e.operator)) return [];
+        return e.operator === '+' ? [...unsafe(e.left), ...unsafe(e.right)] : [e];
       case 'CallExpression': {
         const c = e.callee;
-        if (isMapJoin(e)) return true;
-        if (c.type === 'Identifier') return ESCAPERS.has(c.name) || ['Number', 'parseInt', 'parseFloat'].includes(c.name);
-        if (c.type === 'MemberExpression' && !c.computed && ['toFixed', 'toPrecision'].includes(c.property.name)) return true;
-        return c.type === 'MemberExpression' && c.object.type === 'Identifier' && c.object.name === 'Math';
+        const mj = mapJoinParts(e);
+        if (mj) return [...unsafe(mj.body), ...mj.sep.flatMap(unsafe)];
+        if (c.type === 'Identifier') return ESCAPERS.has(c.name) || ['Number', 'parseInt', 'parseFloat'].includes(c.name) ? [] : [e];
+        if (c.type === 'MemberExpression' && !c.computed && ['toFixed', 'toPrecision'].includes(c.property.name)) return [];
+        return c.type === 'MemberExpression' && c.object.type === 'Identifier' && c.object.name === 'Math' ? [] : [e];
       }
-      default: return false;
+      default: return [e];
     }
   }
-  return safe;
+  return unsafe;
 }
 
 // Liefert [{ line, expr }] fuer jede unsichere Interpolation in den Inline-Skripten
@@ -70,13 +77,15 @@ function unsafeInterpolations(html) {
   let m;
   while ((m = re.exec(html))) {
     const src = m[1], base = m.index + '<script>'.length;
-    const safe = makeChecker(src);
+    const unsafe = makeChecker(src);
+    const seen = new Set();
     const ast = acorn.parse(src, { ecmaVersion: 'latest', sourceType: 'script' });
     walk(ast, n => {
       if (n.type !== 'TemplateLiteral') return;
       if (!HTML_TAG.test(n.quasis.map(q => q.value.raw).join(''))) return;
-      for (const e of n.expressions) {
-        if (safe(e)) continue;
+      for (const e of n.expressions.flatMap(unsafe)) {
+        if (seen.has(e.start)) continue; // verschachtelte HTML-Vorlagen werden zweimal besucht
+        seen.add(e.start);
         found.push({ line: html.slice(0, base + e.start).split('\n').length, expr: src.slice(e.start, e.end).replace(/\s+/g, ' ').slice(0, 160) });
       }
     });
