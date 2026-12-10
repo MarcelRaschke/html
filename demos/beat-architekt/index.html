@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <!-- Phase 46: Content-Security-Policy. Die sha256-Werte sind die Hashes der beiden Inline-Skripte; nach jeder Skript-Aenderung: node demos/beat-architekt/tools/csp-hash.cjs --write -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' blob: 'sha256-95xWdC28UUpGXAsV+/2/eKggb5yWRxru7mOnFemm268=' 'sha256-OfGOJMcrC0ylw9XSwPZzMmGDLOALcgS7M1gzdiSmcKY='; worker-src blob:; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob:; media-src 'self' data: blob:; connect-src 'self' https: wss: ws://localhost:* ws://127.0.0.1:* http://localhost:* http://127.0.0.1:*; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' blob: 'sha256-95xWdC28UUpGXAsV+/2/eKggb5yWRxru7mOnFemm268=' 'sha256-fOsq/9IiUZNf1nMsRzthhna9bjWvunSBixdYpnSW1wg='; worker-src blob:; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob:; media-src 'self' data: blob:; connect-src 'self' https: wss: ws://localhost:* ws://127.0.0.1:* http://localhost:* http://127.0.0.1:*; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>DJ Jesse Jay — Beat Architekt | AI v2.0</title>
 <link rel="icon" type="image/png" href="assets/djjj-favicon.png">
@@ -18741,7 +18741,9 @@ function a11ySync(entry) {
     a11yState.stack = a11yState.stack.filter(id => id !== entry.panel.id);
     const active = document.activeElement;
     const focusLost = !active || active === document.body || entry.panel.contains(active);
-    const target = entry.returnTo;
+    let target = entry.returnTo;
+    // Werkzeug-Dock: der Original-Button ist ausgeblendet, sichtbares Ziel ist der Dock-Button
+    if (target && target.classList.contains('tool-docked')) target = document.getElementById('toolDockBtn') || target;
     entry.returnTo = null;
     // offsetParent ist bei position:fixed immer null, daher getClientRects als Sichtbarkeitstest
     if (focusLost && target && target.isConnected && target.getClientRects().length > 0) target.focus({ preventScroll: true });
@@ -19685,7 +19687,7 @@ document.addEventListener('DOMContentLoaded', () => {
     grid = menu.querySelector('.tool-dock-grid');
     btn.onclick = (e) => { e.stopPropagation(); setOpen(menu.hidden); };
     document.addEventListener('click', (e) => { if (!menu.hidden && !menu.contains(e.target) && e.target !== btn) setOpen(false); });
-    document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !menu.hidden) { setOpen(false); btn.focus(); } });
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !menu.hidden) { e.preventDefault(); setOpen(false); btn.focus(); } });
     document.body.appendChild(menu); document.body.appendChild(btn);
   }
   function setOpen(o){ menu.hidden = !o; btn.setAttribute('aria-expanded', String(o)); if (o) { const f = grid.querySelector('button'); if (f) f.focus(); } }
@@ -19695,6 +19697,9 @@ document.addEventListener('DOMContentLoaded', () => {
     const seen = {};
     tools.forEach(t => { seen[t.name] = (seen[t.name] || 0) + 1; });
     tools.forEach(t => { t.label = seen[t.name] > 1 ? t.long : t.name; });
+    // bleibt die Beschriftung gleich (gleicher langer Name), laufende Nummer anhaengen
+    const used = {};
+    tools.forEach(t => { const n = (used[t.label] = (used[t.label] || 0) + 1); if (n > 1) t.label += ' ' + n; });
     tools.sort((a, b) => a.label.localeCompare(b.label, 'de'));
     grid.innerHTML = '';
     tools.forEach(t => {
@@ -19715,7 +19720,6 @@ document.addEventListener('DOMContentLoaded', () => {
       if (!isTool(b)) return;
       b.classList.add('tool-docked');
       const long = longName(b), icon = b.textContent.trim();
-      if (tools.some(x => x.long === long && x.icon === icon)) return;
       tools.push({ b, name: nameOf(b), long, icon });
       added = true;
     });

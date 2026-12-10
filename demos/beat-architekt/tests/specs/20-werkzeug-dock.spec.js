@@ -85,6 +85,57 @@ test.describe('Werkzeug-Dock', () => {
     await openTool(page, '#privacyToggleBtn');
     await expect(page.locator('#privacyPanel')).toBeHidden();
   });
+
+  test('Escape schliesst zuerst das Menue, dann das Panel; Fokus kehrt auf den Dock-Button zurueck', async ({ app }) => {
+    const { page } = app;
+    await app.load();
+    await page.waitForFunction(() => window.__a11yReady === true);
+    const dockBtn = page.locator('#toolDockBtn'), menu = page.locator('#toolDockMenu'), panel = page.locator('#privacyPanel');
+    // per Tastatur: Dock oeffnen, Eintrag waehlen
+    await dockBtn.focus();
+    await page.keyboard.press('Enter');
+    await page.locator('#toolDockMenu [data-tool-for="privacyToggleBtn"]').focus();
+    await page.keyboard.press('Enter');
+    await expect(panel).toBeVisible();
+    await expect(menu).toBeHidden();
+    // Menue ueber dem offenen Panel: Escape schliesst nur das Menue
+    await dockBtn.click();
+    await expect(menu).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(menu).toBeHidden();
+    await expect(panel).toBeVisible();
+    // zweites Escape schliesst das Panel, der Fokus landet auf einem sichtbaren Bedienelement
+    await page.locator('#privacyPanel').focus();
+    await page.keyboard.press('Escape');
+    await expect(panel).toBeHidden();
+    await expect(dockBtn).toBeFocused();
+  });
+
+  test('Eintraege nach Button-Identitaet: gleicher Titel und gleiches Icon ergeben eigenen, eindeutig beschrifteten Eintrag', async ({ app }) => {
+    const { page } = app;
+    await app.load();
+    const before = await page.locator('#toolDockMenu .tool-dock-item').count();
+    const copied = await page.evaluate(() => {
+      const orig = document.getElementById('privacyToggleBtn');
+      const b = document.createElement('button');
+      b.id = 'dockTwinBtn'; b.type = 'button'; b.title = orig.title; b.textContent = orig.textContent;
+      Object.assign(b.style, { position: 'fixed', top: '10px', left: '10px', width: '48px', height: '48px', borderRadius: '50%' });
+      b.addEventListener('click', () => { b.dataset.clicks = String(+(b.dataset.clicks || 0) + 1); });
+      document.body.appendChild(b);
+      return orig.title;
+    });
+    const twin = page.locator('#toolDockMenu [data-tool-for="dockTwinBtn"]');
+    await expect(twin).toHaveCount(1);
+    await expect(page.locator('#toolDockMenu .tool-dock-item')).toHaveCount(before + 1);
+    await expect(page.locator('#toolDockBtn .tdc')).toHaveText(String(before + 1));
+    await expect(page.locator('#dockTwinBtn')).toBeHidden();
+    const labels = await page.locator('#toolDockMenu .tool-dock-item > span:last-child').allTextContents();
+    expect(new Set(labels).size).toBe(labels.length);
+    expect(copied.length).toBeGreaterThan(0);
+    await openTool(page, '#dockTwinBtn');
+    await expect(page.locator('#dockTwinBtn')).toHaveAttribute('data-clicks', '1');
+    await expect(page.locator('#privacyPanel')).toBeHidden();
+  });
 });
 
 test.describe('Galerie-Dialog: Einblendung', () => {
