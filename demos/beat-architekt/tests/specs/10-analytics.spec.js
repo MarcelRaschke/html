@@ -31,8 +31,8 @@ test.describe('Analytics (Phase 39)', () => {
     const src = fs.readFileSync(INDEX, 'utf8');
     const section = (a, b) => { const i = src.indexOf(a), j = src.indexOf(b, i); expect(i, a).toBeGreaterThan(0); expect(j, b).toBeGreaterThan(i); return src.slice(i, j); };
     const analytics = [
-      section('// ========== PHASE 30.4: ANALYTICS & DELIVERY TRACKING DASHBOARD ==========', '// === PHASE 30.5'),
-      section('// === PHASE 32 / 39: ANALYTICS AUS IMPORTIERTEN VERTRIEBSBERICHTEN ===', '// === PHASE 33')
+      section('// ========== PHASE 30.4: ANALYTICS & DELIVERY TRACKING DASHBOARD ==========', '// Prozessor ohne Ausgang'), // Phase 47: 30.5 entfernt
+      section('// === PHASE 32 / 39: ANALYTICS AUS IMPORTIERTEN VERTRIEBSBERICHTEN ===', '// === PHASE 43') // Phase 47: 33 entfernt
     ].join('\n');
     expect(analytics).not.toMatch(/Math\.random/);
     expect(analytics).not.toMatch(/'0\.5s'|"0\.5s"/);

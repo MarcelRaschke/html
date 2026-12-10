@@ -106,7 +106,13 @@ Abnahme:
 - Alle Specs bleiben gruen.
 - Der PR nennt Dateigroesse und Zeilenzahl vorher und nachher.
 
-Stand: offen.
+Stand: umgesetzt (2026-12-10), Abnahme `tests/specs/21-attrappen.spec.js`. `index.html` schrumpft von 19 860 auf 16 563 Zeilen (911 812 auf 774 924 Bytes). Abweichungen vom Plan, nach Abstimmung:
+
+- Cloud Sync: Die verdeckten Phase-7-Fassungen von `initCloudSync`, `enableCloudSync`, `updateSyncStatusBadge`, `showCloudSyncSettings`, `closeCloudSyncModal`, `testCloudConnection` und `clearCloudCredentials` sind schon jetzt entfernt, damit der statische Test ohne Ausnahmeliste auskommt. `enableCloudSync` meldet "synced" nur noch mit bestehender Verbindung (`firebaseDb`); ohne SDK bleibt der Badge auf "nicht verfuegbar". Den echten Firebase-Weg baut Phase 48 auf `syncPatternToCloud`, `loadPatternsFromCloud` und `resolveConflict` (Phase 7) neu auf, die bleiben.
+- Mit `resolveConflict` aus Phase 33 entfaellt auch die Ueberschreibung der Phase-7-Fassung.
+- Effekte: Bei `updateCompressor`, `updateEQ`, `updateDelay` und `updateReverb` bleibt die wirksame Fassung. Sie schreibt jetzt aber wieder `effectsParams` (der LFO las sonst veraltete Werte) und nimmt in `updateReverb` Automation auf; beides konnte nur die verdeckte Fassung.
+- Phase 41 haengt nicht mehr an Phase 33: Die Rollen stehen in `COLLAB_ROLES`; ein Kommentar ohne Raum legt nichts mehr lokal ab, sondern zeigt einen Hinweis.
+- Landing Page: Sechs Karten ohne Code entfallen (Voice Commands, STEM Isolation, Predictive Mix Points, Neural Style VFX, Haptic Feedback, Mobile Companion). Die uebrigen sieben beschreiben den Code ohne Prozent- und Latenzangaben. Die Hero-Zahlen werden aus `features` und `AI_SYSTEMS` gezaehlt. Die Preset-Knoepfe heissen "Presets" statt "AI Patterns", der Visualizer ist als Animation ohne Audiobezug benannt.
 
 ### Phase 48: Cloud Sync mit Firebase reparieren
 

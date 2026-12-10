@@ -19,14 +19,13 @@ Massgeblich ist die Konstante `DATA_REGISTRY` in `index.html`. Der Test prueft, 
 | localStorage | `firebaseProjectId`, `firebaseAuthDomain` | Cloud-Sync-Konfiguration | Konfiguration |
 | localStorage | `cloudSyncEnabled` | Cloud Sync ein/aus | Einstellung |
 | localStorage | `remixPresets` | Remix-Presets | Inhalt |
-| localStorage | `collaborationWorkspaces` | Workspaces mit Mitgliedernamen und Kommentaren | Inhalt, personenbezogen |
-| localStorage | `collaborationVersions` | Versionsstaende | Inhalt |
-| localStorage | `collaborationActivityLog` | Aktivitaetsprotokoll (Name, Zeitpunkt, Aktion) | Protokoll, personenbezogen |
 | localStorage | `phase34Setlist` | letzte KI-Setlist | Inhalt, KI-generiert |
 | localStorage | `beatArchitekt.privacyLog` | Loeschnachweis ohne Inhalte | Nachweis |
 | sessionStorage | `baCollabIds` | Technische Client-ID je Live-Raum (Phase 41), zufaellig, endet mit dem Tab | Technisch |
 | IndexedDB `iVDJBeatArchitekt` | `patterns` | Pattern-Bibliothek inkl. KI-Herkunft | Inhalt |
 | IndexedDB `iVDJBeatArchitekt` | `automation` | Automationskurven, Modulationsmatrix | Inhalt |
+
+Seit Phase 47 entfallen die Workspaces aus Phase 33. Ihre Schluessel `collaborationWorkspaces`, `collaborationVersions` und `collaborationActivityLog` (Mitgliedernamen, Kommentare, Aktivitaetsprotokoll) loescht die Anwendung beim naechsten Start einmalig (`RETIRED_STORAGE_KEYS`); sie stehen nicht mehr im Verzeichnis.
 
 Nicht verwendet: Cookies, Cache Storage, Tracking oder Analyse durch Dritte (statisch geprueft), Abrufe fremder Server beim Start (seit Phase 46; Schriften und Bibliotheken liegen bei der Anwendung, Netzwerkprotokoll im Test geprueft).
 
@@ -164,5 +163,5 @@ Selbst gehostete Dateien:
 
 1. API-Schluessel liegen im Klartext im localStorage. Produktiv: Aufruf ueber einen eigenen Proxy mit Authentifizierung, Schluessel nur serverseitig. Umsetzung: Phase 49 ([Roadmap](ROADMAP-PHASE-46-53.md)).
 2. Die direkten Browser-Aufrufe an `api.anthropic.com` senden die Header `anthropic-version` und `anthropic-dangerous-direct-browser-access` nicht; gegen die echte API schlagen sie fehl. Behebung zusammen mit Punkt 1 in Phase 49.
-3. Audio: kein Wasserzeichen (siehe 2.4). Video-Export (WebM ueber MediaRecorder) traegt keine Kennzeichnung. Die Funktion "Neural Stem Separation" (`separateSampleToStems`, `createStemBuffer`) trennt nicht, sondern erzeugt skaliertes Rauschen; sie ist weder KI noch gekennzeichnet, ihre Stem-Exporte nutzen einen eigenen WAV-Schreiber ohne Metadaten. Die Bezeichnung ist irrefuehrend und sollte bis zu einer echten Umsetzung geaendert werden. Umsetzung: Phase 47 entfernt die Attrappe, Phase 50 kennzeichnet Video und Stems, Phase 52 baut die Trennung echt.
+3. Audio: kein Wasserzeichen (siehe 2.4). Video-Export (WebM ueber MediaRecorder) traegt keine Kennzeichnung. Die fruehere Attrappe "Neural Stem Separation" (skaliertes Rauschen statt Trennung) ist mit Phase 47 entfernt. Umsetzung: Phase 50 kennzeichnet Video, Phase 52 baut die Stem-Trennung echt und kennzeichnet deren Exporte.
 4. Bildschirmleser-Test mit NVDA/VoiceOver steht aus; axe deckt nur automatisch pruefbare Kriterien ab. Umsetzung: Phase 53.
