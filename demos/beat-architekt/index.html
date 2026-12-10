@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <!-- Phase 46: Content-Security-Policy. Die sha256-Werte sind die Hashes der beiden Inline-Skripte; nach jeder Skript-Aenderung: node demos/beat-architekt/tools/csp-hash.cjs --write -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' blob: 'sha256-95xWdC28UUpGXAsV+/2/eKggb5yWRxru7mOnFemm268=' 'sha256-fOsq/9IiUZNf1nMsRzthhna9bjWvunSBixdYpnSW1wg='; worker-src blob:; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob:; media-src 'self' data: blob:; connect-src 'self' https: wss: ws://localhost:* ws://127.0.0.1:* http://localhost:* http://127.0.0.1:*; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' blob: 'sha256-nC3C917/CL6SYxzDeJKrZMTIvauX1EPWUCzLrMfcyBE=' 'sha256-fOsq/9IiUZNf1nMsRzthhna9bjWvunSBixdYpnSW1wg='; worker-src blob:; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob:; media-src 'self' data: blob:; connect-src 'self' https: wss: ws://localhost:* ws://127.0.0.1:* http://localhost:* http://127.0.0.1:*; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>DJ Jesse Jay — Beat Architekt | AI v2.0</title>
 <link rel="icon" type="image/png" href="assets/djjj-favicon.png">
@@ -1856,6 +1856,8 @@ const DATA_REGISTRY = {
     { recipient: 'Eigener IPFS-Proxy (Kubo hinter Reverse Proxy mit Authentifizierung, Adresse frei waehlbar)', data: 'Release-Paket: Audiodateien, Cover, Metadaten (Titel, Kuenstlername, ISRC), Pruefsummen', trigger: 'Nur bei Klick auf Veroeffentlichen mit eigener Proxy-Adresse und eigenen Zugangsdaten', legalBasis: 'Art. 6 Abs. 1 lit. b DSGVO / Art. 31 Abs. 1 revDSG (Anfrage der Person)', thirdCountry: 'abhaengig vom Standort des eigenen Knotens', note: 'Inhalte im IPFS-Netz sind oeffentlich abrufbar, solange ein Knoten sie bereithaelt; die lokale Loeschung entfernt sie nicht. Nur https, http nur fuer 127.0.0.1 und localhost.' },
     { recipient: 'Live-Visuals-Bridge (eigener Rechner, Phase 43)', data: 'Beat-Zeiten, Onsets, Pegel und Tempo; keine Personendaten', trigger: 'Nur nach Klick auf Verbinden mit Token der Bridge', legalBasis: 'keine Uebermittlung an Dritte; ws:// nur zu 127.0.0.1 und localhost, entfernt nur wss://', thirdCountry: 'keine' }
   ],
+  // Phase 46: beim Start geht keine Anfrage an fremde Origins; Schriften und der MP3-Encoder liegen in der eigenen Origin
+  startupRequests: 'nur die eigene Origin (Seite, Schriften und Bilder aus assets/); lamejs erst beim ersten MP3-Export, ebenfalls aus der eigenen Origin',
   notStored: ['Cookies', 'Cache Storage', 'Tracking oder Analyse durch Dritte', 'Abrufe fremder Server beim Start (Schriften und Bibliotheken liegen bei der Anwendung)']
 };
 
@@ -1920,6 +1922,7 @@ async function privacyCollect({ includeSecrets = false } = {}) {
     foreignLocalStorageKeys: foreignKeys,
     transfers: DATA_REGISTRY.transfers,
     notStored: DATA_REGISTRY.notStored,
+    startupRequests: DATA_REGISTRY.startupRequests,
     aiTransparency: { notice: AI_NOTICE, systems: AI_SYSTEMS, currentGrid: gridProvenance }
   };
 }
@@ -10542,7 +10545,7 @@ function deletePattern(id) {
     req.onerror = () => reject(req.error);
     req.onsuccess = () => {
       if (currentPatternId === id) currentPatternId = null;
-      loadPatternLibrary();
+      Promise.resolve(loadPatternLibrary()).catch(err => console.warn('Pattern-Bibliothek nicht lesbar:', err && err.message || err));
 
       // Cloud Sync: delete from Firebase if connected
       if (firebaseDb && currentUserId) {
@@ -10559,7 +10562,7 @@ function deletePattern(id) {
 function loadPatternLibrary() {
   if (!db) return;
 
-  return new Promise((resolve) => {
+  return new Promise((resolve, reject) => {
     const tx = db.transaction([STORE_NAME], 'readonly');
     const store = tx.objectStore(STORE_NAME);
     const req = store.getAll();
@@ -10567,6 +10570,8 @@ function loadPatternLibrary() {
       patternLibrary = req.result.sort((a, b) => new Date(b.created) - new Date(a.created));
       resolve(patternLibrary);
     };
+    // Phase 46 (Review #328): ein Lesefehler lehnt ab, statt die Aufrufer ewig warten zu lassen
+    req.onerror = () => reject(req.error || new Error('Pattern-Bibliothek nicht lesbar'));
   });
 }
 
@@ -11221,8 +11226,9 @@ function importPatternJSON(file) {
         const store = tx.objectStore(STORE_NAME);
         const req = store.add(pattern);
         req.onsuccess = () => {
-          loadPatternLibrary();
-          resolve(pattern.id);
+          // erst nach dem Neuladen aufloesen, sonst rendert handleImport() die alte Liste;
+          // ein Lesefehler geht an handleImport() (Meldung) statt als Erfolg durch
+          Promise.resolve(loadPatternLibrary()).then(() => resolve(pattern.id), err => reject('gespeichert, aber Bibliothek nicht lesbar: ' + (err && err.message || err)));
         };
         req.onerror = () => reject(req.error);
       } catch (err) {
@@ -11532,7 +11538,7 @@ setTimeout(initViz, 100);
 initDB().then(() => {
   loadPatternLibrary().then(() => {
     renderPatternLibrary();
-  });
+  }, err => console.warn('Pattern-Bibliothek nicht lesbar:', err && err.message || err));
   loadAutomationFromDB().catch(err => console.error('Automation load failed:', err));
 
   // Phase 10: Initialize Remix Presets from localStorage
@@ -11609,7 +11615,8 @@ function testCloudConnection() {
     return;
   }
 
-  alert('Cloud Sync configuration saved. Patterns will sync when enabled.');
+  // Phase 46: das Firebase-SDK wird nicht geladen (Phase 48 bringt es selbst gehostet zurueck); keine Erfolgsmeldung
+  alert('Firebase-Konfiguration gespeichert. Cloud Sync ist in dieser Version nicht verfuegbar (Firebase-SDK wird erst mit Phase 48 wieder geladen); Patterns werden nicht synchronisiert.');
   closeCloudSyncModal();
 }
 
@@ -11982,7 +11989,7 @@ function toggleBatchSelectionMode() {
     btn.style.borderColor = batchSelectionMode ? 'var(--cyan)' : 'var(--border)';
   }
 
-  loadPatternLibrary();
+  Promise.resolve(loadPatternLibrary()).catch(err => console.warn('Pattern-Bibliothek nicht lesbar:', err && err.message || err));
   updateBatchUI();
 }
 
@@ -11992,7 +11999,7 @@ function toggleBatchSelection(patternId) {
   } else {
     batchSelectedPatterns.add(patternId);
   }
-  loadPatternLibrary();
+  Promise.resolve(loadPatternLibrary()).catch(err => console.warn('Pattern-Bibliothek nicht lesbar:', err && err.message || err));
 }
 
 function updateBatchUI() {
@@ -12046,7 +12053,7 @@ async function applyRemixToBatch() {
 
     tx.oncomplete = () => {
       updateRemixStatus('success', `✓ Applied to ${results.success} pattern${results.success !== 1 ? 's' : ''}`);
-      loadPatternLibrary();
+      Promise.resolve(loadPatternLibrary()).catch(err => console.warn('Pattern-Bibliothek nicht lesbar:', err && err.message || err));
 
       pushUndoState(`Batch remix to ${results.success} pattern${results.success !== 1 ? 's' : ''}`);
 
@@ -12420,6 +12427,7 @@ function toggleVideoExportVisualizer(analyzer) {
   <div style="background:var(--bg-card);border:1px solid var(--border);padding:24px;border-radius:12px;max-width:400px;width:90%;box-shadow:0 20px 60px rgba(0,0,0,0.5)">
     <h2 style="color:var(--cyan);margin-bottom:16px;font-size:18px">☁️ Cloud Sync Settings</h2>
     <p style="color:var(--text-secondary);font-size:12px;margin-bottom:16px">Enable multi-device pattern synchronization via Firebase Firestore. No signup required!</p>
+    <p id="cloudSyncUnavailable" role="note" style="color:var(--gold);font-size:11px;margin-bottom:16px">Derzeit nicht verfuegbar: das Firebase-SDK wird seit Phase 46 nicht mehr geladen, Patterns werden nicht synchronisiert. Die Firebase-Felder werden nur gespeichert. Der Anthropic-Schluessel unten funktioniert weiterhin.</p>
 
     <div style="margin-bottom:12px">
       <label style="display:block;font-size:11px;color:var(--text-dim);margin-bottom:4px">API Key (from Firebase Console)</label>

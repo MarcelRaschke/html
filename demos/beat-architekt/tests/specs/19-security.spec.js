@@ -9,7 +9,7 @@ const { test, expect, openTool } = require('../helpers');
 const fs = require('fs');
 const path = require('path');
 const { analyse } = require('../../tools/csp-hash.cjs');
-const { unsafeInterpolations } = require('../security-scan');
+const { unsafeInterpolations, unsafeInScripts, inlineHandlers } = require('../security-scan');
 
 const INDEX = path.join(__dirname, '..', '..', 'index.html');
 const HTML = () => fs.readFileSync(INDEX, 'utf8');
@@ -62,7 +62,11 @@ test.describe('Sicherheitsbasis (Phase 46): statische Pruefungen', () => {
     const dir = Object.fromEntries(r.meta.policy.split(';').map(s => s.trim()).filter(Boolean)
       .map(s => { const [k, ...v] = s.split(/\s+/); return [k, v]; }));
     expect(dir['default-src']).toEqual(["'none'"]);
+    // Ausser den Hashes genau 'self' und blob:; damit faellt auch eine neue Hostquelle ohne Schema auf
     expect(dir['script-src'].filter(t => !t.startsWith("'sha256-"))).toEqual(["'self'", 'blob:']);
+    // keine Direktive, die script-src fuer Elemente oder Attribute uebersteuert (Review #328)
+    expect(dir['script-src-elem']).toBeUndefined();
+    expect(dir['script-src-attr']).toBeUndefined();
     expect(dir['object-src']).toEqual(["'none'"]);
     expect(dir['base-uri']).toEqual(["'none'"]);
     expect(dir['form-action']).toEqual(["'none'"]);
@@ -78,8 +82,12 @@ test.describe('Sicherheitsbasis (Phase 46): statische Pruefungen', () => {
 
   test('keine Inline-Handler, kein javascript:, keine fremden Ressourcen im Quelltext', () => {
     const html = HTML();
-    const handlers = html.match(/\son[a-z]+\s*=\s*["'`]/gi) || [];
-    expect(handlers, 'Inline-Handler gefunden; data-<ereignis> verwenden').toEqual([]);
+    expect(inlineHandlers(html), 'Inline-Handler gefunden; data-<ereignis> verwenden').toEqual([]);
+    // Selbsttest: Grossschreibung und Werte ohne Anfuehrungszeichen werden erkannt, data-click nicht
+    expect(inlineHandlers('<div ONCLICK=go()></div>\n<img src=x onError = y>').map(h => h.attr)).toEqual(['onclick', 'onerror']);
+    expect(inlineHandlers('<button data-click="go" data-online="1">x</button>')).toEqual([]);
+    // ein < oder > in einem frueheren Attributwert verdeckt den Handler nicht (Codex-Review #330)
+    expect(inlineHandlers(`<button title="a > b" onclick="x()">go</button><a title='<' ONMOUSEOVER=y>z</a>`).map(h => h.attr)).toEqual(['onclick', 'onmouseover']);
     expect(html).not.toMatch(/javascript:/i);
     expect(html).not.toMatch(/<script[^>]+src=["']?https?:/i);
     expect(html).not.toMatch(/<link[^>]+href=["']?https?:/i);
@@ -90,6 +98,26 @@ test.describe('Sicherheitsbasis (Phase 46): statische Pruefungen', () => {
   test('HTML-Vorlagen: jede Interpolation ist maskiert oder nachweislich unkritisch', () => {
     const found = unsafeInterpolations(HTML());
     expect(found.map(f => `Zeile ${f.line}: \${${f.expr}}`), 'escapeHtml() oder attrJson() verwenden').toEqual([]);
+  });
+
+  test('Escaper-Pruefung: Bindung am Aufruf und Verhalten zaehlen, nicht der Name (Selbsttest)', () => {
+    const ok = `function escapeHtml(v) { return String(v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]); }`;
+    const weak = `function escapeHtml(v) { return String(v).replace(/[<>]/g, c => ({ '<': '&lt;', '>': '&gt;' })[c]); }`;
+    const flagged = scripts => unsafeInScripts(scripts.map(src => ({ src }))).map(f => f.expr);
+    // korrekter Escaper, Alias und Aufruf aus dem zweiten Skript (attrJson ruft escapeHtml aus dem ersten)
+    expect(flagged([ok + '\nfunction a(x) { const esc = escapeHtml; return `<b>${esc(x)}${escapeHtml(x)}</b>`; }',
+      'const attrJson = v => escapeHtml(JSON.stringify(v));\nconst b = v => `<a data-x="${attrJson(v)}">`;'])).toEqual([]);
+    // Escaper, der Anfuehrungszeichen und & roh laesst
+    expect(flagged([weak + '\nconst a = x => `<b>${escapeHtml(x)}</b>`;'])).toEqual(['escapeHtml(x)']);
+    // gleichnamige Funktion in einem anderen Bereich und gleichnamiger Parameter
+    expect(flagged([ok + '\nfunction a(x) { function escapeHtml(v) { return v; } return `<i>${escapeHtml(x)}</i>`; }\n' +
+      'function b(esc, x) { return `<i>${esc(x)}</i>`; }'])).toEqual(['escapeHtml(x)', 'esc(x)']);
+    // Vorgabe- und destrukturierte Parameter, Helfer, der einen Parameter einfaengt, Escaper ohne &-Ersetzung (Review #330)
+    expect(flagged([ok + '\nfunction c(escapeHtml = v => v, x) { return `<i>${escapeHtml(x)}</i>`; }\n' +
+      'function d({ escapeHtml }, x) { return `<i>${escapeHtml(x)}</i>`; }\n' +
+      'function e(escapeHtml, x) { const esc = v => escapeHtml(v); return `<i>${esc(x)}</i>`; }'])).toEqual(['escapeHtml(x)', 'escapeHtml(x)', 'esc(x)']);
+    const noAmp = `function escapeHtml(v) { return String(v).replace(/[<>"']/g, c => ({ '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]); }`;
+    expect(flagged([noAmp + '\nconst a = x => `<b>${escapeHtml(x)}</b>`;'])).toEqual(['escapeHtml(x)']);
   });
 
   test('eingebettete Dateien: Schriften und lamejs mit Lizenzen, lamejs unveraendert gegenueber npm 1.2.1', () => {
@@ -108,7 +136,8 @@ test.describe('Sicherheitsbasis (Phase 46): statische Pruefungen', () => {
 test.describe('Sicherheitsbasis (Phase 46): Laufzeit unter CSP', () => {
   test('Start ohne Fremdabrufe: alle Anfragen an die eigene Origin, Schriften geladen', async ({ app, page }) => {
     const foreign = [];
-    page.on('request', r => {
+    // Kontext statt Seite: erfasst auch Anfragen aus Workern und weiteren Seiten
+    page.context().on('request', r => {
       const u = r.url();
       if (!u.startsWith('http://127.0.0.1:') && !u.startsWith('blob:') && !u.startsWith('data:')) foreign.push(u);
     });
@@ -117,12 +146,56 @@ test.describe('Sicherheitsbasis (Phase 46): Laufzeit unter CSP', () => {
       await page.click(`.nav-btn:has-text("${tab}")`);
       await page.waitForTimeout(150);
     }
+    // Alle schwebenden Panels ueber ihre Toggles oeffnen und schliessen, damit deren Init-Code laeuft
+    // (Distribution, Analytics, Visuals, ...; Review #328)
+    await page.waitForFunction(() => window.__a11yReady === true);
+    const toggles = await page.evaluate(() => [...a11yState.panels.values()]
+      .map(e => ({ panel: e.panel.id, toggle: [...e.toggles].map(t => t.id).find(Boolean) })).filter(x => x.toggle));
+    expect(toggles.length).toBeGreaterThan(10);
+    let opened = 0;
+    for (const t of toggles) {
+      const btn = page.locator('#' + t.toggle);
+      // Rand-Toggles liegen im Werkzeug-Dock (ausgeblendet), sie werden ueber das Menue geoeffnet
+      if (await btn.evaluate(b => b.classList.contains('tool-docked'))) await openTool(page, '#' + t.toggle);
+      else if (await btn.isVisible()) await btn.click();
+      else continue;
+      if (await page.locator('#' + t.panel).isVisible()) { opened++; await page.waitForTimeout(150); await page.keyboard.press('Escape'); }
+    }
+    expect(opened).toBeGreaterThan(10);
     await app.initAudio();
     await page.evaluate(() => document.querySelectorAll('[id$="Panel"]').forEach(p => { p.style.display = 'block'; }));
     await page.waitForLoadState('networkidle');
     expect(foreign).toEqual([]);
     const fonts = await page.evaluate(async () => { await document.fonts.ready; return [...document.fonts].filter(f => f.status === 'loaded').map(f => f.family); });
     expect(fonts).toEqual(expect.arrayContaining(['JetBrains Mono', 'Outfit']));
+    // Datenregister und Datenschutz-Export nennen die Anfragen beim Start
+    const exp = await page.evaluate(() => privacyCollect());
+    expect(exp.startupRequests).toMatch(/nur die eigene Origin/);
+  });
+
+  test('CSP-Verletzung in einem Worker wird erkannt (Nachweis fuer die Fixture)', async ({ app, page }) => {
+    app.allowErrors(/CSP-Verletzung \(Worker\): connect-src blockiert http:\/\/example\.com/);
+    app.allowErrors(/fetch-blockiert|Refused to connect|Content Security Policy/);
+    await app.load();
+    await page.evaluate(() => {
+      const u = URL.createObjectURL(new Blob(["fetch('http://example.com/x').catch(() => console.error('fetch-blockiert'))"], { type: 'application/javascript' }));
+      new Worker(u); URL.revokeObjectURL(u);
+    });
+    await expect.poll(() => app.errors.filter(e => /CSP-Verletzung \(Worker\)/.test(e)).length).toBe(1);
+  });
+
+  test('Cloud Sync: Dialog weist auf fehlendes Firebase-SDK hin, kein Erfolg wird gemeldet', async ({ app, page }) => {
+    app.allowErrors(/^dialog: Firebase-Konfiguration gespeichert\. Cloud Sync ist in dieser Version nicht verfuegbar/);
+    await app.load();
+    await app.openBeatArchitekt();
+    await page.click('#cloudSyncToggle');
+    await expect(page.locator('#cloudSyncUnavailable')).toBeVisible();
+    await page.fill('#firebaseApiKey', 'test-key');
+    await page.fill('#firebaseProjectId', 'test-projekt');
+    await page.click('#cloudSyncModal button:has-text("Test")');
+    await expect.poll(() => app.errors.filter(e => /nicht verfuegbar/.test(e)).length).toBe(1);
+    expect(app.errors.some(e => /successful|will sync/i.test(e))).toBe(false);
+    expect(await page.evaluate(() => typeof firebase)).toBe('undefined');
   });
 
   test('MP3-Encoder: lamejs kommt aus assets/vendor, nicht vom CDN', async ({ app, page }) => {
@@ -136,7 +209,7 @@ test.describe('Sicherheitsbasis (Phase 46): Laufzeit unter CSP', () => {
   });
 
   test('CSP blockiert Inline-Handler, eingeschleuste Skripte, eval und Klartext-Abrufe an fremde Server', async ({ app, page }) => {
-    app.allowErrors(/Content Security Policy|Refused to|Failed to fetch|ERR_BLOCKED_BY_CSP/i);
+    app.allowErrors(/Content Security Policy|Refused to|Failed to fetch|ERR_BLOCKED_BY_CSP|CSP-Verletzung/i);
     await app.load();
     const r = await page.evaluate(async () => {
       const violations = [];
@@ -318,8 +391,10 @@ test.describe('Sicherheitsbasis (Phase 46): Escaping ohne CSP', () => {
       `2026-10-01;${P_IMG};${P_SVG};CH;100;1,00;EUR\r\n2026-10-02;Spotify;${P_IMG};DE;10;0,10;EUR\r\n`;
     await page.setInputFiles('#analyticsCsvInput', { name: P_IMG + '.csv', mimeType: 'text/csv', buffer: Buffer.from(csv, 'utf8') });
     await expect(page.locator('#analyticsImportBtn')).toBeVisible();
+    // Vorschau vor dem Import: Kopfzeile und Datenzelle mit der Nutzlast muessen gerendert sein (Review #328)
+    await expect(page.locator('#analyticsMapping thead')).toContainText('Plattform');
+    await expect(page.locator('#analyticsMapping tbody')).toContainText(P_IMG);
     await page.click('#analyticsImportBtn');
-    await page.waitForTimeout(400);
     await expect(page.locator('#phase32AnalyticsPanel')).toContainText(P_IMG);
     await expectNoXss(page);
   });
