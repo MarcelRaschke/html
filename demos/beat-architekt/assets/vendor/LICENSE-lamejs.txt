@@ -1,3 +1,15 @@
+Beat Architekt, Phase 46 - Provenienzhinweis (nicht Teil des Upstream-Texts):
+
+Diese Datei enthaelt die unveraenderte LICENSE aus dem Upstream-Repository
+zhuker/lamejs, Commit 260ecf8a2cf15b97e65442986c5c9149b0be7764
+(npm-Paket lamejs@1.2.1, https://registry.npmjs.org/lamejs/-/lamejs-1.2.1.tgz).
+Der Upstream-Lizenzhinweis (FAQ des LAME-Projekts) nennt die LGPL; die
+vollstaendigen Lizenztexte liegen in diesem Verzeichnis:
+  LGPL-3.0.txt  GNU Lesser General Public License, Version 3
+  GPL-3.0.txt   GNU General Public License, Version 3 (von der LGPL referenziert)
+
+-------------------- ab hier unveraendert: Upstream LICENSE --------------------
+
 Can I use LAME in my commercial program?  
 
 Yes, you can, under the restrictions of the LGPL.  The easiest
