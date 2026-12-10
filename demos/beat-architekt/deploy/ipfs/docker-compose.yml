@@ -2,8 +2,10 @@
 #
 #   ipfs            Kubo; RPC-API 5001 und Gateway 8080 nur im internen Netz, KEINE veroeffentlichten Ports
 #   delivery-proxy  einziger Zugang von aussen: TLS, Basic-Auth fuer das Veroeffentlichen, optional Token fuer das Lesen
+#   ai-proxy        (Phase 49, Profil "ki") KI-Proxy vor der Anthropic-API: der Schluessel bleibt auf dem Server
 #
-# Start: siehe README.md (Geheimnisse und Zertifikat anlegen, dann "docker compose up -d").
+# Start: siehe README.md (Geheimnisse und Zertifikat anlegen, dann "docker compose up -d";
+# mit KI-Proxy "docker compose --profile ki up -d" oder COMPOSE_PROFILES=ki in .env).
 name: beat-architekt-ipfs
 
 services:
@@ -74,6 +76,51 @@ services:
       timeout: 5s
       retries: 3
 
+  ai-proxy:
+    image: node:22-alpine
+    profiles: [ki]
+    restart: unless-stopped
+    user: node
+    read_only: true
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    working_dir: /app
+    command: ["node", "ai-proxy.cjs"]
+    environment:
+      AI_PROXY_HOST: 0.0.0.0
+      AI_PROXY_PORT: "8444"
+      TLS_CERT_FILE: /certs/fullchain.pem
+      TLS_KEY_FILE: /certs/privkey.pem
+      # Leer: der Proxy bricht den Start mit Hinweis ab (kein stiller Betrieb ohne Login)
+      AI_USER: ${AI_USER:-}
+      AI_PASSWORD_FILE: /run/secrets/ai_password
+      ANTHROPIC_API_KEY_FILE: /run/secrets/anthropic_api_key
+      AI_MODEL: ${AI_MODEL:-claude-opus-5-5}
+      AI_MAX_TOKENS: ${AI_MAX_TOKENS:-16000}
+      AI_EFFORT: ${AI_EFFORT:-medium}
+      AI_FALLBACKS: ${AI_FALLBACKS:-default}
+      AI_RATE_PER_MIN: ${AI_RATE_PER_MIN:-10}
+      AI_RATE_PER_DAY: ${AI_RATE_PER_DAY:-300}
+      ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-}
+    volumes:
+      - ./ai-proxy.cjs:/app/ai-proxy.cjs:ro
+      - ./certs:/certs:ro
+    secrets:
+      - ai_password
+      - anthropic_api_key
+    ports:
+      # Eigener Port fuer den KI-Proxy, z. B. AI_PROXY_PUBLISH=8444 oder 203.0.113.10:8444
+      - "${AI_PROXY_PUBLISH:-8444}:8444"
+    networks:
+      # Nur "edge": der Proxy braucht den Weg zu api.anthropic.com, aber keinen zum Kubo-Knoten
+      - edge
+    healthcheck:
+      test: ["CMD", "node", "ai-proxy.cjs", "--healthcheck"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+
 networks:
   # internal: kein Weg vom internen Netz nach draussen und keine veroeffentlichten Ports
   ipfs-internal:
@@ -91,3 +138,7 @@ secrets:
   gateway_token:
     # leere Datei: Gateway ohne Token lesbar
     file: ./secrets/gateway_token
+  ai_password:
+    file: ./secrets/ai_password
+  anthropic_api_key:
+    file: ./secrets/anthropic_api_key

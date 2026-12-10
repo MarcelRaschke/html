@@ -168,7 +168,13 @@ Abnahme:
 - Der Proxy sendet `anthropic-version`.
 - Ein CI-Job mit echtem Compose-Stack und Portscan zeigt, dass nur der Proxy-Port erreichbar ist.
 
-Stand: offen.
+Stand: umgesetzt.
+- Proxy `deploy/ipfs/ai-proxy.cjs` mit Compose-Dienst `ai-proxy` im Profil `ki` (Port 8444, nur Netz `edge`).
+- Attrappe der Messages-API `deploy/ipfs/test/mock-anthropic.cjs` mit `docker-compose.test.yml` fuer CI.
+- Modell `claude-opus-5-5`, Denkaufwand `medium`, `max_tokens` hoechstens 16000, Kontingent 10 je Minute und 300 je Tag, Server-Fallbacks an.
+- App: Proxy-Adresse in localStorage, Anmeldung nur fuer die Sitzung in sessionStorage; im Export geschwaerzt (Luecke im Export von sessionStorage-Geheimnissen dabei geschlossen).
+- Abnahme: `tests/specs/22-ki-proxy.spec.js` sowie der CI-Job "IPFS-Knoten" mit Portscan (offen nur 8443 und 8444) und curl-Pruefungen gegen den KI-Proxy.
+- Die doppelte Definition von `generatePatternFromPrompt()` war bereits mit Phase 47 entfernt.
 
 ### Phase 50: KI-Kennzeichnung fuer Video und Stems
 

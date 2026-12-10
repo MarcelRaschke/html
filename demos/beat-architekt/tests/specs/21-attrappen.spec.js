@@ -163,7 +163,8 @@ test.describe('Phase 47: Laufzeit', () => {
       registered: DATA_REGISTRY.localStorage.map(e => e.key),
       foreign: localStorage.getItem('fremdeApp.einstellung')
     }));
-    expect(r.retired).toEqual(['collaborationWorkspaces', 'collaborationVersions', 'collaborationActivityLog']);
+    // Phase 49: dazu die frueher im Browser gespeicherten Anthropic-Schluessel (Hinweis und Laufzeit in Spec 22)
+    expect(r.retired).toEqual(['collaborationWorkspaces', 'collaborationVersions', 'collaborationActivityLog', 'anthropicApiKey', 'claudeApiKey']);
     expect(r.left).toEqual([]);
     expect(r.registered.filter(k => r.retired.includes(k))).toEqual([]);
     expect(r.foreign).toBe('bleibt');
