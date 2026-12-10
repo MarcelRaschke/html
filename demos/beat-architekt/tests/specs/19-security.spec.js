@@ -5,7 +5,7 @@
 //   2. Content-Security-Policy: Inline-Handler, eingeschleuste Skripte, eval und Abrufe an fremde Klartext-Adressen
 //      werden blockiert, auch wenn eine Vorlage doch einmal unmaskiert waere.
 // Dazu: keine Fremdabrufe beim Start, lamejs aus assets/vendor, Semantik des delegierten Event-Dispatchers.
-const { test, expect } = require('../helpers');
+const { test, expect, openTool } = require('../helpers');
 const fs = require('fs');
 const path = require('path');
 const { analyse } = require('../../tools/csp-hash.cjs');
@@ -313,7 +313,7 @@ test.describe('Sicherheitsbasis (Phase 46): Escaping ohne CSP', () => {
   test('Analytics-CSV: Dateiname und Plattformnamen nur als Text', async ({ app, page }) => {
     await page.addInitScript(SENTINEL);
     await app.load();
-    await page.click('#phase32AnalyticsToggleBtn');
+    await openTool(page, '#phase32AnalyticsToggleBtn');
     const csv = 'Datum;Plattform;Titel;Land;Streams;Erloes;Waehrung\r\n' +
       `2026-10-01;${P_IMG};${P_SVG};CH;100;1,00;EUR\r\n2026-10-02;Spotify;${P_IMG};DE;10;0,10;EUR\r\n`;
     await page.setInputFiles('#analyticsCsvInput', { name: P_IMG + '.csv', mimeType: 'text/csv', buffer: Buffer.from(csv, 'utf8') });

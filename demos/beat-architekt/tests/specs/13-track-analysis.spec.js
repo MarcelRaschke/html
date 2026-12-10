@@ -1,6 +1,6 @@
 // Phase 42: Track-Analyse (BPM, Beatgrid, Tonart) und Rekordbox-XML.
 // Referenzset: synthetische Tracks mit bekanntem Tempo und bekannter Tonart (tests/fixtures/reference-tracks.js).
-const { test, expect, injectScript } = require('../helpers');
+const { test, expect, injectScript, openTool } = require('../helpers');
 const fs = require('fs');
 const path = require('path');
 const { execFileSync, spawnSync } = require('child_process');
@@ -88,7 +88,7 @@ test.describe('Track-Analyse (Phase 42)', () => {
     await app.load();
     const files = [[0, 'Kaleido Flux - Nachtfalter.wav'], [3, 'Hexagon Drift - Cymatic Fields.wav'], [18, 'Polar North - Glacier Pulse.wav'], [28, 'Aqua Verde - Morgenrot.wav']]
       .map(([i, name], n) => { const tr = renderReferenceTrack(REF_SET[i], { seed: 500 + n, duration: 30, sampleRate: 44100 }); return { name, mimeType: 'audio/wav', buffer: wav16(tr.samples, 44100), spec: REF_SET[i], tr }; });
-    await page.click('#phase34SetlistToggleBtn').catch(async () => page.evaluate(() => { document.getElementById('phase34SetlistPanel').style.display = 'block'; }));
+    await openTool(page, '#phase34SetlistToggleBtn').catch(async () => page.evaluate(() => { document.getElementById('phase34SetlistPanel').style.display = 'block'; }));
     await page.evaluate(() => { document.getElementById('phase34SetlistPanel').style.display = 'block'; });
     await page.setInputFiles('#trackAnalysisInput', files.map(({ name, mimeType, buffer }) => ({ name, mimeType, buffer })));
     await page.waitForFunction(() => setlistState.library.length === 4 && setlistState.library.every(t => t.status !== 'analysiere ...'), null, { timeout: 120_000 });

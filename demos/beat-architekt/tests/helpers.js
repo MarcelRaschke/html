@@ -68,4 +68,13 @@ async function injectScript(page, file) {
   await page.addScriptTag({ url });
 }
 
-module.exports = { test, expect, hasFfmpeg, injectScript };
+// Werkzeug-Dock: die runden Rand-Buttons sind ausgeblendet und nur ueber das Menue "Werkzeuge" erreichbar.
+// openTool(page, '#privacyToggleBtn') oeffnet das Menue und waehlt den Eintrag fuer diesen Button.
+async function openTool(page, selector) {
+  const id = selector.replace(/^#/, '');
+  const item = page.locator(`#toolDockMenu [data-tool-for="${id}"]`);
+  if (!(await item.isVisible())) await page.click('#toolDockBtn');
+  await item.click();
+}
+
+module.exports = { test, expect, hasFfmpeg, injectScript, openTool };

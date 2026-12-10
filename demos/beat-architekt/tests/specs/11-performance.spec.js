@@ -1,6 +1,6 @@
 // Phase 40: Echte Performance-Messung. Audio-Last aus der Renderzeit je Quantum im Audio-Thread,
 // Dropout-Zaehler, Long Tasks des Haupt-Threads getrennt davon.
-const { test, expect } = require('../helpers');
+const { test, expect, openTool } = require('../helpers');
 const fs = require('fs');
 const path = require('path');
 
@@ -50,7 +50,7 @@ test.describe('Performance-Messung (Phase 40)', () => {
       const orig = HTMLCanvasElement.prototype.getContext;
       HTMLCanvasElement.prototype.getContext = function (t, ...a) { if (/webgl/.test(t)) window.__glContexts++; return orig.call(this, t, ...a); };
     });
-    await page.click('#phase31PerformanceToggleBtn');
+    await openTool(page, '#phase31PerformanceToggleBtn');
     await expect(page.locator('#phase31PerformancePanel')).toBeVisible();
     await expect(page.locator('#audioLoadStatus')).toHaveText('startet mit dem ersten Play');
     await expect(page.locator('#cpuUsageDisplay')).toHaveText('–');
@@ -85,7 +85,7 @@ test.describe('Performance-Messung (Phase 40)', () => {
     expect(added / ref).toBeGreaterThan(0.4);
     expect(added / ref).toBeLessThan(2.5);
     // Anzeige im Panel folgt dem Messwert
-    await page.click('#phase31PerformanceToggleBtn');
+    await openTool(page, '#phase31PerformanceToggleBtn');
     await page.waitForTimeout(1200);
     const shown = await page.evaluate(() => ({ text: document.getElementById('cpuUsageDisplay').textContent, status: document.getElementById('audioLoadStatus').textContent,
       value: performanceState.metrics.audioLoad.value, legacy: performanceMetrics.cpuUsage }));
@@ -119,7 +119,7 @@ test.describe('Performance-Messung (Phase 40)', () => {
     expect(busy.longTasks).toBeGreaterThanOrEqual(6);
     // Dropouts werden hier nicht geprueft: auf Rechnern mit wenigen Kernen kann eine Haupt-Thread-Schleife den
     // Audio-Thread tatsaechlich verdraengen; die Messung meldet das dann zu Recht
-    await page.click('#phase31PerformanceToggleBtn');
+    await openTool(page, '#phase31PerformanceToggleBtn');
     await page.waitForTimeout(700);
     await expect(page.locator('#longTaskDisplay')).toHaveText(/^\d+ \(\d+ ms, max \d+\)$/);
   });
@@ -136,7 +136,7 @@ test.describe('Performance-Messung (Phase 40)', () => {
     expect(r.dropouts).toBe(1);
     expect(r.lostMs).toBeGreaterThan(100);
     expect(r.lostMs).toBeLessThan(400);
-    await page.click('#phase31PerformanceToggleBtn');
+    await openTool(page, '#phase31PerformanceToggleBtn');
     await page.waitForTimeout(700);
     await expect(page.locator('#dropoutDisplay')).toHaveText(/^1 \(\d+ ms\)$/);
     await page.click('button:has-text("Zaehler zuruecksetzen")');

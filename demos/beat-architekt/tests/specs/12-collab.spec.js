@@ -1,5 +1,5 @@
 // Phase 41: Kollaboration ueber Tabs (BroadcastChannel). Zwei echte Tabs im selben Browser-Kontext.
-const { test, expect } = require('../helpers');
+const { test, expect, openTool } = require('../helpers');
 
 // Zweiter Tab mit eigener Fehlerpruefung
 async function openSecondTab(page) {
@@ -134,7 +134,7 @@ test.describe('Kollaboration (Phase 41)', () => {
     await expect(page.locator('#presenceList')).toContainText('Ben');
     await expect(page.locator('#presenceList')).toContainText('clap 6', { timeout: 3000 });
     await expect(page.locator('.ba-cell[data-track="clap"][data-step="5"]')).toHaveClass(/collab-remote/);
-    await page.click('#phase33CollaborationToggleBtn');
+    await openTool(page, '#phase33CollaborationToggleBtn');
     await expect(page.locator('#collabStatus')).toContainText('Rolle Besitzer · 2 im Raum · synchron');
 
     // Anna (Besitzerin) aendert, Ben sieht es

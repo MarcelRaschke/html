@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <!-- Phase 46: Content-Security-Policy. Die sha256-Werte sind die Hashes der beiden Inline-Skripte; nach jeder Skript-Aenderung: node demos/beat-architekt/tools/csp-hash.cjs --write -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' blob: 'sha256-95xWdC28UUpGXAsV+/2/eKggb5yWRxru7mOnFemm268=' 'sha256-M+C+XqU/LdyKPQmnNBffqe48y/+BKWVtKRxwIIdivHc='; worker-src blob:; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob:; media-src 'self' data: blob:; connect-src 'self' https: wss: ws://localhost:* ws://127.0.0.1:* http://localhost:* http://127.0.0.1:*; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' blob: 'sha256-95xWdC28UUpGXAsV+/2/eKggb5yWRxru7mOnFemm268=' 'sha256-OfGOJMcrC0ylw9XSwPZzMmGDLOALcgS7M1gzdiSmcKY='; worker-src blob:; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob:; media-src 'self' data: blob:; connect-src 'self' https: wss: ws://localhost:* ws://127.0.0.1:* http://localhost:* http://127.0.0.1:*; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>DJ Jesse Jay — Beat Architekt | AI v2.0</title>
 <link rel="icon" type="image/png" href="assets/djjj-favicon.png">
@@ -651,11 +651,25 @@ body::before {
 .gal-open{margin-left:auto;padding:4px 10px;background:rgba(0,240,255,0.08);border:1px solid rgba(0,240,255,0.45);color:var(--cyan);border-radius:4px;font-size:10px;cursor:pointer}
 #galleryDialog{max-width:min(1200px,94vw);width:94vw;padding:0;background:#05080d;color:var(--text);border:1px solid var(--border);border-radius:12px}
 #galleryDialog::backdrop{background:rgba(0,0,0,0.85)}
+#galleryDialog[open]{animation:fadeInUp .35s ease-out}
+#galleryDialog img.gal-anim{animation:galImgIn .45s ease-out}
+@keyframes galImgIn{from{opacity:0;transform:scale(.97)}to{opacity:1;transform:scale(1)}}
 #galleryDialog img{display:block;width:auto;height:auto;max-width:100%;max-height:72vh;margin:0 auto;background:#000}
 #galleryDialog .gal-dlg-body{padding:12px 16px;font-size:12px;color:var(--text-secondary);line-height:1.6}
 #galleryDialog h2{margin:0 0 4px;font-size:15px;color:var(--text)}
 #galleryDialog .gal-dlg-nav{display:flex;gap:8px;justify-content:flex-end;padding:0 16px 14px}
 #galleryDialog .gal-dlg-nav button{padding:6px 12px;background:var(--bg-card);border:1px solid var(--border);color:var(--text);border-radius:4px;cursor:pointer;font-size:11px}
+/* Werkzeug-Dock: alle runden Rand-Buttons gesammelt in einem Menue (unten rechts) */
+#toolDockBtn{position:fixed;bottom:20px;right:20px;height:50px;padding:0 18px;border-radius:25px;background:var(--bg-card);border:2px solid var(--cyan);color:var(--cyan);font:600 13px 'Outfit',sans-serif;display:flex;align-items:center;gap:8px;cursor:pointer;z-index:10001;box-shadow:var(--glow-cyan)}
+#toolDockBtn:hover{background:var(--bg-card-hover)}
+#toolDockBtn .tdc{font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--text-dim)}
+#toolDockMenu{position:fixed;bottom:80px;right:20px;width:min(360px,calc(100vw - 40px));max-height:min(70vh,560px);overflow-y:auto;background:var(--bg-secondary);border:1px solid var(--border);border-radius:var(--radius);padding:12px;z-index:10002;box-shadow:0 20px 60px rgba(0,0,0,0.5)}
+.tool-dock-head{font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:2px;color:var(--text-dim);padding:2px 4px 10px}
+.tool-dock-grid{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.tool-dock-item{display:flex;align-items:center;gap:8px;padding:8px 10px;background:var(--bg-card);border:1px solid var(--border);border-radius:var(--radius-sm);color:var(--text-primary);font:500 12px 'Outfit',sans-serif;text-align:left;cursor:pointer;line-height:1.25;min-height:40px}
+.tool-dock-item:hover{border-color:var(--cyan);color:var(--cyan)}
+.tool-dock-item .ti{font-size:16px;flex-shrink:0;width:20px;text-align:center}
+.tool-docked{display:none!important}
 button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
 @media (prefers-reduced-motion: reduce){*,::before,::after{animation-duration:0.01ms!important;animation-iteration-count:1!important;transition-duration:0.01ms!important;scroll-behavior:auto!important}}
 </style>
@@ -18840,6 +18854,9 @@ function initGallery() {
   renderGallery();
   const grid = document.getElementById('galleryGrid'), dlg = document.getElementById('galleryDialog');
   if (!grid || !dlg) return;
+  // Einblendung bei jedem Bildwechsel: Klasse entfernen, Reflow erzwingen, neu setzen
+  const dlgImg = document.getElementById('galleryDialogImg');
+  dlgImg.addEventListener('load', () => { dlgImg.classList.remove('gal-anim'); void dlgImg.offsetWidth; dlgImg.classList.add('gal-anim'); });
   grid.addEventListener('click', e => {
     const t = e.target.closest('[data-gallery-index]');
     if (t) galleryOpen(+t.dataset.galleryIndex, t.tagName === 'BUTTON' ? t : t.closest('figure').querySelector('.gal-open'));
@@ -19632,6 +19649,84 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 });
 
+
+// === Werkzeug-Dock: sammelt die runden Rand-Buttons (position:fixed, rund, <= 64px) in einem Menue ===
+(function(){
+  const tools = [];
+  let btn, menu, grid, count;
+  function longName(b){
+    const t = (b.title || b.getAttribute('aria-label') || '').trim();
+    return t.replace(/^Phase [\d.]+:\s*/, '').replace(/\s*\([^)]*Phase[^)]*\)/g, '').trim() || b.textContent.trim();
+  }
+  function nameOf(b){
+    let t = longName(b);
+    const c = t.indexOf(':');
+    if (c > 0) t = t.slice(0, c).trim();
+    return t || b.textContent.trim();
+  }
+  function isTool(b){
+    if (b.id === 'toolDockBtn' || b.parentElement !== document.body || tools.some(x => x.b === b)) return false;
+    const cs = getComputedStyle(b);
+    if (cs.position !== 'fixed' || cs.display === 'none') return false;
+    const round = cs.borderTopLeftRadius.indexOf('%') > -1 || parseFloat(cs.borderTopLeftRadius) >= 20;
+    return round && parseFloat(cs.width) <= 64;
+  }
+  function ensureUI(){
+    if (btn) return;
+    btn = document.createElement('button');
+    btn.id = 'toolDockBtn'; btn.type = 'button';
+    btn.setAttribute('aria-expanded', 'false'); btn.setAttribute('aria-controls', 'toolDockMenu');
+    btn.innerHTML = '<span aria-hidden="true">☰</span> Werkzeuge <span class="tdc"></span>';
+    count = btn.querySelector('.tdc');
+    menu = document.createElement('div');
+    menu.id = 'toolDockMenu'; menu.hidden = true;
+    menu.setAttribute('role', 'dialog'); menu.setAttribute('aria-label', 'Werkzeuge');
+    menu.innerHTML = '<div class="tool-dock-head">Werkzeuge</div><div class="tool-dock-grid"></div>';
+    grid = menu.querySelector('.tool-dock-grid');
+    btn.onclick = (e) => { e.stopPropagation(); setOpen(menu.hidden); };
+    document.addEventListener('click', (e) => { if (!menu.hidden && !menu.contains(e.target) && e.target !== btn) setOpen(false); });
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !menu.hidden) { setOpen(false); btn.focus(); } });
+    document.body.appendChild(menu); document.body.appendChild(btn);
+  }
+  function setOpen(o){ menu.hidden = !o; btn.setAttribute('aria-expanded', String(o)); if (o) { const f = grid.querySelector('button'); if (f) f.focus(); } }
+  function render(){
+    if (!tools.length) return;
+    ensureUI();
+    const seen = {};
+    tools.forEach(t => { seen[t.name] = (seen[t.name] || 0) + 1; });
+    tools.forEach(t => { t.label = seen[t.name] > 1 ? t.long : t.name; });
+    tools.sort((a, b) => a.label.localeCompare(b.label, 'de'));
+    grid.innerHTML = '';
+    tools.forEach(t => {
+      const it = document.createElement('button');
+      it.type = 'button'; it.className = 'tool-dock-item'; it.title = t.b.title || t.name;
+      if (t.b.id) it.dataset.toolFor = t.b.id;
+      const ic = document.createElement('span'); ic.className = 'ti'; ic.setAttribute('aria-hidden', 'true'); ic.textContent = t.icon;
+      const nm = document.createElement('span'); nm.textContent = t.label;
+      it.append(ic, nm);
+      it.onclick = (e) => { e.stopPropagation(); setOpen(false); t.b.click(); };
+      grid.appendChild(it);
+    });
+    count.textContent = tools.length;
+  }
+  function collect(){
+    let added = false;
+    document.querySelectorAll('body > button').forEach(b => {
+      if (!isTool(b)) return;
+      b.classList.add('tool-docked');
+      const long = longName(b), icon = b.textContent.trim();
+      if (tools.some(x => x.long === long && x.icon === icon)) return;
+      tools.push({ b, name: nameOf(b), long, icon });
+      added = true;
+    });
+    if (added) render();
+  }
+  document.addEventListener('DOMContentLoaded', () => {
+    collect();
+    new MutationObserver(() => collect()).observe(document.body, { childList: true });
+  });
+  window.addEventListener('load', () => { collect(); setTimeout(collect, 1500); });
+})();
 </script>
 
 <!-- === PHASE 29: CROSS-STEM ROUTING PANEL ===-->

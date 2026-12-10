@@ -1,6 +1,6 @@
 // Phase 45: Datenschutz (DSGVO/revDSG), KI-Transparenz (EU AI Act Art. 50) und Barrierefreiheit.
 // Abnahme: Datenexport und Loeschung vollstaendig nachweisbar; axe-core ohne kritische Befunde auf allen Panels.
-const { test, expect, hasFfmpeg, injectScript } = require('../helpers');
+const { test, expect, hasFfmpeg, injectScript, openTool } = require('../helpers');
 const { probe } = require('../media');
 const fs = require('fs');
 const path = require('path');
@@ -113,7 +113,7 @@ test.describe('Datenschutz, KI-Transparenz, Barrierefreiheit (Phase 45)', () => 
     expect(sessionNow.filter(k => !registeredSession.includes(k))).toEqual([]);
     expect(sessionNow).toContain('baCollabIds');
 
-    await page.click('#privacyToggleBtn');
+    await openTool(page, '#privacyToggleBtn');
     await expect(page.locator('#privacyPanel')).toBeVisible();
     await expect(page.locator('#privacyInventory')).toContainText('anthropicApiKey');
     await expect(page.locator('#privacyInventory')).toContainText('IndexedDB: iVDJBeatArchitekt/patterns');
@@ -165,7 +165,7 @@ test.describe('Datenschutz, KI-Transparenz, Barrierefreiheit (Phase 45)', () => 
     await app.load();
     await seedData(page);
     await page.evaluate(() => localStorage.setItem('fremdeApp.einstellung', 'bleibt'));
-    await page.click('#privacyToggleBtn');
+    await openTool(page, '#privacyToggleBtn');
     await page.click('#privacyDeleteBtn');
     // Erster Klick loescht nichts
     await expect(page.locator('#privacyDeleteBtn')).toHaveText(/Endgültig löschen/);
@@ -199,7 +199,7 @@ test.describe('Datenschutz, KI-Transparenz, Barrierefreiheit (Phase 45)', () => 
     for (const store of after.export.indexedDB[0].stores) expect(store.count, store.name).toBe(0);
     expect(after.export.localStorage.filter(e => e.present).map(e => e.key)).toEqual(['beatArchitekt.privacyLog']);
     expect(after.export.foreignLocalStorageKeys).toEqual(['fremdeApp.einstellung']);
-    await page.click('#privacyToggleBtn');
+    await openTool(page, '#privacyToggleBtn');
     await expect(page.locator('#privacyLastDeletion')).toContainText('IndexedDB geloescht');
   });
 
