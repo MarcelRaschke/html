@@ -10,6 +10,28 @@ const test = base.extend({
   app: async ({ page }, use, testInfo) => {
     const errors = [];
     const allowed = [];
+    // Phase 46: jede CSP-Verletzung ist ein Fehler, auch wenn der Browser sie nur protokolliert. Erfasst werden
+    // alle Seiten des Kontexts (auch zweite Tabs, etwa in 12-collab und im Live-Raum-Test) und deren Worker:
+    // das Init-Skript meldet securitypolicyviolation als Konsolenfehler.
+    const context = page.context();
+    await context.addInitScript(() => {
+      document.addEventListener('securitypolicyviolation', e => {
+        console.error(`CSP-Verletzung: ${e.violatedDirective} blockiert ${e.blockedURI || '(inline)'} in ${e.sourceFile || '?'}:${e.lineNumber}`);
+      });
+      // Worker und Worklets entstehen in der Demo aus JavaScript-Blobs. Vor deren Quelltext wird derselbe Listener
+      // gesetzt; Konsolenmeldungen aus Workern erreichen die Seite und damit die Fixture.
+      const create = URL.createObjectURL;
+      const prefix = "if (typeof self !== 'undefined' && self.addEventListener) self.addEventListener('securitypolicyviolation', e => console.error('CSP-Verletzung (Worker): ' + e.violatedDirective + ' blockiert ' + (e.blockedURI || '(inline)')));\n";
+      URL.createObjectURL = function (obj) {
+        if (obj instanceof Blob && /javascript/.test(obj.type)) obj = new Blob([prefix, obj], { type: obj.type });
+        return create.call(URL, obj);
+      };
+    });
+    context.on('page', p => {
+      if (p === page) return;
+      p.on('pageerror', e => errors.push('pageerror (weiterer Tab): ' + e.message));
+      p.on('console', m => { if (m.type() === 'error' && /CSP-Verletzung|Content Security Policy/.test(m.text())) errors.push('console (weiterer Tab): ' + m.text()); });
+    });
     page.on('pageerror', e => errors.push('pageerror: ' + e.message));
     page.on('console', m => { if (m.type() === 'error') errors.push('console: ' + m.text()); });
     page.on('dialog', d => { errors.push('dialog: ' + d.message()); d.dismiss().catch(() => {}); });
