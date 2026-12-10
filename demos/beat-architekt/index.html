@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <!-- Phase 46: Content-Security-Policy. Die sha256-Werte sind die Hashes der beiden Inline-Skripte; nach jeder Skript-Aenderung: node demos/beat-architekt/tools/csp-hash.cjs --write -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' blob: 'sha256-MnR0oEjp+IJ1MeOMAyymce/eaAtBEYZmKEc0FzR49DE=' 'sha256-kHhqpnVseaI6foxQ8/iYar4zoqvgw4+9KDz48etDJSY='; worker-src blob:; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob:; media-src 'self' data: blob:; connect-src 'self' https: wss: ws://localhost:* ws://127.0.0.1:* http://localhost:* http://127.0.0.1:*; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' blob: 'sha256-4FVWYuV/wXEnBeygTy9/pAt1HLcQfMnNOLv4Vxc/OrA=' 'sha256-kHhqpnVseaI6foxQ8/iYar4zoqvgw4+9KDz48etDJSY='; worker-src blob:; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob:; media-src 'self' data: blob:; connect-src 'self' https: wss: ws://localhost:* ws://127.0.0.1:* http://localhost:* http://127.0.0.1:*; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>DJ Jesse Jay — Beat Architekt | AI v2.0</title>
 <link rel="icon" type="image/png" href="assets/djjj-favicon.png">
@@ -4898,6 +4898,7 @@ let schedulingState = {
   minLookahead: 0.05, // 50ms minimum
   maxLookahead: 0.15, // 150ms maximum
   preferredLookahead: 0.1, // 100ms target
+  startLead: 0.05, // 50 ms Vorlauf des ersten Steps nach Play: die Planung kommt nie hinter die Audio-Uhr
   rafDriftMs: 0 // Track RAF timing drift
 };
 
@@ -5234,7 +5235,9 @@ function togglePlay() {
     btn.innerHTML = '■ STOP';
     btn.classList.add('playing');
     currentStep = -1;
-    nextStepTime = audioCtx.currentTime;
+    // Erster Step mit Vorlauf: bis zum ersten Planen laeuft die Audio-Uhr weiter, ohne Vorlauf klemmt
+    // playSound den ersten Schlag auf ctxNow und er klingt Render-Bloecke zu spaet (Spec 18)
+    nextStepTime = audioCtx.currentTime + schedulingState.startLead;
     if (typeof visualsResetClock === 'function') {
       visualsResetClock();
       // Bridge schon verbunden: Tap sofort aufbauen, nicht erst beim naechsten 250-ms-Takt
