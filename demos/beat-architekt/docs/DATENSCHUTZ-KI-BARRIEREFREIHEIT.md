@@ -158,7 +158,7 @@ Selbst gehostete Dateien:
 |---|---|---|
 | `assets/fonts/jetbrains-mono-latin-wght-normal.woff2` | npm `@fontsource-variable/jetbrains-mono@5.3.1` (Latin, variabel 100 bis 800) | SIL OFL 1.1, `assets/fonts/LICENSE-JetBrains-Mono-OFL.txt` |
 | `assets/fonts/outfit-latin-wght-normal.woff2` | npm `@fontsource-variable/outfit@5.3.1` (Latin, variabel 100 bis 900) | SIL OFL 1.1, `assets/fonts/LICENSE-Outfit-OFL.txt` |
-| `assets/vendor/lamejs-1.2.1.min.js` | npm `lamejs@1.2.1`, SHA-256 `15d285e2…c348ec6df4`, identisch mit jsDelivr; im Test festgehalten | LGPL-3.0, `assets/vendor/LICENSE-lamejs.txt` |
+| `assets/vendor/lamejs-1.2.1.min.js` | npm `lamejs@1.2.1`, SHA-256 `15d285e2…c348ec6df4`, identisch mit jsDelivr; im Test festgehalten | LGPL Version 2 oder spaeter laut Quellkoepfen (npm-Metadaten: LGPL-3.0); beigelegt LGPL-2.0 aus dem Paket, LGPL-3.0, GPL-3.0, Nutzungshinweise und `assets/vendor/NOTICE-lamejs.txt` mit allen Copyright-Vermerken der Quelldateien |
 
 ## 5. Offene Punkte
 

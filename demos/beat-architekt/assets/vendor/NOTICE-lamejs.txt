@@ -1,0 +1,58 @@
+lamejs 1.2.1 (MP3-Encoder, JavaScript-Portierung von LAME)
+
+Datei:     lamejs-1.2.1.min.js, unveraendert aus dem npm-Paket lamejs@1.2.1
+SHA-256:   15d285e2587b3bdbfd18a68de6ce07cc074f7480a82c3815da2dc1c348ec6df4
+Quelle:    https://www.npmjs.com/package/lamejs/v/1.2.1 (Quelltext unter src/ im Paket)
+           https://github.com/zhuker/lamejs
+Portierung: Alex Zhukov
+Original:  LAME, https://lame.sourceforge.io/
+
+Lizenz
+------
+Die Quelldateien stehen unter der GNU Lesser General Public License,
+Version 2 oder (nach Wahl) jeder spaeteren Version. Das Paket nennt in seinen
+Metadaten LGPL-3.0. Beigelegt sind:
+
+  COPYING-lamejs-LGPL-2.0.txt   GNU Library General Public License v2, wie im Paket (src/main/java/COPYING)
+  LGPL-3.0.txt                  GNU Lesser General Public License v3
+  GPL-3.0.txt                   GNU General Public License v3 (von LGPL-3.0 referenziert)
+  LICENSE-lamejs-FAQ.txt        Hinweise des Projekts zur Nutzung (LICENSE im Paket)
+
+Die Bibliothek wird als eigene Datei geladen und nicht veraendert. Wer sie
+ersetzen moechte, tauscht lamejs-1.2.1.min.js aus und passt LAMEJS_URL in
+index.html an.
+
+Copyright-Vermerke aus den Quelldateien
+---------------------------------------
+  Copyright (C) 1999-2010 The L.A.M.E. project
+  Copyright (C) 2000 Don Melton.
+  Copyright (C) 2001 David Robinson and Glen Sawyer
+  Copyright (c) 1999 A.L. Faber
+  Copyright (c) 1999 Albert L Faber
+  Copyright (c) 1999 Mark Taylor
+  Copyright (c) 1999-2000 Mark Taylor
+  Copyright (c) 1999-2000 Takehiro Tominaga
+  Copyright (c) 1999-2002 Takehiro Tominaga
+  Copyright (c) 1999-2003 Takehiro Tominaga
+  Copyright (c) 1999-2005 Takehiro TOMINAGA
+  Copyright (c) 2000 Mark Taylor
+  Copyright (c) 2000-2002 Robert Hegemann
+  Copyright (c) 2000-2002 Takehiro Tominaga
+  Copyright (c) 2000-2003 Takehiro Tominaga
+  Copyright (c) 2000-2004 Alexander Leidinger
+  Copyright (c) 2000-2005 Alexander Leidinger
+  Copyright (c) 2000-2005 Gabriel Bouvigne
+  Copyright (c) 2000-2005 Robert Hegemann
+  Copyright (c) 2000-2005 Takehiro Tominaga
+  Copyright (c) 2000-2007 Robert Hegemann
+  Copyright (c) 2000-2008 Robert Hegemann
+  Copyright (c) 2001 Gabriel Bouvigne
+  Copyright (c) 2001 John Dahlstrom
+  Copyright (c) 2001 Jonathan Dee
+  Copyright (c) 2001 Naoki Shibata
+  Copyright (c) 2001-2002 Naoki Shibata
+  Copyright (c) 2001-2005 Gabriel Bouvigne
+  Copyright (c) 2002-2005 Gabriel Bouvigne
+  Copyright (c) 2003 Olcios
+  Copyright (c) 2008 Robert Hegemann
+  Copyright 1988, 1993; Ron Mayer

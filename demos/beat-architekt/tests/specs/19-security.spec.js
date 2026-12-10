@@ -95,7 +95,7 @@ test.describe('Sicherheitsbasis (Phase 46): statische Pruefungen', () => {
   test('eingebettete Dateien: Schriften und lamejs mit Lizenzen, lamejs unveraendert gegenueber npm 1.2.1', () => {
     const dir = path.join(__dirname, '..', '..', 'assets');
     for (const f of ['fonts/jetbrains-mono-latin-wght-normal.woff2', 'fonts/outfit-latin-wght-normal.woff2',
-      'fonts/LICENSE-JetBrains-Mono-OFL.txt', 'fonts/LICENSE-Outfit-OFL.txt', 'vendor/LICENSE-lamejs.txt']) {
+      'fonts/LICENSE-JetBrains-Mono-OFL.txt', 'fonts/LICENSE-Outfit-OFL.txt', 'vendor/NOTICE-lamejs.txt', 'vendor/COPYING-lamejs-LGPL-2.0.txt', 'vendor/LGPL-3.0.txt', 'vendor/GPL-3.0.txt', 'vendor/LICENSE-lamejs-FAQ.txt']) {
       expect(fs.statSync(path.join(dir, f)).size, f).toBeGreaterThan(300);
     }
     const lame = fs.readFileSync(path.join(dir, 'vendor', 'lamejs-1.2.1.min.js'));
