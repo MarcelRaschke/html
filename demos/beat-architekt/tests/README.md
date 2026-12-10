@@ -43,15 +43,17 @@ Der Testserver (`serve.js`) liefert das Demo-Verzeichnis auf `http://127.0.0.1:8
 | `15-ipfs-delivery` | CID des Pakets und jeder Datei gleich der von Kubo (dag-pb-Baum), Veroeffentlichen ueber den Auslieferungs-Proxy, Rueckweg ueber das Gateway mit gleicher SHA-256, Range, Pin, Manifest ohne Zugangsdaten; erkannte Abweichungen (andere CID, kein Pin, gekipptes Bit, falsches Passwort/Token, http ohne TLS); Proxy: nur freigegebene Wege, erzwungene Parameter, CORS, Groessenlimit, Sperre nach Fehlversuchen, Startpruefung der Konfiguration; Portscan von der externen Adresse (Kubo-API geschlossen, Proxy offen) |
 | `16-compliance-a11y` | Datenverzeichnis vollstaendig (statisch und Laufzeit), JSON-Datenexport mit Schwaerzung und Opt-in, zweistufige Loeschung inkl. IndexedDB und Loeschnachweis, KI-Kennzeichnung in Grid, Bibliothek, JSON, MIDI, Rekordbox-XML, Remix, Mix-Snapshot und M3U8, KI-Kennzeichnung der Audio-Exporte (WAV, AIFF, MP3, Opus, M4A per ffprobe, Release-Datenblatt, menschlicher Take unmarkiert), Herkunft an den exportierten Take gebunden (Take-Wechsel waehrend Export und Release-Paket), keine Herkunft nach der Aufnahmegrenze und aus Patterns, die erst in der Ausklingphase nach Stop geladen werden, axe-core auf Seite und allen Panels, Tastaturbedienung mit Fokus-Rueckgabe, verdeckte Toggles |
 | `17-galerie` | Artwork-Galerie: WebP-Dateien ohne EXIF und C2PA der Quelle, Groessen wie angegeben, XMP-KI-Kennzeichnung genau bei belegter Herkunft, sichtbare Herkunft je Bild, Alt-Texte, Grossansicht per Tastatur (Pfeiltasten, Escape, Fokus-Rueckgabe), axe-core |
+| `19-security-baseline` | Phase 46: Meta-CSP (script-src ohne `unsafe-inline`/`unsafe-eval`, Hashes der beiden Inline-Skripte aktuell, `object-src` und `base-uri` gesperrt, http/ws nur lokal), keine Inline-Handler und jede `data-on-*`-Aktion registriert, keine unmaskierte Interpolation in HTML-Templates (statisch mit acorn), keine Fremdquellen, lamejs mit passender SRI, frischer Start und Rundgang durch alle Panels nur gegen die eigene Origin, XSS-Nutzlasten ueber Preset-, Pattern-, Sample- und CSV-Import sowie in allen Listen bleiben Text |
 | `18-sequencer-timing` | Instrumente starten zur geplanten Audio-Zeit: exakter Step-Abstand, Beat-Zeit der Visuals gleich Startzeit, Swing verschiebt die ungeraden Steps, geplanter Start ohne 440-Hz-Klick, wiederverwendeter Pool-Knoten klingt fuer die vorige Stimme normal aus, Stop verwirft vorausgeplante Steps, Vorhoeren klingt sofort |
 
-Jeder Test schlaegt zusaetzlich fehl, wenn auf der Seite unerwartete Fehler oder Konsolenfehler auftreten (Fixture `app` in `helpers.js`). Erwartete Fehler meldet ein Test ausdruecklich mit `app.allowErrors(/.../)`.
+Jeder Test schlaegt zusaetzlich fehl, wenn auf der Seite unerwartete Fehler, Konsolenfehler oder CSP-Verletzungen (`securitypolicyviolation`) auftreten (Fixture `app` in `helpers.js`). Test-Skripte wie axe-core laufen wegen der CSP ueber `injectScript()` statt `page.addScriptTag()`. Erwartete Fehler meldet ein Test ausdruecklich mit `app.allowErrors(/.../)`.
 
 ## Grundsaetze
 
 - Ein Worker, keine automatischen Wiederholungen: Die Tests messen Zeitverlaeufe; ein roter Test ist ein Befund.
 - Toleranzen stammen aus Normen (EBU 3341: +/-0,1 LU) oder aus dokumentierten Eigenschaften (MP3-Encoderverzoegerung 1105 Samples, Dither hoechstens 1,6 LSB).
 - Neue Phasen bringen ihre Abnahmekriterien als Spec in diesem Verzeichnis mit.
+- Nach jeder Aenderung an einem der beiden Inline-Skripte die Hashes in der Meta-CSP neu eintragen: `node tests/static-audit.js csp-update` (aus `demos/beat-architekt/`). `node tests/static-audit.js` listet Hashes, Inline-Handler und unmaskierte Interpolationen.
 
 ## CI-Artefakte
 

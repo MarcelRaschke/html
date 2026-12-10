@@ -1,6 +1,6 @@
 // Phase 45: Datenschutz (DSGVO/revDSG), KI-Transparenz (EU AI Act Art. 50) und Barrierefreiheit.
 // Abnahme: Datenexport und Loeschung vollstaendig nachweisbar; axe-core ohne kritische Befunde auf allen Panels.
-const { test, expect, hasFfmpeg } = require('../helpers');
+const { test, expect, hasFfmpeg, injectScript } = require('../helpers');
 const { probe } = require('../media');
 const fs = require('fs');
 const path = require('path');
@@ -30,7 +30,7 @@ function writtenStorageKeys(src, storage = 'localStorage') {
 }
 
 async function axeRun(page, include) {
-  if (!(await page.evaluate(() => typeof window.axe !== 'undefined'))) await page.addScriptTag({ path: AXE });
+  if (!(await page.evaluate(() => typeof window.axe !== 'undefined'))) await injectScript(page, AXE);
   return page.evaluate(async sel => {
     const res = await window.axe.run(sel ? { include: [sel] } : document, { resultTypes: ['violations'] });
     return res.violations.map(v => ({ id: v.id, impact: v.impact, nodes: v.nodes.map(n => n.target.join(' ')) }));

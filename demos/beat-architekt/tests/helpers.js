@@ -1,6 +1,7 @@
 // Gemeinsame Fixtures und Helfer fuer die Beat-Architekt-Tests.
 const { test: base, expect } = require('@playwright/test');
 const { execFileSync } = require('child_process');
+const fs = require('fs');
 
 // Fixture "app": laedt die Demo, sammelt Seiten- und Konsolenfehler und schlaegt am Testende fehl,
 // wenn unerwartete Fehler aufgetreten sind. Erwartete Fehler meldet ein Test ueber app.allowErrors(/muster/).
@@ -8,6 +9,12 @@ const test = base.extend({
   app: async ({ page }, use, testInfo) => {
     const errors = [];
     const allowed = [];
+    // Phase 46: jede CSP-Verletzung (Dokument und Worker) ist ein Fehler, auch wenn der Browser sie nur protokolliert
+    await page.addInitScript(() => {
+      document.addEventListener('securitypolicyviolation', e => {
+        console.error(`CSP-Verletzung: ${e.violatedDirective} blockiert ${e.blockedURI || '(inline)'} in ${e.sourceFile || '?'}:${e.lineNumber}`);
+      });
+    });
     page.on('pageerror', e => errors.push('pageerror: ' + e.message));
     page.on('console', m => { if (m.type() === 'error') errors.push('console: ' + m.text()); });
     page.on('dialog', d => { errors.push('dialog: ' + d.message()); d.dismiss().catch(() => {}); });
@@ -57,4 +64,12 @@ function hasFfmpeg() {
   try { execFileSync('ffprobe', ['-version'], { stdio: 'ignore' }); execFileSync('ffmpeg', ['-version'], { stdio: 'ignore' }); return true; } catch { return false; }
 }
 
-module.exports = { test, expect, hasFfmpeg };
+// Phase 46: page.addScriptTag erzeugt ein Inline-Skript, das die CSP der Demo blockiert. Test-Skripte laufen deshalb
+// ueber das DevTools-Protokoll (page.evaluate), das die CSP nicht betrifft. const/let auf oberster Ebene werden dort
+// nicht global; was der Test danach braucht, wird ueber globals ausdruecklich auf globalThis gelegt.
+async function injectScript(page, file, globals = []) {
+  const code = fs.readFileSync(file, 'utf8');
+  await page.evaluate(`${code}\n;${globals.map(g => `globalThis.${g} = ${g};`).join('')}undefined`);
+}
+
+module.exports = { test, expect, hasFfmpeg, injectScript };

@@ -1,6 +1,6 @@
 // Artwork-Galerie: Dateien ohne Quell-Metadaten, maschinenlesbare KI-Kennzeichnung nur mit Beleg,
 // sichtbare Herkunft je Bild, Grossansicht per Tastatur mit Fokus-Rueckgabe, axe-core ohne Befunde.
-const { test, expect } = require('../helpers');
+const { test, expect, injectScript } = require('../helpers');
 const fs = require('fs');
 const path = require('path');
 
@@ -31,7 +31,7 @@ function webpSize(chunks) {
 }
 
 async function axeRun(page, include) {
-  if (!(await page.evaluate(() => typeof window.axe !== 'undefined'))) await page.addScriptTag({ path: AXE });
+  if (!(await page.evaluate(() => typeof window.axe !== 'undefined'))) await injectScript(page, AXE);
   return page.evaluate(async sel => {
     const res = await window.axe.run({ include: [sel] }, { resultTypes: ['violations'] });
     return res.violations.filter(v => v.impact === 'critical' || v.impact === 'serious').map(v => ({ id: v.id, nodes: v.nodes.map(n => n.target.join(' ')) }));
