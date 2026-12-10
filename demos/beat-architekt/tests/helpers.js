@@ -1,6 +1,8 @@
 // Gemeinsame Fixtures und Helfer fuer die Beat-Architekt-Tests.
 const { test: base, expect } = require('@playwright/test');
 const { execFileSync } = require('child_process');
+const fs = require('fs');
+const path = require('path');
 
 // Fixture "app": laedt die Demo, sammelt Seiten- und Konsolenfehler und schlaegt am Testende fehl,
 // wenn unerwartete Fehler aufgetreten sind. Erwartete Fehler meldet ein Test ueber app.allowErrors(/muster/).
@@ -57,4 +59,13 @@ function hasFfmpeg() {
   try { execFileSync('ffprobe', ['-version'], { stdio: 'ignore' }); execFileSync('ffmpeg', ['-version'], { stdio: 'ignore' }); return true; } catch { return false; }
 }
 
-module.exports = { test, expect, hasFfmpeg };
+// Phase 46: Test-Skripte (axe, Generatoren) unter der strengen CSP einspielen. addScriptTag({ path }) setzt den Inhalt
+// inline ein und wird von script-src blockiert. Stattdessen liefert eine Route die Datei unter einer eigenen
+// Adresse der Origin aus ('self'), und addScriptTag laedt sie per URL.
+async function injectScript(page, file) {
+  const url = '/__test__/' + path.basename(file);
+  await page.route('**' + url, r => r.fulfill({ status: 200, contentType: 'text/javascript; charset=utf-8', body: fs.readFileSync(file) }));
+  await page.addScriptTag({ url });
+}
+
+module.exports = { test, expect, hasFfmpeg, injectScript };
