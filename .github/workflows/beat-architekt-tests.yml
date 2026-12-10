@@ -33,9 +33,9 @@ jobs:
       run:
         working-directory: demos/beat-architekt/tests
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: '22'
           cache: npm
@@ -56,7 +56,7 @@ jobs:
 
       # Kubo fuer 15-ipfs-delivery; der Test laedt und prueft (SHA-512) selbst, der Cache spart nur den Download
       - name: Kubo-Cache
-        uses: actions/cache@v4
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: demos/beat-architekt/tests/.cache
           key: kubo-${{ runner.os }}-${{ hashFiles('demos/beat-architekt/tests/kubo.js') }}
@@ -91,7 +91,7 @@ jobs:
 
       - name: Demo hochladen
         if: success()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: beat-architekt-demo-${{ env.SHORT_SHA }}
           path: ${{ runner.temp }}/beat-architekt-demo
@@ -100,7 +100,7 @@ jobs:
 
       - name: Beispiel-Release-Paket hochladen
         if: success()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: beat-architekt-release-paket-beispiel-${{ env.SHORT_SHA }}
           path: demos/beat-architekt/tests/test-results/**/036000291452_CHJJY2600038.zip
@@ -109,7 +109,7 @@ jobs:
 
       - name: Testbericht hochladen
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: beat-architekt-testbericht-${{ github.run_id }}-${{ github.run_attempt }}
           path: |
@@ -155,7 +155,7 @@ jobs:
       run:
         working-directory: demos/beat-architekt/deploy/ipfs
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
       - name: Geheimnisse und Testzertifikat anlegen (nur fuer diesen Lauf)
         run: |
