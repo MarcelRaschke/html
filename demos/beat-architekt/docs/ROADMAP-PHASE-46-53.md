@@ -77,7 +77,14 @@ Abnahme:
 - In keinem bestehenden Spec erscheint eine CSP-Verletzung (`securitypolicyviolation`).
 - Ein statischer Test findet keine Template-Interpolation in `innerHTML` ohne Escape-Aufruf.
 
-Stand: offen.
+Stand: umgesetzt (Branch `claude/project-thread-86t6b1`, Spec 19).
+
+- Inline-Handler: 276 Attribute (246 im Markup, 30 in HTML-Templates) durch `data-on-<typ>` und einen delegierten Listener je Ereignistyp ersetzt; Parameter aus Templates stehen maskiert in `data-a0`, `data-a1`. Die Rumpfe der Markup-Handler sind unveraendert in `UI_ACTIONS` uebernommen.
+- Maskierung: `escHtml()` als zentrale Funktion; der statische Pruefer (`tests/static-audit.js`, acorn) findet keine unmaskierte Interpolation mehr. Nebenbei behoben: Vergleichswerte wie "< 200ms" in den Feature-Karten wurden als Tag-Anfang gelesen; die Checkbox der Stapelauswahl war immer angehakt; der Pattern-Import zeigte die Bibliothek vor dem Neuladen.
+- CSP als Meta-Tag: `script-src 'self' blob:` und die beiden Inline-Skripte per SHA-256. `blob:` ist noetig fuer die Worker und AudioWorklets, die der eigene Code aus Strings erzeugt (Export, Limiter, Recorder, Analyse, Visuals); die Datei bleibt dadurch eine einzige HTML-Datei. `style-src` behaelt `'unsafe-inline'` wegen der zahlreichen style-Attribute; das betrifft keine Skriptausfuehrung. `frame-ancestors` und Berichte sind per Meta-Tag nicht moeglich und gehoeren in die Server-Konfiguration.
+- Firebase-SDK, TF.js und onnxruntime werden nicht mehr geladen (TF.js und onnxruntime wurden nie benutzt). Schriften und lamejs liegen in `assets/`, lamejs mit SRI.
+
+
 
 ### Phase 47: Attrappen und toten Code entfernen
 

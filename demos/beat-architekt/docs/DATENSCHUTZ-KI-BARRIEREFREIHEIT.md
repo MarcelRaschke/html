@@ -36,7 +36,11 @@ Nicht verwendet: Cookies, Cache Storage, Tracking oder Analyse durch Dritte (sta
 |---|---|---|
 | Anthropic PBC (`api.anthropic.com`, USA) | Prompt-Text, beim Remix zusaetzlich das aktuelle Pattern | nur Klick auf Generate bzw. Remix, nur mit eigenem API-Schluessel |
 | Andere Tabs dieses Browsers (BroadcastChannel, gleiche Origin) | Live-Raum: Anzeigename, Rolle, Grid-Aenderungen, Tempo, Swing, KI-Herkunft des Patterns, Kommentare | nur nach Erstellen oder Betreten eines Live-Raums; verlaesst den Browser nicht |
-| Google Firebase (eigenes Projekt) | Pattern-Daten | nur bei aktiviertem Cloud Sync mit eigener Konfiguration |
+| Google Firebase (eigenes Projekt) | Pattern-Daten | nur bei aktiviertem Cloud Sync mit eigener Konfiguration; seit Phase 46 wird das SDK nicht geladen, bis Phase 48 findet keine Uebermittlung statt |
+| Eigener IPFS-Knoten bzw. IPFS-Proxy | Release-Paket (Audio, Cover, Metadaten, ERN-XML) | nur bei Klick auf Veroeffentlichen mit eigener Proxy-Adresse und Zugangsdaten |
+| Visuals-Bridge auf diesem Rechner (WebSocket, nur 127.0.0.1 oder localhost) | Audio-Merkmale (Pegel, Baender, Beat, Tempo), keine Audiodaten | nur nach Klick auf Verbinden; die CSP laesst ws nur lokal zu |
+
+Abrufe beim Start (seit Phase 46): nur die eigene Origin. Schriften (JetBrains Mono, Outfit; SIL OFL 1.1) liegen in `assets/fonts/`, der MP3-Encoder lamejs 1.2.1 (LGPL-3.0) in `assets/vendor/` und wird erst beim ersten MP3-Export mit Subresource Integrity geladen. Google Fonts, jsDelivr (lamejs, TF.js, onnxruntime) und gstatic (Firebase) werden nicht mehr angefragt. Die Content Security Policy (Meta-Tag) erzwingt das: `script-src 'self' blob:` plus SHA-256 der beiden Inline-Skripte, `connect-src` nur eigene Origin, HTTPS-Ziele sowie http/ws auf 127.0.0.1 und localhost.
 
 Drittlanduebermittlung in die USA: Art. 44 ff. DSGVO bzw. Art. 16 revDSG sind von der verantwortlichen Stelle zu pruefen. Daten im eigenen Firebase-Projekt werden durch die lokale Loeschung nicht entfernt.
 
