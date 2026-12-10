@@ -47,6 +47,30 @@ test.describe('Sequencer-Timing', () => {
     r.beats.forEach((b, i) => expect(Math.abs(b - r.kicks[i]), `Beat ${i}`).toBeLessThan(i === 0 ? 0.003 : 1e-9));
   });
 
+  test('Start mit belastetem Haupt-Thread: erster Step klingt trotzdem zur geplanten Zeit', async ({ app, page }) => {
+    await app.load();
+    await app.initAudio();
+    const r = await page.evaluate(async rec => {
+      const log = (0, eval)('(' + rec + ')')();
+      // togglePlay ruft renderTrackMuteButtons zwischen dem Setzen von nextStepTime und dem ersten Planen auf:
+      // 20 ms Rechenlast dort lassen die Audio-Uhr sicher ueber mehrere Render-Bloecke weiterlaufen
+      const orig = renderTrackMuteButtons;
+      renderTrackMuteButtons = (...a) => { const t0 = performance.now(); while (performance.now() - t0 < 20) {} return orig(...a); };
+      clearGrid(); setSwing(0);
+      for (let s = 0; s < STEPS; s += 4) grid.kick[s].active = true;
+      try { togglePlay(); await new Promise(res => setTimeout(res, 1500)); togglePlay(); }
+      finally { log.restore(); renderTrackMuteButtons = orig; }
+      const byWhen = new Map();
+      for (const x of log.starts) if (x.track === 'kick' && !byWhen.has(x.when)) byWhen.set(x.when, x.when - x.ctxNow);
+      const kicks = [...byWhen.keys()].sort((a, b) => a - b);
+      return { sd: 60 / bpm / 4, kicks, firstLead: byWhen.get(kicks[0]) };
+    }, RECORDER.toString());
+    expect(r.kicks.length).toBeGreaterThan(3);
+    // ohne Startvorlauf klemmt playSound den ersten Kick auf die Audio-Uhr: Abstand 0 weicht um Render-Bloecke ab
+    r.kicks.slice(1).forEach((t, i) => expect(Math.abs(t - r.kicks[i] - 4 * r.sd), `Abstand ${i}`).toBeLessThan(1e-6));
+    expect(r.firstLead, 'erster Kick mit Vorlauf geplant').toBeGreaterThan(0);
+  });
+
   test('Swing verschiebt die ungeraden Steps hoerbar', async ({ app, page }) => {
     await app.load();
     await app.initAudio();
@@ -131,7 +155,9 @@ test.describe('Sequencer-Timing', () => {
       const cancelled = future.filter(v => log.stops.some(s => s.v === v && (s.when === null || s.when <= s.ctxNow + 1e-9)));
       const preview = log.starts.filter(x => x.track === 'kick');
       return { future: future.length, cancelled: cancelled.length, pending: pendingVoices.length,
-        preview: preview.length > 0 && preview.every(x => Math.abs(x.when - x.ctxNow) < 1e-9) };
+        // sofort = nicht in die Zukunft geplant; faellt zwischen playSound und start() eine Render-Grenze,
+        // liegt when einen Block in der Vergangenheit und klingt trotzdem sofort
+        preview: preview.length > 0 && preview.every(x => x.when <= x.ctxNow + 1e-9) };
     }, RECORDER.toString());
     expect(r.future).toBeGreaterThan(0);
     expect(r.cancelled).toBe(r.future);
