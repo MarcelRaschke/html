@@ -109,6 +109,8 @@ test.describe('Artwork-Galerie', () => {
     const shown = () => page.evaluate(() => { const i = document.getElementById('galleryDialogImg'); return { src: i.getAttribute('src'), alt: i.alt }; });
     expect(await shown()).toEqual({ src: 'assets/galerie/zuerich-klubs-zvv.webp', alt: await page.evaluate(() => GALLERY_ITEMS[2].alt) });
     await expect.poll(() => page.evaluate(() => document.getElementById('galleryDialogImg').naturalWidth)).toBe(1254);
+    // Einblendung (Dialog und Bild) abwarten, sonst misst axe den Kontrast mitten in der Opacity-Animation
+    await dlg.evaluate(el => Promise.all(el.getAnimations({ subtree: true }).map(an => an.finished)));
     expect(await axeRun(page, '#galleryDialog')).toEqual([]);
     await page.keyboard.press('ArrowRight');
     await expect(page.locator('#galleryDialogTitle')).toHaveText('Neon Circuit (4 von 8)');

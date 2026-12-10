@@ -1,7 +1,7 @@
 // Phase 44: Auslieferung ueber einen eigenen IPFS-Knoten. Echter Kubo (Version und SHA-512 fest in tests/kubo.js),
 // davor der Auslieferungs-Proxy aus deploy/ipfs. Abnahme: Paket ist ueber das Gateway abrufbar, Hash stimmt;
 // ein Portscan zeigt die RPC-API geschlossen.
-const { test, expect } = require('../helpers');
+const { test, expect, openTool } = require('../helpers');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
@@ -77,7 +77,7 @@ async function buildPackage(app, page, testInfo) {
         d[i] = 0.5 * Math.exp(-bt * 25) * Math.sin(2 * Math.PI * (55 + 120 * Math.exp(-bt * 40)) * bt) + 0.2 * Math.sin(2 * Math.PI * 110 * t + ch); } }
     playbackState.audioBuffer = b;
   });
-  await page.click('#phase30DistributionToggleBtn');
+  await openTool(page, '#phase30DistributionToggleBtn');
   for (const [sel, v] of Object.entries(META)) await page.fill(sel, v);
   const cover = await page.evaluate(async () => {
     const c = document.createElement('canvas'); c.width = 3000; c.height = 3000;

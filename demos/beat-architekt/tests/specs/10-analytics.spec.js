@@ -1,6 +1,6 @@
 // Phase 39: Ehrliche Analytics. Keine Zufallszahlen; Kennzahlen nur aus importierten CSV-Berichten.
 // Die erwarteten Werte fuer das Beispiel-CSV sind unabhaengig (Python, csv-Modul) berechnet.
-const { test, expect } = require('../helpers');
+const { test, expect, openTool } = require('../helpers');
 const fs = require('fs');
 const path = require('path');
 
@@ -16,7 +16,7 @@ const GERMAN = '﻿Zeitraum;Shop;Titel;Land;Menge;Betrag;Währung\r\n' +
   '2026-11;Spotify;Fehler;DE;n/a;1,00;EUR\r\n';
 
 async function openPanel(page) {
-  await page.click('#phase32AnalyticsToggleBtn');
+  await openTool(page, '#phase32AnalyticsToggleBtn');
   await expect(page.locator('#phase32AnalyticsPanel')).toBeVisible();
 }
 

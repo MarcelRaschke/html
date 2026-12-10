@@ -1,7 +1,7 @@
 // Phase 38: Release-Paket statt Upload-Attrappe. Pruefung von ISRC, UPC/EAN und Cover, ZIP-Aufbau,
 // Pruefsummen und Schema-Pruefung der ERN-4.3-XML mit xmllint gegen das XSD von DDEX.
 // Das XSD wird zur Testzeit geladen und nicht im Repository abgelegt (DDEX-Lizenzbedingungen).
-const { test, expect, hasFfmpeg } = require('../helpers');
+const { test, expect, hasFfmpeg, openTool } = require('../helpers');
 const { probe } = require('../media');
 const fs = require('fs');
 const os = require('os');
@@ -78,7 +78,7 @@ async function makeCover(page, w, h, type = 'image/jpeg') {
 }
 
 async function openPanel(page) {
-  await page.click('#phase30DistributionToggleBtn');
+  await openTool(page, '#phase30DistributionToggleBtn');
   await expect(page.locator('#phase30DistributionPanel')).toBeVisible();
 }
 

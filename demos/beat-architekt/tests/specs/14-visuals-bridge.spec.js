@@ -1,5 +1,5 @@
 // Phase 43: Live-Visuals-Bridge. Bridge (Node) und ein OSC-Empfaenger im Test ersetzen TouchDesigner.
-const { test, expect } = require('../helpers');
+const { test, expect, openTool } = require('../helpers');
 const dgram = require('dgram');
 const http = require('http');
 const path = require('path');
@@ -108,7 +108,7 @@ test.describe('Live-Visuals-Bridge (Phase 43)', () => {
           else for (let s = 0; s < STEPS; s += 2) grid.hihat[s].active = true;
           renderGrid(true);
         }, { steps });
-        await page.click('#phase43VisualsToggleBtn');
+        await openTool(page, '#phase43VisualsToggleBtn');
         await page.fill('#visualsUrl', `ws://127.0.0.1:${br.port}/`);
         await page.fill('#visualsToken', br.token);
         await page.click('#visualsConnectBtn');
@@ -223,7 +223,7 @@ test.describe('Live-Visuals-Bridge (Phase 43)', () => {
     const br = await startBridge({ wsPort: 0, oscPort: rx.port });
     try {
       await app.load();
-      await page.click('#phase43VisualsToggleBtn');
+      await openTool(page, '#phase43VisualsToggleBtn');
       await page.fill('#visualsUrl', `ws://127.0.0.1:${br.port}/`);
       await page.fill('#visualsToken', 'falsch');
       app.allowErrors(/WebSocket connection to .* failed/);
