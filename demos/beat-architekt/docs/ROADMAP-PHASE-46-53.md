@@ -106,7 +106,7 @@ Abnahme:
 - Alle Specs bleiben gruen.
 - Der PR nennt Dateigroesse und Zeilenzahl vorher und nachher.
 
-Stand: umgesetzt (2026-12-10), Abnahme `tests/specs/21-attrappen.spec.js`. `index.html` schrumpft von 19 860 auf 16 563 Zeilen (911 812 auf 774 863 Bytes). Abweichungen vom Plan, nach Abstimmung:
+Stand: umgesetzt (2026-12-10), Abnahme `tests/specs/21-attrappen.spec.js`. `index.html` schrumpft von 19 860 auf 16 563 Zeilen (911 812 auf 774 924 Bytes). Abweichungen vom Plan, nach Abstimmung:
 
 - Cloud Sync: Die verdeckten Phase-7-Fassungen von `initCloudSync`, `enableCloudSync`, `updateSyncStatusBadge`, `showCloudSyncSettings`, `closeCloudSyncModal`, `testCloudConnection` und `clearCloudCredentials` sind schon jetzt entfernt, damit der statische Test ohne Ausnahmeliste auskommt. `enableCloudSync` meldet "synced" nur noch mit bestehender Verbindung (`firebaseDb`); ohne SDK bleibt der Badge auf "nicht verfuegbar". Den echten Firebase-Weg baut Phase 48 auf `syncPatternToCloud`, `loadPatternsFromCloud` und `resolveConflict` (Phase 7) neu auf, die bleiben.
 - Mit `resolveConflict` aus Phase 33 entfaellt auch die Ueberschreibung der Phase-7-Fassung.
