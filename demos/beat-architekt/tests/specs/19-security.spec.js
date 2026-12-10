@@ -241,7 +241,8 @@ test.describe('Sicherheitsbasis (Phase 46): Laufzeit unter CSP', () => {
     const html = HTML();
     const names = new Set();
     for (const t of UI_EVENTS) for (const m of html.matchAll(new RegExp(`data-${t}="([^"]+)"`, 'g'))) names.add(m[1]);
-    expect(names.size).toBeGreaterThan(150);
+    // Phase 47: Stem-, Release-Planungs- und Workspace-Aktionen entfernt (168 -> 141)
+    expect(names.size).toBeGreaterThan(125);
     await app.load();
     const missing = await page.evaluate(list => list.filter(n => !/^[A-Za-z_$][\w$]*$/.test(n) || typeof window[n] !== 'function'), [...names]);
     expect(missing).toEqual([]);
@@ -399,22 +400,17 @@ test.describe('Sicherheitsbasis (Phase 46): Escaping ohne CSP', () => {
     await expectNoXss(page);
   });
 
-  test('Release-Planung und Metadaten: Titel nur als Text', async ({ app, page }) => {
+  // Phase 47: die Release-Planung (Phase 30.5) ist entfernt; die Metadatenfelder bleiben
+  test('Release-Metadaten: Titel nur als Text', async ({ app, page }) => {
     await page.addInitScript(SENTINEL);
-    app.allowErrors(/^dialog: ✅ Release scheduled/); // Bestaetigung der App per alert()
     await app.load();
-    await page.evaluate(([a, b]) => {
-      document.getElementById('scheduleReleaseTitle').value = a;
-      document.getElementById('scheduleReleaseDate').value = '2030-01-01T12:00';
-      document.querySelector('input[name="schedulePlatform"]').checked = true;
-      scheduleRelease();
+    await page.evaluate(b => {
       for (const id of ['metadataTitle', 'metadataArtist', 'metadataAlbum', 'metadataLabel']) {
         const el = document.getElementById(id); el.value = b; el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true }));
       }
-      if (typeof updateScheduleUI === 'function') updateScheduleUI();
-    }, [P_IMG, P_SVG]);
+    }, P_SVG);
     await page.waitForTimeout(200);
-    await expect(page.locator('body')).toContainText(P_IMG);
+    expect(await page.evaluate(() => distributionState.releaseMetadata.title)).toBe(P_SVG.trim());
     await expectNoXss(page);
   });
 });

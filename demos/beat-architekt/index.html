@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <!-- Phase 46: Content-Security-Policy. Die sha256-Werte sind die Hashes der beiden Inline-Skripte; nach jeder Skript-Aenderung: node demos/beat-architekt/tools/csp-hash.cjs --write -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' blob: 'sha256-nC3C917/CL6SYxzDeJKrZMTIvauX1EPWUCzLrMfcyBE=' 'sha256-fOsq/9IiUZNf1nMsRzthhna9bjWvunSBixdYpnSW1wg='; worker-src blob:; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob:; media-src 'self' data: blob:; connect-src 'self' https: wss: ws://localhost:* ws://127.0.0.1:* http://localhost:* http://127.0.0.1:*; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' blob: 'sha256-FgL3tuihfB9N0W4evKFpqUC+/RUekD0dynb45nZAFKo=' 'sha256-kHhqpnVseaI6foxQ8/iYar4zoqvgw4+9KDz48etDJSY='; worker-src blob:; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob:; media-src 'self' data: blob:; connect-src 'self' https: wss: ws://localhost:* ws://127.0.0.1:* http://localhost:* http://127.0.0.1:*; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>DJ Jesse Jay — Beat Architekt | AI v2.0</title>
 <link rel="icon" type="image/png" href="assets/djjj-favicon.png">
@@ -757,23 +757,19 @@ button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-vis
   <div id="panel-overview" class="panel active">
     <div class="hero">
       <h1>DJ Jesse Jay <span class="gradient">AI v2.0</span></h1>
-      <p class="subtitle">Beat Architekt — 13 KI-Module für die nächste Generation des Browser-basierten DJ-Erlebnisses</p>
+      <p class="subtitle">Beat Architekt — Beat-Bau, Analyse und Set-Vorbereitung im Browser</p>
       <div class="hero-stats">
         <div class="hero-stat">
-          <div class="num">13</div>
-          <div class="label">AI Features</div>
+          <div class="num" id="heroModuleCount">–</div>
+          <div class="label">Module</div>
         </div>
         <div class="hero-stat">
-          <div class="num">5</div>
-          <div class="label">Versionen</div>
+          <div class="num" id="heroAiCount">–</div>
+          <div class="label">KI-Systeme, gekennzeichnet</div>
         </div>
         <div class="hero-stat">
-          <div class="num">6.5K+</div>
-          <div class="label">Lines of Code</div>
-        </div>
-        <div class="hero-stat">
-          <div class="num">0</div>
-          <div class="label">Dependencies</div>
+          <div class="num">1</div>
+          <div class="label">Mitgelieferte Bibliothek (lamejs)</div>
         </div>
       </div>
     </div>
@@ -783,7 +779,7 @@ button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-vis
 
     <!-- MINI VISUALIZER -->
     <div class="viz-container">
-      <div class="section-title" style="margin-bottom:16px">Live Neural Visualizer Preview</div>
+      <div class="section-title" style="margin-bottom:16px">Visualizer-Vorschau (Animation, nicht audioreaktiv)</div>
       <canvas class="viz-canvas" id="vizCanvas"></canvas>
     </div>
 
@@ -881,7 +877,7 @@ button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-vis
       </div>
 
       <div class="ai-patterns">
-        <span style="font-size:11px;color:var(--text-dim);display:flex;align-items:center;margin-right:4px">AI Patterns:</span>
+        <span style="font-size:11px;color:var(--text-dim);display:flex;align-items:center;margin-right:4px">Presets:</span>
         <button class="ai-pat-btn" data-click="loadPattern" data-click-args='["four_floor"]'>Four-on-Floor</button>
         <button class="ai-pat-btn" data-click="loadPattern" data-click-args='["breakbeat"]'>Breakbeat</button>
         <button class="ai-pat-btn" data-click="loadPattern" data-click-args='["minimal"]'>Minimal Techno</button>
@@ -1377,7 +1373,7 @@ button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-vis
       <div class="arch-nodes">
         <div class="arch-node"><div class="an-icon">🎵</div><div class="an-label">Audio Input</div></div>
         <div class="arch-arrow">→</div>
-        <div class="arch-node core"><div class="an-icon">🧠</div><div class="an-label">AI Core Engine</div></div>
+        <div class="arch-node core"><div class="an-icon">🧠</div><div class="an-label">Muster, Analyse, Export</div></div>
         <div class="arch-arrow">→</div>
         <div class="arch-node"><div class="an-icon">📊</div><div class="an-label">Analysis Layer</div></div>
         <div class="arch-arrow">→</div>
@@ -1394,13 +1390,12 @@ button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-vis
       <div class="section-title">Technologie-Stack</div>
       <div class="arch-nodes">
         <div class="arch-node"><div class="an-icon">🌐</div><div class="an-label">Web Audio API</div></div>
-        <div class="arch-node"><div class="an-icon">🎨</div><div class="an-label">Canvas 2D/WebGL</div></div>
-        <div class="arch-node"><div class="an-icon">🗣️</div><div class="an-label">Speech API</div></div>
-        <div class="arch-node"><div class="an-icon">📡</div><div class="an-label">WebRTC</div></div>
+        <div class="arch-node"><div class="an-icon">🎨</div><div class="an-label">Canvas 2D</div></div>
         <div class="arch-node"><div class="an-icon">🎮</div><div class="an-label">WebMIDI</div></div>
-        <div class="arch-node"><div class="an-icon">📳</div><div class="an-label">Vibration API</div></div>
         <div class="arch-node"><div class="an-icon">☁️</div><div class="an-label">IndexedDB</div></div>
         <div class="arch-node"><div class="an-icon">🔌</div><div class="an-label">WebSocket</div></div>
+        <div class="arch-node"><div class="an-icon">📨</div><div class="an-label">BroadcastChannel</div></div>
+        <div class="arch-node"><div class="an-icon">🧩</div><div class="an-label">AudioWorklet</div></div>
       </div>
     </div>
     <div class="arch-diagram">
@@ -1416,7 +1411,7 @@ button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-vis
   </div>
 
   <footer class="footer">
-    <p>DJ Jesse Jay — Beat Architekt (AI v2.0) — Built with Web Audio API, Canvas, and Zero Dependencies</p>
+    <p>DJ Jesse Jay — Beat Architekt (AI v2.0) — Web Audio API, Canvas 2D, AudioWorklet; mitgeliefert: lamejs (LGPL)</p>
   </footer>
 </main>
 
@@ -1498,10 +1493,6 @@ function uiLfoRateInput(v) { setLFORate(v); document.getElementById('lfoRateDisp
 function uiLfoDepthInput(v) { setLFODepth(v); document.getElementById('lfoDepthDisplay').textContent = Math.round(v * 100) + '%'; }
 function uiStereoWidthInput(v) { setStereoWidth(v); document.getElementById('stereoWidthDisplay').textContent = parseFloat(v).toFixed(1) + 'x'; }
 function uiCaptureNextMixSnapshot() { captureMixSnapshot('Snapshot ' + (advancedAudio.aiMixing.mixSnapshots.length + 1)); }
-function uiStemGainInput(stem, v) { setStemGain(stem, v / 100); updateStemGainDisplay(stem); }
-function uiStemDelayInput(stem, time, feedback, wet, prefix, field, own) { setStemDelay(stem, time, feedback, wet); updateStemEffectDisplay(prefix, field, own); }
-function uiStemReverbInput(stem, prefix, v) { setStemReverb(stem, v); updateStemEffectDisplay(prefix, 'Reverb', v); }
-function uiLogLatencyReport() { console.log(getLatencyReport()); }
 function uiIpfsPublish() { ipfsPublishRelease().catch(err => console.warn('IPFS-Auslieferung:', err.message)); }
 function uiCreateReleasePackage() { createReleasePackage().catch(err => console.warn('Release-Paket:', err.message)); }
 function uiSetCpuBudget(v) {
@@ -1541,82 +1532,46 @@ function uiDeletePattern(id) { return deletePattern(id).then(() => renderPattern
 // === FEATURE DATA ===
 const features = [
   {
-    id: 'voice', icon: '🗣️', title: 'Voice Commands', tag: 'ACTIVE',
-    status: 'active', color: 'cyan',
-    desc: 'Sprachsteuerung für Deck-Kontrolle, Effekte und Navigation via Web Speech API.',
-    details: { 'API': 'Web Speech Recognition', 'Latenz': '< 200ms', 'Befehle': '40+', 'Sprachen': 'DE / EN' }
-  },
-  {
-    id: 'aidj', icon: '🤖', title: 'AI DJ Mode', tag: 'ACTIVE',
+    id: 'aimix', icon: '🤖', title: 'KI-Mix-Analyse', tag: 'ACTIVE',
     status: 'active', color: 'magenta',
-    desc: 'Automatisches Mixing mit BPM-Sync, Key-Matching und intelligenten Übergängen.',
-    details: { 'Algorithmus': 'Energy + Key Match', 'Transition': '4-32 Bars', 'Modi': 'Smooth / Hard / Creative', 'Accuracy': '94%' }
+    desc: 'Regelbasierte Spektralanalyse des Mixes mit Hinweisen zur Frequenzbalance und Mix-Snapshots. Läuft lokal im Browser.',
+    details: { 'Methode': 'rule-based-spectral-v1', 'Daten': 'bleiben lokal', 'Ausgabe': 'Hinweise, Snapshots', 'Kennzeichnung': 'EU AI Act Art. 50' }
   },
   {
-    id: 'musicgen', icon: '🎼', title: 'Music Generation', tag: 'BETA',
+    id: 'musicgen', icon: '🎼', title: 'KI-Pattern-Generator', tag: 'BETA',
     status: 'beta', color: 'orange',
-    desc: 'On-the-fly Pattern-Generierung für Drums, Bass und melodische Elemente.',
-    details: { 'Engine': 'Algorithmic + ML', 'Genres': '8 Presets', 'Output': 'Real-time Audio', 'Tempo': '60-180 BPM' }
+    desc: 'Drum-Pattern aus einem Text-Prompt über die Anthropic-API, nur mit eigenem Schlüssel. Das Ergebnis ist als KI-generiert gekennzeichnet.',
+    details: { 'Anbieter': 'Anthropic (Opt-in)', 'Umfang': '8 Spuren, bis 32 Schritte', 'Daten': 'Prompt-Text an Anthropic', 'Kennzeichnung': 'EU AI Act Art. 50' }
   },
   {
-    id: 'vizsync', icon: '🎆', title: 'Visual Sync Engine', tag: 'ACTIVE',
+    id: 'vizsync', icon: '🎆', title: 'Live-Visuals-Bridge', tag: 'ACTIVE',
     status: 'active', color: 'lime',
-    desc: 'Audio-reaktive Visualisierungen synchron zu BPM, Frequenz und Energie.',
-    details: { 'Modi': '8 Viz Modes', 'FFT': '2048 Bins', 'FPS': '60', 'Shader': 'GLSL Pipeline' }
+    desc: 'Merkmale aus dem AudioWorklet gehen per WebSocket an eine eigene Bridge, die sie als OSC weitergibt.',
+    details: { 'Merkmale': '4 Bänder, Onsets, Beat-Phase, Lautheit', 'Takt': 'je Render-Quantum', 'Transport': 'WebSocket → OSC', 'Ziel': 'eigener Rechner' }
   },
   {
-    id: 'stem', icon: '🔬', title: 'STEM Isolation', tag: 'ACTIVE',
-    status: 'active', color: 'purple',
-    desc: 'Echtzeit-Trennung von Vocals, Drums, Bass und Other per neuronaler Analyse.',
-    details: { 'Stems': '4 Kanäle', 'Qualität': 'High / Fast', 'Latenz': '< 100ms', 'Format': 'WAV/PCM' }
-  },
-  {
-    id: 'beatmatch', icon: '⚡', title: 'AI Beatmatching', tag: 'ACTIVE',
+    id: 'beatmatch', icon: '⚡', title: 'Tempo-Erkennung', tag: 'ACTIVE',
     status: 'active', color: 'cyan',
-    desc: 'Tempo-Ramping und Grid-Alignment mit Machine-Learning-gestützter Erkennung.',
-    details: { 'Modi': 'Auto / Manual / Smart', 'Accuracy': '99.2%', 'Ramping': 'Linear / Curve', 'Threshold': 'Configurable' }
+    desc: 'BPM-Schätzung für importierte Tracks aus der Onset-Hüllkurve, mit Faltung auf eine Oktave wie in Rekordbox.',
+    details: { 'Methode': 'Autokorrelation der Onset-Hüllkurve', 'Bereich': '88-175 BPM', 'Daten': 'bleiben lokal' }
   },
   {
     id: 'harmonic', icon: '🎵', title: 'Harmonic Mixing', tag: 'ACTIVE',
     status: 'active', color: 'magenta',
-    desc: 'Camelot-Wheel Key-Detection und kompatible Key-Vorschläge für harmonische Sets.',
-    details: { 'System': 'Camelot / Open Key', 'Detection': 'FFT Chroma', 'Suggestions': 'Top 5', 'Accuracy': '92%' }
+    desc: 'Tonart-Schätzung über ein Chroma-Profil in Camelot-Notation. Der Setlist-Kurator ordnet Tracks nach verträglichen Tonarten.',
+    details: { 'Erkennung': 'Chroma-Profil', 'Notation': 'Camelot', 'Kurator': 'heuristic-camelot-v1', 'Daten': 'bleiben lokal' }
   },
   {
-    id: 'mixpoint', icon: '📍', title: 'Predictive Mix Points', tag: 'BETA',
-    status: 'beta', color: 'orange',
-    desc: 'KI-gestützte Analyse optimaler Übergangspunkte basierend auf Struktur und Energie.',
-    details: { 'Analyse': 'Breakdown / Build / Peak', 'Vocal Clash': 'Warning System', 'Confidence': '85-95%', 'Preview': 'Visual + Audio' }
-  },
-  {
-    id: 'neuralvfx', icon: '🧬', title: 'Neural Style VFX', tag: 'BETA',
-    status: 'beta', color: 'purple',
-    desc: 'Style-Transfer auf Visualisierungen mit CyberPunk, Ambient, Retro & Organic Presets.',
-    details: { 'Styles': 'CyberPunk / Ambient / Retro / Organic', 'Intensity': '0-100%', 'Engine': 'Canvas + Shader', 'Realtime': 'Yes' }
-  },
-  {
-    id: 'collab', icon: '🌐', title: 'WebRTC Collaboration', tag: 'ACTIVE',
+    id: 'collab', icon: '🌐', title: 'Live-Raum', tag: 'ACTIVE',
     status: 'active', color: 'blue',
-    desc: 'Live DJ Sessions mit Peer-to-Peer Audio/Video-Streaming und Canvas-Sync.',
-    details: { 'Protokoll': 'WebRTC DataChannel', 'Latenz': '< 50ms', 'Peers': 'Max 4', 'Sync': 'BPM + Deck State' }
+    desc: 'Gemeinsames Bearbeiten von Grid, Tempo und Kommentaren zwischen Tabs desselben Browsers, mit Rollen je Operation.',
+    details: { 'Transport': 'BroadcastChannel', 'Reichweite': 'Tabs dieses Browsers', 'Rollen': 'Owner, Admin, Editor, Viewer', 'Audio/Video': 'nein' }
   },
   {
-    id: 'cloud', icon: '☁️', title: 'Cloud Sync', tag: 'ACTIVE',
+    id: 'library', icon: '💾', title: 'Pattern-Bibliothek', tag: 'ACTIVE',
     status: 'active', color: 'cyan',
-    desc: 'Session-Persistenz mit automatischem Backup und geräteübergreifendem Zugriff.',
-    details: { 'Storage': 'IndexedDB + Cloud', 'Backup': 'Auto / Manual', 'Sync': 'Real-time', 'Auth': 'Token-based' }
-  },
-  {
-    id: 'haptic', icon: '📳', title: 'Haptic Feedback', tag: 'ACTIVE',
-    status: 'active', color: 'lime',
-    desc: 'Vibration auf Beat-Hits, Cue-Alerts und Fehlerbenachrichtigungen für taktiles Feedback.',
-    details: { 'API': 'Vibration API', 'Trigger': 'Beat / Cue / Error', 'Pattern': 'Configurable', 'Mobile': 'Optimized' }
-  },
-  {
-    id: 'mobile', icon: '📱', title: 'Mobile Companion', tag: 'BETA',
-    status: 'beta', color: 'orange',
-    desc: 'Remote-Control via QR-Code-Pairing mit WebSocket-Synchronisation (12ms Latenz).',
-    details: { 'Pairing': 'QR Code', 'Protokoll': 'WebSocket', 'Latenz': '12ms', 'Controls': 'Full Deck + FX' }
+    desc: 'Patterns und Automationskurven liegen lokal in IndexedDB. Ein Cloud-Abgleich ist in dieser Version nicht verfügbar.',
+    details: { 'Speicher': 'IndexedDB (lokal)', 'Export': 'JSON', 'Cloud': 'nicht verfügbar' }
   }
 ];
 
@@ -1834,9 +1789,6 @@ const DATA_REGISTRY = {
     { key: 'firebaseAuthDomain', purpose: 'Firebase-Auth-Domain fuer Cloud Sync', category: 'Konfiguration', secret: false },
     { key: 'cloudSyncEnabled', purpose: 'Cloud Sync ein/aus', category: 'Einstellung', secret: false },
     { key: 'remixPresets', purpose: 'Gespeicherte Remix-Presets', category: 'Inhalt', secret: false },
-    { key: 'collaborationWorkspaces', purpose: 'Workspaces mit Mitgliedernamen und Kommentaren', category: 'Inhalt, personenbezogen', secret: false },
-    { key: 'collaborationVersions', purpose: 'Versionsstaende der Workspaces', category: 'Inhalt', secret: false },
-    { key: 'collaborationActivityLog', purpose: 'Aktivitaetsprotokoll (Name, Zeitpunkt, Aktion)', category: 'Protokoll, personenbezogen', secret: false },
     { key: 'phase34Setlist', purpose: 'Letzte KI-Setlist', category: 'Inhalt, KI-generiert', secret: false },
     { key: PRIVACY_LOG_KEY, purpose: 'Loeschnachweis (Zeitpunkt und Umfang, keine Inhalte)', category: 'Nachweis', secret: false, retainedAfterDelete: true }
   ],
@@ -1860,6 +1812,13 @@ const DATA_REGISTRY = {
   startupRequests: 'nur die eigene Origin (Seite, Schriften und Bilder aus assets/); lamejs erst beim ersten MP3-Export, ebenfalls aus der eigenen Origin',
   notStored: ['Cookies', 'Cache Storage', 'Tracking oder Analyse durch Dritte', 'Abrufe fremder Server beim Start (Schriften und Bibliotheken liegen bei der Anwendung)']
 };
+
+// Phase 47: Schluessel entfernter Funktionen (Phase-33-Workspaces). Sie werden beim Start einmal geloescht und
+// stehen deshalb nicht mehr im Register; der Datenexport findet sie danach nicht mehr vor.
+const RETIRED_STORAGE_KEYS = Object.freeze(['collaborationWorkspaces', 'collaborationVersions', 'collaborationActivityLog']);
+(function purgeRetiredStorage() {
+  try { RETIRED_STORAGE_KEYS.forEach(k => localStorage.removeItem(k)); } catch (e) { /* Speicher gesperrt: nichts zu loeschen */ }
+})();
 
 function privacyRegisteredKeys() {
   return new Set(DATA_REGISTRY.localStorage.map(e => e.key));
@@ -2267,508 +2226,6 @@ let sliceSequencerState = {
     activeSampleColors: {}
   }
 };
-
-// === PHASE 29: MULTI-STEM SYNCHRONIZATION & ROUTING ===
-
-// Master stem synchronization state
-let stemSyncState = {
-  enabled: true,
-  masterPlayhead: 0.0,                    // Seconds, single source of truth
-  masterBPM: 120,                         // Reference tempo
-  stemOffsets: {                          // Per-stem timing compensation (seconds)
-    vocals: 0.0,
-    drums: 0.0,
-    bass: 0.0,
-    other: 0.0
-  },
-  stemPhaseShift: {                       // Sub-sample phase alignment (0–1 range)
-    vocals: 0.0,
-    drums: 0.0,
-    bass: 0.0,
-    other: 0.0
-  },
-  stemPlaybackPositions: {                // Track actual playback positions
-    vocals: 0.0,
-    drums: 0.0,
-    bass: 0.0,
-    other: 0.0
-  },
-  syncTolerance: 0.002,                   // Max acceptable drift: 2ms
-  syncTolerance2ms: 0.002,
-  driftThreshold: 0.003,                  // 3ms triggers auto-correction
-  lastSyncTime: null,
-  driftHistory: [],                       // Rolling window for trend analysis
-  autoSyncEnabled: true,
-  driftDetectionEnabled: true
-};
-
-// Cross-stem send/return routing
-let stemRoutingState = {
-  sendChannels: new Map(),                // stem → [targets]
-  sendGains: new Map(),                   // "vocals→reverbWet" → amplitude
-  sendFades: new Map(),                   // Smooth transitions
-
-  sidechainActive: {                      // Per-effect sidechain activation
-    reverbWet: true,
-    delayFeedback: false,
-    filterCutoff: false,
-    distortionDrive: false
-  },
-
-  sidechainConfig: {
-    threshold: 0.3,                       // dB
-    ratio: 4.0,                           // Compression ratio
-    attackMs: 5,
-    releaseMs: 100,
-    lookAheadMs: 10
-  },
-
-  sidechainMetrics: {},                   // Real-time sidechain energy
-  routingMatrix: {},                      // Full routing graph
-  crossFadeEnabled: true,
-  crossFadeDuration: 0.1                  // Seconds
-};
-
-// Phase coherence tracking
-let stemPhaseState = {
-  coherenceMatrix: {},                    // Cross-correlation between stems
-  targetCoherence: 0.95,
-  phaseCalibrationMode: false,
-  referenceStems: {                       // Which stem(s) to align to
-    primary: 'drums',
-    secondary: 'bass'
-  },
-  phaseAdjustmentLock: {},                // Prevent recomputation mid-playback
-  lastPhaseCalibration: null
-};
-
-
-// === PHASE 29.1: MASTER PLAYHEAD SYNCHRONIZATION ===
-
-// Update master playhead and track drift metrics
-function updateMasterPlayhead(deltaTime = 0.016) {
-  if (!stemSyncState.enabled) return;
-
-  stemSyncState.masterPlayhead += deltaTime;
-  stemSyncState.lastSyncTime = audioCtx?.currentTime || 0;
-
-  // Check for drift and correct if needed
-  checkDriftAndCorrect();
-}
-
-// Detect and auto-correct stem playback drift
-function checkDriftAndCorrect() {
-  if (!stemSyncState.driftDetectionEnabled) return;
-
-  const stems = ['vocals', 'drums', 'bass', 'other'];
-  let maxDrift = 0;
-  const driftMap = {};
-
-  for (const stem of stems) {
-    const actualPos = stemSyncState.stemPlaybackPositions[stem] || 0;
-    const expectedPos = stemSyncState.masterPlayhead + (stemSyncState.stemOffsets[stem] || 0);
-    const drift = Math.abs(actualPos - expectedPos);
-
-    driftMap[stem] = drift;
-    maxDrift = Math.max(maxDrift, drift);
-
-    // Auto-correct if drift exceeds threshold
-    if (drift > stemSyncState.driftThreshold && stemSyncState.autoSyncEnabled) {
-      stemSyncState.stemPlaybackPositions[stem] = expectedPos;
-    }
-  }
-
-  // Track drift history for trend analysis
-  stemSyncState.driftHistory.push({
-    timestamp: audioCtx?.currentTime || 0,
-    maxDrift: maxDrift,
-    perStem: driftMap
-  });
-
-  // Keep rolling window of last 60 drift measurements
-  if (stemSyncState.driftHistory.length > 60) {
-    stemSyncState.driftHistory.shift();
-  }
-
-  return maxDrift;
-}
-
-// Get actual playback position for a stem (updated during playback)
-function getActualPlaybackPosition(stem) {
-  return stemSyncState.stemPlaybackPositions[stem] || 0;
-}
-
-// Re-schedule stems to synchronize from master playhead
-function reScheduleStems(stemList = ['vocals', 'drums', 'bass', 'other']) {
-  // This function would stop current playback and restart from master playhead
-  // Implementation depends on existing playback mechanisms
-  for (const stem of stemList) {
-    stemSyncState.stemPlaybackPositions[stem] = stemSyncState.masterPlayhead + (stemSyncState.stemOffsets[stem] || 0);
-  }
-}
-
-// Get compensated time for stem playback (applies latency offsets)
-function getCompensatedPlaybackTime(stem, baseTime) {
-  if (!stemSyncState.enabled) return baseTime;
-
-  const offset = stemSyncState.stemOffsets[stem] || 0;
-  const phaseShift = stemSyncState.stemPhaseShift[stem] || 0;
-
-  // Apply offset compensation
-  let compensatedTime = baseTime + offset;
-
-  // Apply phase shift (convert fractional samples to seconds)
-  if (phaseShift !== 0 && audioCtx) {
-    const sampleDuration = 1 / audioCtx.sampleRate;
-    compensatedTime += phaseShift * sampleDuration;
-  }
-
-  return compensatedTime;
-}
-
-// Phase 29.2: Cross-Stem Routing & Sidechain Functions (~200 lines)
-
-function extractEnvelope(buffer, config = {}) {
-  const attackMs = config.attackMs || 5;
-  const releaseMs = config.releaseMs || 100;
-  const threshold = config.threshold || -40; // dB
-
-  if (!buffer || buffer.length === 0) return [];
-
-  const rms = [];
-  const hopSize = 512; // 10ms at 48kHz
-
-  for (let i = 0; i < buffer.length; i += hopSize) {
-    const frame = buffer.subarray(i, Math.min(i + hopSize, buffer.length));
-    let sum = 0;
-    for (let j = 0; j < frame.length; j++) {
-      sum += frame[j] * frame[j];
-    }
-    const rmsValue = Math.sqrt(sum / frame.length);
-    const dbValue = 20 * Math.log10(Math.max(rmsValue, 1e-6));
-    rms.push(Math.max(0, dbValue - threshold));
-  }
-
-  return smoothEnvelope(rms, attackMs, releaseMs);
-}
-
-function smoothEnvelope(rmsArray, attackMs, releaseMs) {
-  if (!rmsArray || rmsArray.length === 0) return [];
-
-  const sampleRate = audioCtx?.sampleRate || 48000;
-  const hopMs = (512 * 1000) / sampleRate; // ~10ms at 48kHz
-  const attackSamples = Math.ceil((attackMs / hopMs));
-  const releaseSamples = Math.ceil((releaseMs / hopMs));
-
-  const smoothed = [rmsArray[0]];
-  for (let i = 1; i < rmsArray.length; i++) {
-    const prev = smoothed[i - 1];
-    const curr = rmsArray[i];
-
-    if (curr > prev) {
-      // Attack: slow rise
-      const attackRate = 1 / Math.max(1, attackSamples);
-      smoothed.push(prev + (curr - prev) * attackRate);
-    } else {
-      // Release: slow fall
-      const releaseRate = 1 / Math.max(1, releaseSamples);
-      smoothed.push(prev + (curr - prev) * releaseRate);
-    }
-  }
-
-  return smoothed;
-}
-
-function applySidechainToParameter(effectId, paramName, envelope, intensity = 0.5) {
-  if (!envelope || envelope.length === 0) return;
-
-  // Apply sidechain envelope to effect parameter
-  // This modulates the parameter over time based on the sidechain source envelope
-  const baseValue = effectsState[effectId]?.[paramName] || 0.5;
-
-  // Store sidechain modulation in state
-  if (!stemRoutingState.sidechainMetrics[effectId]) {
-    stemRoutingState.sidechainMetrics[effectId] = {};
-  }
-
-  stemRoutingState.sidechainMetrics[effectId][paramName] = {
-    envelope: envelope,
-    intensity: intensity,
-    baseValue: baseValue,
-    lastUpdateTime: audioCtx?.currentTime || 0
-  };
-}
-
-function createSendRoute(fromStem, toEffect, intensity = 0.5) {
-  const routeKey = `${fromStem}→${toEffect}`;
-
-  // Analyze source stem for sidechain control
-  const sourceBuffer = getActiveStemBuffer(fromStem);
-  if (!sourceBuffer) {
-    console.warn(`No buffer for stem: ${fromStem}`);
-    return false;
-  }
-
-  // Extract envelope from source
-  const envelope = extractEnvelope(sourceBuffer, {
-    attackMs: stemRoutingState.sidechainConfig?.attackMs || 5,
-    releaseMs: stemRoutingState.sidechainConfig?.releaseMs || 100,
-    threshold: stemRoutingState.sidechainConfig?.threshold || -40
-  });
-
-  // Apply to target effect
-  applySidechainToParameter(toEffect, 'wet', envelope, intensity);
-
-  // Store routing in map
-  stemRoutingState.sendGains.set(routeKey, intensity);
-  stemRoutingState.sendChannels.set(fromStem,
-    (stemRoutingState.sendChannels.get(fromStem) || []).concat(toEffect)
-  );
-
-  // Log routing
-  recordRoutingMetrics(fromStem, toEffect, intensity, envelope);
-
-  updateActiveRoutesDisplay();
-  return true;
-}
-
-function deleteSendRoute(fromStem, toEffect) {
-  const routeKey = `${fromStem}→${toEffect}`;
-  stemRoutingState.sendGains.delete(routeKey);
-
-  // Remove from channel list
-  const channels = stemRoutingState.sendChannels.get(fromStem) || [];
-  const updated = channels.filter(ch => ch !== toEffect);
-  if (updated.length > 0) {
-    stemRoutingState.sendChannels.set(fromStem, updated);
-  } else {
-    stemRoutingState.sendChannels.delete(fromStem);
-  }
-
-  // Clear sidechain metrics
-  if (stemRoutingState.sidechainMetrics[toEffect]) {
-    delete stemRoutingState.sidechainMetrics[toEffect];
-  }
-
-  updateActiveRoutesDisplay();
-}
-
-function getActiveRoutes() {
-  const routes = [];
-  for (const [key, level] of stemRoutingState.sendGains) {
-    const [fromStem, toEffect] = key.split('→');
-    routes.push({ from: fromStem, to: toEffect, level: level });
-  }
-  return routes;
-}
-
-function recordRoutingMetrics(fromStem, toEffect, intensity, envelope) {
-  if (!stemRoutingState.routingMatrix) {
-    stemRoutingState.routingMatrix = {};
-  }
-
-  const key = `${fromStem}→${toEffect}`;
-  stemRoutingState.routingMatrix[key] = {
-    source: fromStem,
-    target: toEffect,
-    intensity: intensity,
-    envelopePeaks: envelope.length > 0 ? Math.max(...envelope) : 0,
-    timestamp: audioCtx?.currentTime || 0
-  };
-}
-
-function updateActiveRoutesDisplay() {
-  const routesList = document.getElementById('activeRoutesList');
-  if (!routesList) return;
-
-  const routes = getActiveRoutes();
-
-  if (routes.length === 0) {
-    routesList.innerHTML = '<p style="margin:0;color:#666">No routes configured</p>';
-    return;
-  }
-
-  // Build route display items
-  let html = '';
-  for (const route of routes) {
-    html += `
-      <div style="display:flex;align-items:center;padding:6px 0;border-bottom:1px solid rgba(255,255,255,0.1);justify-content:space-between">
-        <div style="flex:1;color:#fff">
-          <span style="color:#00ffc8">${escapeHtml(route.from)}</span>
-          <span style="color:#666"> → </span>
-          <span style="color:#00ffc8">${escapeHtml(route.to)}</span>
-          <span style="color:#aaff00;margin-left:8px">${(route.level * 100).toFixed(0)}%</span>
-        </div>
-        <button data-click="deleteSendRoute" data-click-args="${attrJson([route.from, route.to])}" data-click-prevent
-          style="background:#ff3355;color:#fff;border:none;padding:3px 6px;border-radius:3px;cursor:pointer;font-size:11px;margin-left:8px">
-          Remove
-        </button>
-      </div>
-    `;
-  }
-
-  routesList.innerHTML = html;
-}
-
-function getActiveStemBuffer(stem) {
-  // Return the current playback buffer for a stem
-  // This is a placeholder; actual implementation depends on active samples
-  if (currentSampleId && sampleLibrary.length > 0) {
-    const sample = sampleLibrary.find(s => s.id === currentSampleId);
-    if (sample && sample.buffer) {
-      return sample.buffer;
-    }
-  }
-  return null;
-}
-
-// Phase 29.3: Phase-Aligned Playback (~150 lines)
-
-function detectOnset(buffer, threshold = 0.1) {
-  // Simple onset detection: find first significant energy peak
-  if (!buffer || buffer.length === 0) return 0;
-
-  const sampleRate = audioCtx?.sampleRate || 48000;
-  const windowSize = 512;
-  let maxEnergy = 0;
-  let maxIndex = 0;
-
-  for (let i = 0; i < buffer.length; i += windowSize) {
-    const frame = buffer.subarray(i, Math.min(i + windowSize, buffer.length));
-    let energy = 0;
-    for (let j = 0; j < frame.length; j++) {
-      energy += frame[j] * frame[j];
-    }
-    energy = Math.sqrt(energy / frame.length);
-
-    if (energy > maxEnergy * (1 + threshold)) {
-      maxEnergy = energy;
-      maxIndex = i;
-    }
-  }
-
-  // Return time in seconds
-  return maxIndex / sampleRate;
-}
-
-function calibratePhaseAlignment(stemList = ['vocals', 'drums', 'bass', 'other']) {
-  const reference = stemPhaseState.referenceStems.primary || 'drums';
-  const refBuffer = getActiveStemBuffer(reference);
-
-  if (!refBuffer) {
-    console.warn('No reference stem buffer for phase calibration');
-    return false;
-  }
-
-  const refOnset = detectOnset(refBuffer);
-  const sampleRate = audioCtx?.sampleRate || 48000;
-
-  for (const stem of stemList) {
-    if (stem === reference) {
-      stemSyncState.stemPhaseShift[stem] = 0;
-      continue;
-    }
-
-    const buffer = getActiveStemBuffer(stem);
-    if (!buffer) continue;
-
-    const onset = detectOnset(buffer);
-    const timeDiff = onset - refOnset; // Seconds
-    const sampleDiff = timeDiff * sampleRate;
-    const phaseShift = ((sampleDiff % 1) + 1) % 1; // Normalize to 0-1
-
-    stemSyncState.stemPhaseShift[stem] = phaseShift;
-    console.log(`Phase shift ${stem}: ${(phaseShift * 100).toFixed(1)}% of sample`);
-  }
-
-  measureCoherence(stemList);
-  return true;
-}
-
-function measureCoherence(stemList = ['vocals', 'drums', 'bass', 'other']) {
-  // Compute cross-correlation between stem pairs
-  const stems = stemList.filter(s => getActiveStemBuffer(s) !== null);
-
-  if (stems.length < 2) {
-    console.warn('Need at least 2 stems for coherence measurement');
-    return;
-  }
-
-  for (let i = 0; i < stems.length; i++) {
-    for (let j = i + 1; j < stems.length; j++) {
-      const buf1 = getActiveStemBuffer(stems[i]);
-      const buf2 = getActiveStemBuffer(stems[j]);
-
-      if (!buf1 || !buf2) continue;
-
-      const corr = computeCorrelation(buf1, buf2);
-      const pairKey = `${stems[i]}←→${stems[j]}`;
-      stemPhaseState.coherenceMatrix[pairKey] = corr;
-
-      // Log warning if coherence is low
-      if (corr < 0.85) {
-        console.warn(`Low coherence between ${stems[i]} and ${stems[j]}: ${(corr * 100).toFixed(1)}%`);
-      }
-    }
-  }
-}
-
-function computeCorrelation(buffer1, buffer2) {
-  // Compute normalized cross-correlation (Pearson correlation)
-  const len = Math.min(buffer1.length, buffer2.length, 4096); // Limit to first 4096 samples
-
-  let sum1 = 0, sum2 = 0;
-  for (let i = 0; i < len; i++) {
-    sum1 += buffer1[i];
-    sum2 += buffer2[i];
-  }
-  const mean1 = sum1 / len;
-  const mean2 = sum2 / len;
-
-  let cov = 0, var1 = 0, var2 = 0;
-  for (let i = 0; i < len; i++) {
-    const diff1 = buffer1[i] - mean1;
-    const diff2 = buffer2[i] - mean2;
-    cov += diff1 * diff2;
-    var1 += diff1 * diff1;
-    var2 += diff2 * diff2;
-  }
-
-  const denom = Math.sqrt(var1 * var2);
-  if (denom < 1e-10) return 0;
-
-  return Math.max(0, Math.min(1, cov / denom));
-}
-
-function applyPhaseShift(buffer, phaseShift) {
-  // Apply fractional sample delay via linear interpolation
-  if (!buffer || phaseShift === 0 || phaseShift < 1e-6) {
-    return buffer;
-  }
-
-  const sampleRate = audioCtx?.sampleRate || 48000;
-  const delayMs = (phaseShift / sampleRate) * 1000;
-  const delaySamples = Math.round(phaseShift * sampleRate);
-
-  if (delaySamples === 0) return buffer;
-
-  // Create delayed copy
-  const delayed = new Float32Array(buffer.length);
-
-  for (let i = 0; i < buffer.length; i++) {
-    if (i < delaySamples) {
-      delayed[i] = 0; // Pad beginning with silence
-    } else {
-      // Linear interpolation for fractional delay
-      const idx = i - delaySamples;
-      if (idx < buffer.length) {
-        delayed[i] = buffer[idx];
-      }
-    }
-  }
-
-  return delayed;
-}
 
 // === PHASE 30.1: MASTERING SUITE & LOUDNESS METERING ===
 
@@ -3604,106 +3061,6 @@ async function ipfsCidForBytes(bytes) {
 let sampleLibrary = [];
 let currentSampleId = null;
 
-// Phase 27.1: Neural Stem Separation (Vocals, Drums, Bass, Other)
-let stemSeparationState = {
-  isProcessing: false,
-  separationModel: null,
-  modelLoaded: false,
-  loadingProgress: 0,
-  separationWorker: null,
-  stems: {
-    vocals: null,
-    drums: null,
-    bass: null,
-    other: null
-  },
-  spectrograms: {
-    vocals: [],
-    drums: [],
-    bass: [],
-    other: []
-  },
-  sourceBuffer: null,
-  stemGains: {
-    vocals: 1.0,
-    drums: 1.0,
-    bass: 1.0,
-    other: 1.0
-  },
-  stemMutes: {
-    vocals: false,
-    drums: false,
-    bass: false,
-    other: false
-  },
-  stemEffects: {
-    vocals: { highPass: { enabled: false, freq: 100 }, reverb: { enabled: false, wet: 0.3 }, delay: { enabled: false, time: 0.5, feedback: 0.3, wet: 0.2 }, compressor: { enabled: false, threshold: -24, ratio: 4, attack: 0.003, release: 0.25 } },
-    drums: { highPass: { enabled: false, freq: 50 }, reverb: { enabled: false, wet: 0.2 }, delay: { enabled: false, time: 0.375, feedback: 0.25, wet: 0.15 }, compressor: { enabled: false, threshold: -20, ratio: 6, attack: 0.003, release: 0.25 } },
-    bass: { highPass: { enabled: false, freq: 20 }, reverb: { enabled: false, wet: 0.1 }, delay: { enabled: false, time: 0.75, feedback: 0.35, wet: 0.1 }, compressor: { enabled: false, threshold: -18, ratio: 8, attack: 0.005, release: 0.3 } },
-    other: { highPass: { enabled: false, freq: 100 }, reverb: { enabled: false, wet: 0.25 }, delay: { enabled: false, time: 0.5, feedback: 0.3, wet: 0.15 }, compressor: { enabled: false, threshold: -22, ratio: 4, attack: 0.003, release: 0.25 } }
-  },
-  separationQuality: 'balanced',
-  processingTime: 0,
-  stemSources: {
-    vocals: null,
-    drums: null,
-    bass: null,
-    other: null
-  },
-  stemGainNodes: {
-    vocals: null,
-    drums: null,
-    bass: null,
-    other: null
-  },
-  stemDelayNodes: {
-    vocals: null,
-    drums: null,
-    bass: null,
-    other: null
-  },
-  stemDelayFeedbackNodes: {
-    vocals: null,
-    drums: null,
-    bass: null,
-    other: null
-  },
-  stemDelayWetNodes: {
-    vocals: null,
-    drums: null,
-    bass: null,
-    other: null
-  },
-  stemReverbNodes: {
-    vocals: null,
-    drums: null,
-    bass: null,
-    other: null
-  },
-  stemReverbWetNodes: {
-    vocals: null,
-    drums: null,
-    bass: null,
-    other: null
-  },
-  stemCompressorNodes: {
-    vocals: null,
-    drums: null,
-    bass: null,
-    other: null
-  },
-  stemEffectChains: {
-    vocals: null,
-    drums: null,
-    bass: null,
-    other: null
-  },
-  isPlaying: false,
-  playbackStartTime: 0,
-  currentPlayPosition: 0,
-  spectrogramFrame: null
-};
-
 // Phase 30: Master Output & Distribution Pipeline
 let masteringState = {
   meters: {
@@ -3771,21 +3128,6 @@ let distributionState = {
   }
 };
 
-// Phase 30.5: Release Scheduling & Automation
-let releaseSchedulingState = {
-  scheduledReleases: [],
-  batchOperations: [],
-  retryPolicies: {
-    spotify: { maxAttempts: 3, backoffMs: [5000, 10000, 30000, 120000, 300000] },
-    appleMusic: { maxAttempts: 3, backoffMs: [5000, 10000, 30000, 120000, 300000] },
-    youtube: { maxAttempts: 3, backoffMs: [5000, 10000, 30000, 120000, 300000] }
-  },
-  deliveryRules: [],
-  automationQueue: [],
-  monitoringActive: false,
-  nextCheckTime: null
-};
-
 // Phase 31: Performance Optimization & Monitoring
 let performanceState = {
   metrics: {
@@ -3816,30 +3158,6 @@ let postReleaseAnalyticsState = {
   rows: [],      // normalisierte Zeilen { day, month, platform, title, isrc, territory, streams, revenue, currency, importId }
   pending: null, // eingelesene Datei, wartet auf Spaltenzuordnung
   summary: null
-};
-
-// Phase 33: Collaboration & Multi-User Workspaces
-let collaborationState = {
-  currentWorkspace: null,
-  currentBranch: 'main',
-  currentProject: null,
-  workspaces: [],
-  projects: [],
-  versions: [],
-  sessions: new Map(),
-  presence: new Map(),
-  comments: [],
-  activityLog: [],
-  conflicts: [],
-  branches: {},
-  roles: {
-    owner: ['edit', 'delete', 'admin', 'version', 'comment', 'invite'],
-    editor: ['edit', 'version', 'comment'],
-    viewer: ['comment'],
-    admin: ['edit', 'delete', 'admin', 'version', 'comment', 'invite']
-  },
-  broadcastInterval: null,
-  isInitialized: false
 };
 
 // Phase 30.2: Resampling using OfflineAudioContext
@@ -6083,10 +5401,6 @@ function startSequencer() {
     // Phase 43: Beat-Zeiten fuer die Visuals-Bridge (vor dem Erklingen, mit Audio-Zeit; Instrumente und Slices starten genau dann)
     if (typeof visualsOnStep === 'function') visualsOnStep(currentStep, time);
 
-    // Phase 29.1: Update master playhead for stem synchronization
-    const stepDuration = (60 / bpm) / 4;  // Quarter note duration in seconds
-    updateMasterPlayhead(stepDuration);
-
     // Phase 15c: Improved visual sync using audio context time for delay calculation
     const delayMs = Math.max(0, (time - getSchedulingTimestamp()) * 1000);
 
@@ -7293,44 +6607,6 @@ function toggleEffect(effectName) {
   updateEffectUI(effectName);
 }
 
-function updateCompressor(threshold, ratio) {
-  if (!effectsNodes.compressor) return;
-  effectsParams.compressor = { threshold, ratio };
-  effectsNodes.compressor.threshold.setTargetAtTime(threshold, audioCtx.currentTime, 0.01);
-  effectsNodes.compressor.ratio.setTargetAtTime(ratio, audioCtx.currentTime, 0.01);
-}
-
-function updateEQ(bass, mid, treble) {
-  if (!effectsNodes.eqBass) return;
-  effectsParams.eq = { bass, mid, treble };
-  effectsNodes.eqBass.gain.setTargetAtTime(bass, audioCtx.currentTime, 0.01);
-  effectsNodes.eqMid.gain.setTargetAtTime(mid, audioCtx.currentTime, 0.01);
-  effectsNodes.eqTreble.gain.setTargetAtTime(treble, audioCtx.currentTime, 0.01);
-}
-
-function updateDelay(time, feedback, mix) {
-  if (!effectsNodes.delay) return;
-  effectsParams.delay = { time, feedback, mix };
-  effectsNodes.delay.delayTime.setTargetAtTime(time, audioCtx.currentTime, 0.01);
-  effectsNodes.delayFeedback.gain.setTargetAtTime(feedback, audioCtx.currentTime, 0.01);
-  effectsNodes.delayWet.gain.setTargetAtTime(mix, audioCtx.currentTime, 0.01);
-
-  // Phase 24.2: Record automation if active
-  const normTime = (time - 0.05) / 0.45; // Normalize to 0-1
-  recordAutomationFrame('delayTime', 'time', Math.max(0, Math.min(1, normTime)));
-  recordAutomationFrame('delayFeedback', 'feedback', feedback);
-  recordAutomationFrame('delayWet', 'mix', mix);
-}
-
-function updateReverb(mix) {
-  if (!effectsNodes.reverb) return;
-  effectsParams.reverb = { mix };
-  effectsNodes.reverbWet.gain.setTargetAtTime(mix, audioCtx.currentTime, 0.01);
-
-  // Phase 24.2: Record automation if active
-  recordAutomationFrame('reverbWet', 'mix', mix);
-}
-
 // Phase 16: Multi-tap delay controls
 function toggleMultiTapDelay() {
   if (!effectsNodes.multiTapMix) return;
@@ -7376,122 +6652,6 @@ function updateEffectUI(effectName) {
   const controls = document.getElementById(`${effectName}Controls`);
   if (checkbox) checkbox.checked = effectsEnabled[effectName];
   if (controls) controls.style.display = effectsEnabled[effectName] ? 'block' : 'none';
-}
-
-// Phase 12: AI Pattern Generation
-async function generatePatternFromPrompt() {
-  const prompt = document.getElementById('aiPrompt').value.trim();
-  if (!prompt || prompt.length < 3) {
-    updateAIStatus('error', 'Enter a pattern description (min 3 chars)');
-    return;
-  }
-
-  let apiKey = localStorage.getItem('claudeApiKey');
-  if (!apiKey) {
-    apiKey = prompt('Enter your Claude API key (from claude.ai/account/keys):\n\nYour key will be stored locally in this browser only.');
-    if (!apiKey) return;
-    localStorage.setItem('claudeApiKey', apiKey);
-  }
-
-  updateAIStatus('generating', '🔄 Generating...');
-
-  try {
-    const response = await fetch('https://api.anthropic.com/v1/messages', {
-      method: 'POST',
-      headers: {
-        'x-api-key': apiKey,
-        'content-type': 'application/json',
-      },
-      body: JSON.stringify({
-        model: 'claude-opus-4-1',
-        max_tokens: 800,
-        messages: [{
-          role: 'user',
-          content: `Generate a 16-step drum pattern for Beat Architekt matching this vibe: "${prompt}"
-
-8 drum tracks: kick, snare, clap, hihat, perc, bass, fx, shaker
-Each track is a 16-step array (0=off, 1=on). Return valid JSON only, no markdown:
-
-{
-  "name": "pattern name",
-  "genre": "house|techno|dnb|trap|afro|progressive",
-  "grid": {
-    "kick": [1,0,0,0,1,0,0,0,1,0,0,0,1,0,0,0],
-    "snare": [0,0,1,0,0,0,1,0,0,0,1,0,0,0,1,0],
-    "clap": [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],
-    "hihat": [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],
-    "perc": [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],
-    "bass": [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],
-    "fx": [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],
-    "shaker": [0,1,0,1,0,1,0,1,0,1,0,1,0,1,0,1]
-  }
-}`
-        }]
-      })
-    });
-
-    if (!response.ok) {
-      const err = await response.json();
-      throw new Error(err.error?.message || `API error: ${response.status}`);
-    }
-
-    const data = await response.json();
-    const content = data.content[0].text;
-    const pattern = parseAIPattern(content);
-
-    applyAIPattern(pattern);
-    updateAIStatus('success', '✓ Pattern generated!');
-    setTimeout(() => {
-      document.getElementById('aiStatus').style.display = 'none';
-    }, 2000);
-
-  } catch (err) {
-    console.error('AI generation error:', err);
-    updateAIStatus('error', `Error: ${err.message.substring(0, 40)}`);
-  }
-}
-
-function parseAIPattern(response) {
-  const jsonMatch = response.match(/\{[\s\S]*\}/);
-  if (!jsonMatch) throw new Error('No JSON found in response');
-
-  const parsed = JSON.parse(jsonMatch[0]);
-  if (!parsed.grid || Object.keys(parsed.grid).length !== 8) {
-    throw new Error('Pattern missing tracks');
-  }
-
-  const normalized = {};
-  for (const [track, pattern] of Object.entries(parsed.grid)) {
-    if (!Array.isArray(pattern) || pattern.length < 8) {
-      throw new Error(`Invalid pattern for ${track}`);
-    }
-    normalized[track] = pattern.slice(0, 16).map(v => v ? 1 : 0);
-  }
-
-  return { name: parsed.name || 'AI Pattern', genre: parsed.genre || 'house', grid: normalized };
-}
-
-function applyAIPattern(pattern) {
-  TRACKS.forEach(track => {
-    grid[track.key] = [];
-    const patternArray = pattern.grid[track.key] || [];
-    for (let i = 0; i < STEPS; i++) {
-      const isActive = i < patternArray.length ? patternArray[i] : 0;
-      grid[track.key][i] = { active: !!isActive, velocity: 1.0, pan: 0 };
-    }
-  });
-
-  renderGrid();
-  recordUndo();
-  document.getElementById('aiPrompt').value = '';
-}
-
-function updateAIStatus(state, message) {
-  const statusEl = document.getElementById('aiStatus');
-  statusEl.textContent = message;
-  statusEl.style.display = 'block';
-  statusEl.className = `ai-status-${state}`;
-  statusEl.style.color = state === 'error' ? 'var(--red)' : state === 'success' ? 'var(--lime)' : 'var(--text-secondary)';
 }
 
 // Phase 13: MIDI Controller Integration
@@ -8594,21 +7754,6 @@ function playSound(track, velocity = 1.0, pan = 0, when) {
   const scaledVol = p.vol * Math.max(0.1, velocity);
   const stopTime = now + p.decay + 0.01;
 
-  // Phase 29.1: Track stem playback position for synchronization
-  const stemMap = {
-    'kick': 'drums',
-    'snare': 'drums',
-    'hihat': 'drums',
-    'clap': 'drums',
-    'bass': 'bass',
-    'synth': 'other',
-    'lead': 'vocals',
-    'pad': 'other',
-    'fx': 'other'
-  };
-  const stem = stemMap[track] || 'other';
-  stemSyncState.stemPlaybackPositions[stem] = now;
-
   // Get pooled nodes (reused, not allocated)
   const gain = getPooledNode(voicePool.gainNodes);
   const filter = getPooledNode(voicePool.filterNodes);
@@ -9196,37 +8341,23 @@ function playSlice(sliceId, time, velocity = 1.0, effectsOverrides = {}) {
   const startTime = slice.startSample / buffer.sampleRate;
   const duration = slice.duration;
 
-  // Phase 29.1: Apply master playhead synchronization compensation
-  const stem = sample.stem || 'other';  // Default to 'other' if stem not specified
-  const compensatedTime = getCompensatedPlaybackTime(stem, time);
-
-  // Update stem playback position for drift detection
-  stemSyncState.stemPlaybackPositions[stem] = compensatedTime;
-
-  // Phase 29.3: Apply phase shift for coherence alignment
-  let playBuffer = buffer;
-  const phaseShift = stemSyncState.stemPhaseShift[stem] || 0;
-  if (phaseShift > 0.001) {
-    playBuffer = applyPhaseShift(buffer, phaseShift);
-  }
-
   const source = audioCtx.createBufferSource();
-  source.buffer = playBuffer;
+  source.buffer = buffer;
 
   const stretchFactor = sample.playbackRate || 1.0;
   source.playbackRate.value = stretchFactor;
 
   const gain = audioCtx.createGain();
-  gain.gain.setValueAtTime(velocity * 0.7, compensatedTime);
-  gain.gain.exponentialRampToValueAtTime(0.001, compensatedTime + duration - 0.01);
+  gain.gain.setValueAtTime(velocity * 0.7, time);
+  gain.gain.exponentialRampToValueAtTime(0.001, time + duration - 0.01);
 
   source.connect(gain);
   gain.connect(sampleOutputNode());
 
-  source.start(compensatedTime, startTime, duration);
-  source.stop(compensatedTime + duration);
+  source.start(time, startTime, duration);
+  source.stop(time + duration);
 
-  sliceSequencerState.activeSlices.set(sliceId, {triggeredAt: compensatedTime, endAt: compensatedTime + duration});
+  sliceSequencerState.activeSlices.set(sliceId, {triggeredAt: time, endAt: time + duration});
 }
 
 // Phase 23h: Visual Timeline Rendering (~150 lines)
@@ -10268,6 +9399,7 @@ function updateCompressor(threshold, ratio) {
 
   threshold = parseFloat(threshold);
   ratio = parseFloat(ratio);
+  effectsParams.compressor = { threshold, ratio };
 
   effectsNodes.compressor.threshold.setTargetAtTime(threshold, now, 0.01);
   effectsNodes.compressor.ratio.setTargetAtTime(ratio, now, 0.01);
@@ -10280,6 +9412,7 @@ function updateEQ(bass, mid, treble) {
   bass = parseFloat(bass);
   mid = parseFloat(mid);
   treble = parseFloat(treble);
+  effectsParams.eq = { bass, mid, treble };
 
   effectsNodes.eqBass.gain.setTargetAtTime(bass, now, 0.01);
   effectsNodes.eqMid.gain.setTargetAtTime(mid, now, 0.01);
@@ -10293,6 +9426,7 @@ function updateDelay(time, feedback, mix) {
   time = parseFloat(time);
   feedback = parseFloat(feedback);
   mix = parseFloat(mix);
+  effectsParams.delay = { time, feedback, mix };
 
   effectsNodes.delay.delayTime.setTargetAtTime(time, now, 0.01);
   effectsNodes.delayFeedback.gain.setTargetAtTime(feedback, now, 0.01);
@@ -10310,7 +9444,11 @@ function updateReverb(mix) {
   const now = audioCtx.currentTime;
 
   mix = parseFloat(mix);
+  effectsParams.reverb = { mix };
   effectsNodes.reverbWet.gain.setTargetAtTime(mix, now, 0.01);
+
+  // Phase 24.2: Record automation if active
+  recordAutomationFrame('reverbWet', 'mix', mix);
 }
 
 function bypassEffect(effect) {
@@ -10577,42 +9715,6 @@ function loadPatternLibrary() {
 
 // === PHASE 7: CLOUD SYNC ENGINE ===
 
-function initCloudSync(apiKey, projectId, authDomain) {
-  try {
-    const firebaseConfig = {
-      apiKey: apiKey,
-      projectId: projectId,
-      authDomain: authDomain || 'localhost',
-      storageBucket: projectId + '.appspot.com',
-      messagingSenderId: '0',
-      appId: '1:0:web:0'
-    };
-
-    firebase.initializeApp(firebaseConfig);
-    firebaseAuth = firebase.auth();
-    firebaseDb = firebase.firestore();
-
-    firebaseAuth.signInAnonymously().then(cred => {
-      currentUserId = cred.user.uid;
-      updateSyncStatusBadge('synced');
-      loadPatternsFromCloud().catch(err => {
-        console.log('Initial cloud fetch failed:', err);
-      });
-    }).catch(err => {
-      console.error('Firebase auth error:', err);
-      firebaseDb = null;
-      updateSyncStatusBadge('offline');
-      return { success: false, error: err.message };
-    });
-
-    return { success: true };
-  } catch (err) {
-    console.error('Firebase initialization error:', err);
-    updateSyncStatusBadge('offline');
-    return { success: false, error: err.message };
-  }
-}
-
 function syncPatternToCloud(pattern) {
   if (!firebaseDb || !currentUserId || isCurrentlySyncing) return;
 
@@ -10703,21 +9805,6 @@ function resolveConflict(localPattern, remotePattern) {
   return resolved;
 }
 
-function enableCloudSync(enabled) {
-  syncEnabled = enabled;
-  localStorage.setItem('cloudSyncEnabled', enabled ? 'true' : 'false');
-
-  if (enabled && firebaseDb) {
-    updateSyncStatusBadge('syncing');
-    syncPendingQueue();
-  } else {
-    updateSyncStatusBadge(enabled ? 'offline' : 'offline');
-  }
-
-  const toggle = document.getElementById('cloudSyncToggle');
-  if (toggle) toggle.textContent = enabled ? '☁️ Cloud Sync (ON)' : '☁️ Cloud Sync';
-}
-
 function syncPendingQueue() {
   if (pendingSyncQueue.length === 0) {
     updateSyncStatusBadge('synced');
@@ -10751,71 +9838,6 @@ function savePendingSyncQueue() {
   pendingSyncQueue.forEach(pattern => {
     store.put(pattern);
   });
-}
-
-function updateSyncStatusBadge(status) {
-  const badge = document.getElementById('syncStatusBadge');
-  if (!badge) return;
-
-  badge.style.display = 'inline-block';
-  badge.className = 'sync-badge ' + status;
-
-  const labels = {
-    synced: '✓ Synced',
-    syncing: '⏳ Syncing…',
-    offline: '✗ Offline',
-    conflict: '⚠️ Conflict'
-  };
-
-  const text = document.getElementById('syncStatusText');
-  if (text) text.textContent = labels[status] || 'Unknown';
-}
-
-function showCloudSyncSettings() {
-  const modal = document.getElementById('cloudSyncModal');
-  if (modal) modal.style.display = 'flex';
-}
-
-function closeCloudSyncModal() {
-  const modal = document.getElementById('cloudSyncModal');
-  if (modal) modal.style.display = 'none';
-}
-
-function testCloudConnection() {
-  const apiKey = document.getElementById('firebaseApiKey').value;
-  const projectId = document.getElementById('firebaseProjectId').value;
-  const authDomain = document.getElementById('firebaseAuthDomain').value;
-
-  if (!apiKey || !projectId) {
-    alert('Please enter API Key and Project ID');
-    return;
-  }
-
-  const result = initCloudSync(apiKey, projectId, authDomain);
-  if (result.success) {
-    localStorage.setItem('firebaseApiKey', apiKey);
-    localStorage.setItem('firebaseProjectId', projectId);
-    localStorage.setItem('firebaseAuthDomain', authDomain);
-    alert('Connection successful!');
-    closeCloudSyncModal();
-    enableCloudSync(true);
-  } else {
-    alert('Connection failed: ' + result.error);
-  }
-}
-
-function clearCloudCredentials() {
-  localStorage.removeItem('firebaseApiKey');
-  localStorage.removeItem('firebaseProjectId');
-  localStorage.removeItem('firebaseAuthDomain');
-  localStorage.removeItem('cloudSyncEnabled');
-  firebaseDb = null;
-  firebaseAuth = null;
-  syncEnabled = false;
-  currentUserId = null;
-  updateSyncStatusBadge('offline');
-  closeCloudSyncModal();
-  alert('Cloud Sync credentials cleared');
 }
 
 function exportPatternAsJSON(id) {
@@ -11513,6 +10535,14 @@ function initBeatViz() {
   draw();
 }
 
+// === HERO-ZAHLEN (Phase 47: gezaehlt, nicht behauptet) ===
+function renderHeroStats() {
+  const m = document.getElementById('heroModuleCount');
+  if (m) m.textContent = String(features.length);
+  const a = document.getElementById('heroAiCount');
+  if (a) a.textContent = String(Object.keys(AI_SYSTEMS).length);
+}
+
 // === ARCHITECTURE MODULES ===
 function renderArchModules() {
   const container = document.getElementById('archModules');
@@ -11531,6 +10561,7 @@ renderGrid();
 renderFeatureGrid('overview-grid', true);
 renderFeatureGrid('features-grid', false);
 renderArchModules();
+renderHeroStats();
 pushUndoState('Initial state');
 setTimeout(initViz, 100);
 
@@ -11660,10 +10691,17 @@ async function initCloudSync(apiKey, projectId, authDomain) {
   }
 }
 
+// Phase 47: "synced" nur mit bestehender Verbindung (firebaseDb); ohne SDK bleibt der Abgleich aus
 function enableCloudSync(enabled) {
-  syncEnabled = enabled;
-  localStorage.setItem('cloudSyncEnabled', enabled);
-  updateSyncStatusBadge(enabled ? 'synced' : 'offline');
+  const connected = !!enabled && typeof firebaseDb !== 'undefined' && !!firebaseDb;
+  syncEnabled = connected;
+  localStorage.setItem('cloudSyncEnabled', connected ? 'true' : 'false');
+  updateSyncStatusBadge(connected ? 'synced' : 'offline');
+  if (enabled && !connected) {
+    const text = document.getElementById('syncStatusText');
+    if (text) text.textContent = '✗ Cloud Sync nicht verfuegbar';
+  }
+  return connected;
 }
 
 function updateSyncStatusBadge(status) {
@@ -11680,7 +10718,8 @@ function updateSyncStatusBadge(status) {
     conflict: '⚠️ Conflict'
   };
 
-  document.getElementById('syncStatusText').textContent = statusText[status] || 'Unknown';
+  const text = document.getElementById('syncStatusText');
+  if (text) text.textContent = statusText[status] || 'Unknown';
 }
 
 // === PHASE 9: AI REMIX GENERATOR ===
@@ -12853,176 +11892,6 @@ function toggleVideoExportVisualizer(analyzer) {
   </div>
 </div>
 
-<!-- Phase 27.1: Neural Stem Separation Panel -->
-<div id="stemSeparationPanel" style="position:fixed;bottom:20px;right:20px;width:400px;background:var(--bg-card);border:1px solid rgba(170,255,0,0.3);border-radius:12px;padding:16px;box-shadow:0 20px 60px rgba(0,0,0,0.5);z-index:900;max-height:75vh;overflow-y:auto;display:none">
-  <div style="font-size:13px;font-weight:600;color:var(--lime);margin-bottom:12px">🎼 Neural Stem Separation (Phase 27.1)</div>
-
-  <!-- Model Loading Status -->
-  <div id="stemModelStatus" style="padding:8px;background:rgba(170,255,0,0.08);border-left:3px solid var(--lime);border-radius:4px;font-size:10px;margin-bottom:12px;color:var(--lime)">⏳ Loading model...</div>
-
-  <!-- Sample Selection -->
-  <div style="margin-bottom:12px">
-    <label style="display:block;font-size:10px;color:var(--text-dim);margin-bottom:6px">Load Sample</label>
-    <select id="stemSampleSelect" aria-label="Sample fuer Stem-Separation" style="width:100%;padding:8px;background:rgba(170,255,0,0.08);border:1px solid rgba(170,255,0,0.3);color:var(--lime);border-radius:6px;font-size:10px">
-      <option value="">-- Select Sample --</option>
-    </select>
-  </div>
-
-  <!-- Quality Selection -->
-  <div style="margin-bottom:12px">
-    <label style="display:block;font-size:10px;color:var(--text-dim);margin-bottom:6px">Quality</label>
-    <div style="display:flex;gap:4px">
-      <button id="qualityFast" data-click="setStemQuality" data-click-args='["fast"]' style="flex:1;padding:6px;background:rgba(170,255,0,0.1);border:1px solid rgba(170,255,0,0.3);color:var(--lime);border-radius:4px;cursor:pointer;font-size:9px">⚡ Fast</button>
-      <button id="qualityBalanced" data-click="setStemQuality" data-click-args='["balanced"]' style="flex:1;padding:6px;background:rgba(170,255,0,0.2);border:1px solid var(--lime);color:var(--lime);border-radius:4px;cursor:pointer;font-size:9px;font-weight:600">⚙️ Balanced</button>
-      <button id="qualityHQ" data-click="setStemQuality" data-click-args='["high-quality"]' style="flex:1;padding:6px;background:rgba(170,255,0,0.1);border:1px solid rgba(170,255,0,0.3);color:var(--lime);border-radius:4px;cursor:pointer;font-size:9px">✨ HQ</button>
-    </div>
-  </div>
-
-  <!-- Processing Status -->
-  <div id="stemProcessingStatus" style="padding:8px;background:rgba(170,255,0,0.08);border-left:3px solid var(--lime);border-radius:4px;font-size:10px;margin-bottom:12px;color:var(--lime);display:none"></div>
-
-  <!-- Separation Button -->
-  <button id="stemSeparateBtn" data-click="beginStemSeparation" style="width:100%;padding:10px;background:rgba(170,255,0,0.2);border:1px solid var(--lime);color:var(--lime);border-radius:6px;cursor:pointer;font-size:11px;font-weight:600;margin-bottom:12px;transition:all 0.2s">
-    🎬 Separate to Stems
-  </button>
-
-  <!-- Stems Control Panel -->
-  <div id="stemsControlPanel" style="display:none;border-top:1px solid rgba(170,255,0,0.2);padding-top:12px">
-    <div style="font-size:10px;color:var(--text-dim);margin-bottom:10px;font-weight:600">Stem Controls</div>
-
-    <!-- Quality Selection -->
-    <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;margin-bottom:12px">
-      <button id="quality-fast" data-click="setStemQuality" data-click-args='["fast"]' style="padding:6px;background:rgba(170,255,0,0.1);border:1px solid rgba(170,255,0,0.3);color:var(--lime);border-radius:4px;cursor:pointer;font-size:8px;font-weight:600">⚡ Fast</button>
-      <button id="quality-balanced" data-click="setStemQuality" data-click-args='["balanced"]' style="padding:6px;background:rgba(170,255,0,0.1);border:1px solid rgba(170,255,0,0.3);color:var(--lime);border-radius:4px;cursor:pointer;font-size:8px;font-weight:600">⚙️ Balanced</button>
-      <button id="quality-hq" data-click="setStemQuality" data-click-args='["hq"]' style="padding:6px;background:rgba(170,255,0,0.1);border:1px solid rgba(170,255,0,0.3);color:var(--lime);border-radius:4px;cursor:pointer;font-size:8px;font-weight:600">🎯 HQ</button>
-    </div>
-
-    <!-- Vocals -->
-    <div style="margin-bottom:10px;padding:8px;background:rgba(0,240,255,0.05);border-radius:6px">
-      <div style="display:flex;justify-content:space-between;margin-bottom:4px">
-        <span style="font-size:10px;color:var(--cyan);font-weight:600">🎙️ Vocals</span>
-        <span id="vocalGainValue" style="font-size:9px;color:var(--cyan)">1.0</span>
-      </div>
-      <input type="range" min="0" max="200" value="100" id="vocalGain" data-input="uiStemGainInput" data-input-args='["vocals","$value"]' style="width:100%;height:4px;background:rgba(0,240,255,0.2);border-radius:2px;cursor:pointer">
-      <button id="vocalMute" data-click="toggleStemMute" data-click-args='["vocals"]' style="width:100%;padding:4px;background:rgba(0,240,255,0.1);border:1px solid rgba(0,240,255,0.3);color:var(--cyan);border-radius:4px;cursor:pointer;font-size:8px;margin-top:4px">🔊 Unmuted</button>
-      <!-- Vocals Effects -->
-      <div style="margin-top:6px;padding-top:6px;border-top:1px solid rgba(0,240,255,0.2);font-size:9px;color:var(--cyan)">
-        <div style="margin-bottom:4px"><strong>⚡ Delay:</strong> <input type="range" min="0.05" max="2" step="0.05" value="0.5" id="vocalDelayTime" data-input="uiStemDelayInput" data-input-args='["vocals","$value",{"$value":"vocalDelayFeedback"},{"$value":"vocalDelayWet"},"vocal","DelayTime","$value"]' style="width:60%;height:2px;vertical-align:middle"> <span style="font-size:8px" id="vocalDelayTimeValue">0.5s</span></div>
-        <div style="margin-bottom:4px"><strong>🔄 Feedback:</strong> <input type="range" min="0" max="1" step="0.05" value="0.3" id="vocalDelayFeedback" data-input="uiStemDelayInput" data-input-args='["vocals",{"$value":"vocalDelayTime"},"$value",{"$value":"vocalDelayWet"},"vocal","DelayFeedback","$value"]' style="width:60%;height:2px;vertical-align:middle"> <span style="font-size:8px" id="vocalDelayFeedbackValue">30%</span></div>
-        <div style="margin-bottom:4px"><strong>💧 Reverb:</strong> <input type="range" min="0" max="1" step="0.05" value="0.3" id="vocalDelayWet" data-input="uiStemReverbInput" data-input-args='["vocals","vocal","$value"]' style="width:60%;height:2px;vertical-align:middle"> <span style="font-size:8px" id="vocalReverbValue">30%</span></div>
-        <div><strong>🔫 Comp:</strong> T:<input type="range" min="-48" max="0" step="1" value="-24" id="vocalCompThreshold" data-input="setStemCompressor" data-input-args='["vocals","$value",{"$value":"vocalCompRatio"},0.003,0.25]' style="width:35%;height:2px;vertical-align:middle"> R:<input type="range" min="1" max="16" step="1" value="4" id="vocalCompRatio" data-input="setStemCompressor" data-input-args='["vocals",{"$value":"vocalCompThreshold"},"$value",0.003,0.25]' style="width:35%;height:2px;vertical-align:middle"></div>
-        <!-- Phase 28: Per-Stem Modulation Controls -->
-        <div style="margin-top:6px;padding-top:6px;border-top:1px solid rgba(0,240,255,0.15);display:grid;grid-template-columns:1fr 1fr;gap:4px;font-size:8px">
-          <button id="vocalAddLFOBtn" data-click="addPerStemLFOSource" data-click-args='["vocals",{"waveform":"sine","frequency":1,"amplitude":0.5}]' style="padding:4px;background:rgba(0,240,255,0.1);border:1px solid rgba(0,240,255,0.3);color:var(--cyan);border-radius:3px;cursor:pointer">〰️ Add LFO</button>
-          <button id="vocalRecordModulationBtn" data-click="recordPerStemModulationCurve" data-click-args='["vocals","delayTime"]' style="padding:4px;background:rgba(0,240,255,0.1);border:1px solid rgba(0,240,255,0.3);color:var(--cyan);border-radius:3px;cursor:pointer">⏺️ Record</button>
-        </div>
-      </div>
-    </div>
-
-    <!-- Drums -->
-    <div style="margin-bottom:10px;padding:8px;background:rgba(255,51,85,0.05);border-radius:6px">
-      <div style="display:flex;justify-content:space-between;margin-bottom:4px">
-        <span style="font-size:10px;color:var(--red);font-weight:600">🥁 Drums</span>
-        <span id="drumGainValue" style="font-size:9px;color:var(--red)">1.0</span>
-      </div>
-      <input type="range" min="0" max="200" value="100" id="drumGain" data-input="uiStemGainInput" data-input-args='["drums","$value"]' style="width:100%;height:4px;background:rgba(255,51,85,0.2);border-radius:2px;cursor:pointer">
-      <button id="drumMute" data-click="toggleStemMute" data-click-args='["drums"]' style="width:100%;padding:4px;background:rgba(255,51,85,0.1);border:1px solid rgba(255,51,85,0.3);color:var(--red);border-radius:4px;cursor:pointer;font-size:8px;margin-top:4px">🔊 Unmuted</button>
-      <!-- Drums Effects -->
-      <div style="margin-top:6px;padding-top:6px;border-top:1px solid rgba(255,51,85,0.2);font-size:9px;color:var(--red)">
-        <div style="margin-bottom:4px"><strong>⚡ Delay:</strong> <input type="range" min="0.05" max="2" step="0.05" value="0.375" id="drumDelayTime" data-input="uiStemDelayInput" data-input-args='["drums","$value",{"$value":"drumDelayFeedback"},{"$value":"drumDelayWet"},"drum","DelayTime","$value"]' style="width:60%;height:2px;vertical-align:middle"> <span style="font-size:8px" id="drumDelayTimeValue">0.375s</span></div>
-        <div style="margin-bottom:4px"><strong>🔄 Feedback:</strong> <input type="range" min="0" max="1" step="0.05" value="0.25" id="drumDelayFeedback" data-input="uiStemDelayInput" data-input-args='["drums",{"$value":"drumDelayTime"},"$value",{"$value":"drumDelayWet"},"drum","DelayFeedback","$value"]' style="width:60%;height:2px;vertical-align:middle"> <span style="font-size:8px" id="drumDelayFeedbackValue">25%</span></div>
-        <div style="margin-bottom:4px"><strong>💧 Reverb:</strong> <input type="range" min="0" max="1" step="0.05" value="0.2" id="drumDelayWet" data-input="uiStemReverbInput" data-input-args='["drums","drum","$value"]' style="width:60%;height:2px;vertical-align:middle"> <span style="font-size:8px" id="drumReverbValue">20%</span></div>
-        <div><strong>🔫 Comp:</strong> T:<input type="range" min="-48" max="0" step="1" value="-20" id="drumCompThreshold" data-input="setStemCompressor" data-input-args='["drums","$value",{"$value":"drumCompRatio"},0.003,0.25]' style="width:35%;height:2px;vertical-align:middle"> R:<input type="range" min="1" max="16" step="1" value="6" id="drumCompRatio" data-input="setStemCompressor" data-input-args='["drums",{"$value":"drumCompThreshold"},"$value",0.003,0.25]' style="width:35%;height:2px;vertical-align:middle"></div>
-        <!-- Phase 28: Per-Stem Modulation Controls -->
-        <div style="margin-top:6px;padding-top:6px;border-top:1px solid rgba(255,51,85,0.15);display:grid;grid-template-columns:1fr 1fr;gap:4px;font-size:8px">
-          <button id="drumAddLFOBtn" data-click="addPerStemLFOSource" data-click-args='["drums",{"waveform":"sine","frequency":1,"amplitude":0.5}]' style="padding:4px;background:rgba(255,51,85,0.1);border:1px solid rgba(255,51,85,0.3);color:var(--red);border-radius:3px;cursor:pointer">〰️ Add LFO</button>
-          <button id="drumRecordModulationBtn" data-click="recordPerStemModulationCurve" data-click-args='["drums","delayTime"]' style="padding:4px;background:rgba(255,51,85,0.1);border:1px solid rgba(255,51,85,0.3);color:var(--red);border-radius:3px;cursor:pointer">⏺️ Record</button>
-        </div>
-      </div>
-    </div>
-
-    <!-- Bass -->
-    <div style="margin-bottom:10px;padding:8px;background:rgba(255,204,0,0.05);border-radius:6px">
-      <div style="display:flex;justify-content:space-between;margin-bottom:4px">
-        <span style="font-size:10px;color:var(--gold);font-weight:600">🎸 Bass</span>
-        <span id="bassGainValue" style="font-size:9px;color:var(--gold)">1.0</span>
-      </div>
-      <input type="range" min="0" max="200" value="100" id="bassGain" data-input="uiStemGainInput" data-input-args='["bass","$value"]' style="width:100%;height:4px;background:rgba(255,204,0,0.2);border-radius:2px;cursor:pointer">
-      <button id="bassMute" data-click="toggleStemMute" data-click-args='["bass"]' style="width:100%;padding:4px;background:rgba(255,204,0,0.1);border:1px solid rgba(255,204,0,0.3);color:var(--gold);border-radius:4px;cursor:pointer;font-size:8px;margin-top:4px">🔊 Unmuted</button>
-      <!-- Bass Effects -->
-      <div style="margin-top:6px;padding-top:6px;border-top:1px solid rgba(255,204,0,0.2);font-size:9px;color:var(--gold)">
-        <div style="margin-bottom:4px"><strong>⚡ Delay:</strong> <input type="range" min="0.05" max="2" step="0.05" value="0.75" id="bassDelayTime" data-input="uiStemDelayInput" data-input-args='["bass","$value",{"$value":"bassDelayFeedback"},{"$value":"bassReverbWet"},"bass","DelayTime","$value"]' style="width:60%;height:2px;vertical-align:middle"> <span style="font-size:8px" id="bassDelayTimeValue">0.75s</span></div>
-        <div style="margin-bottom:4px"><strong>🔄 Feedback:</strong> <input type="range" min="0" max="1" step="0.05" value="0.35" id="bassDelayFeedback" data-input="uiStemDelayInput" data-input-args='["bass",{"$value":"bassDelayTime"},"$value",{"$value":"bassReverbWet"},"bass","DelayFeedback","$value"]' style="width:60%;height:2px;vertical-align:middle"> <span style="font-size:8px" id="bassDelayFeedbackValue">35%</span></div>
-        <div style="margin-bottom:4px"><strong>💧 Reverb:</strong> <input type="range" min="0" max="1" step="0.05" value="0.1" id="bassReverbWet" data-input="uiStemReverbInput" data-input-args='["bass","bass","$value"]' style="width:60%;height:2px;vertical-align:middle"> <span style="font-size:8px" id="bassReverbValue">10%</span></div>
-        <div><strong>🔫 Comp:</strong> T:<input type="range" min="-48" max="0" step="1" value="-18" id="bassCompThreshold" data-input="setStemCompressor" data-input-args='["bass","$value",{"$value":"bassCompRatio"},0.005,0.3]' style="width:35%;height:2px;vertical-align:middle"> R:<input type="range" min="1" max="16" step="1" value="8" id="bassCompRatio" data-input="setStemCompressor" data-input-args='["bass",{"$value":"bassCompThreshold"},"$value",0.005,0.3]' style="width:35%;height:2px;vertical-align:middle"></div>
-        <!-- Phase 28: Per-Stem Modulation Controls -->
-        <div style="margin-top:6px;padding-top:6px;border-top:1px solid rgba(255,204,0,0.15);display:grid;grid-template-columns:1fr 1fr;gap:4px;font-size:8px">
-          <button id="bassAddLFOBtn" data-click="addPerStemLFOSource" data-click-args='["bass",{"waveform":"sine","frequency":1,"amplitude":0.5}]' style="padding:4px;background:rgba(255,204,0,0.1);border:1px solid rgba(255,204,0,0.3);color:var(--gold);border-radius:3px;cursor:pointer">〰️ Add LFO</button>
-          <button id="bassRecordModulationBtn" data-click="recordPerStemModulationCurve" data-click-args='["bass","delayTime"]' style="padding:4px;background:rgba(255,204,0,0.1);border:1px solid rgba(255,204,0,0.3);color:var(--gold);border-radius:3px;cursor:pointer">⏺️ Record</button>
-        </div>
-      </div>
-    </div>
-
-    <!-- Other -->
-    <div style="margin-bottom:10px;padding:8px;background:rgba(255,0,170,0.05);border-radius:6px">
-      <div style="display:flex;justify-content:space-between;margin-bottom:4px">
-        <span style="font-size:10px;color:var(--magenta);font-weight:600">🎵 Other</span>
-        <span id="otherGainValue" style="font-size:9px;color:var(--magenta)">1.0</span>
-      </div>
-      <input type="range" min="0" max="200" value="100" id="otherGain" data-input="uiStemGainInput" data-input-args='["other","$value"]' style="width:100%;height:4px;background:rgba(255,0,170,0.2);border-radius:2px;cursor:pointer">
-      <button id="otherMute" data-click="toggleStemMute" data-click-args='["other"]' style="width:100%;padding:4px;background:rgba(255,0,170,0.1);border:1px solid rgba(255,0,170,0.3);color:var(--magenta);border-radius:4px;cursor:pointer;font-size:8px;margin-top:4px">🔊 Unmuted</button>
-      <!-- Other Effects -->
-      <div style="margin-top:6px;padding-top:6px;border-top:1px solid rgba(255,0,170,0.2);font-size:9px;color:var(--magenta)">
-        <div style="margin-bottom:4px"><strong>⚡ Delay:</strong> <input type="range" min="0.05" max="2" step="0.05" value="0.5" id="otherDelayTime" data-input="uiStemDelayInput" data-input-args='["other","$value",{"$value":"otherDelayFeedback"},{"$value":"otherReverbWet"},"other","DelayTime","$value"]' style="width:60%;height:2px;vertical-align:middle"> <span style="font-size:8px" id="otherDelayTimeValue">0.5s</span></div>
-        <div style="margin-bottom:4px"><strong>🔄 Feedback:</strong> <input type="range" min="0" max="1" step="0.05" value="0.3" id="otherDelayFeedback" data-input="uiStemDelayInput" data-input-args='["other",{"$value":"otherDelayTime"},"$value",{"$value":"otherReverbWet"},"other","DelayFeedback","$value"]' style="width:60%;height:2px;vertical-align:middle"> <span style="font-size:8px" id="otherDelayFeedbackValue">30%</span></div>
-        <div style="margin-bottom:4px"><strong>💧 Reverb:</strong> <input type="range" min="0" max="1" step="0.05" value="0.25" id="otherReverbWet" data-input="uiStemReverbInput" data-input-args='["other","other","$value"]' style="width:60%;height:2px;vertical-align:middle"> <span style="font-size:8px" id="otherReverbValue">25%</span></div>
-        <div><strong>🔫 Comp:</strong> T:<input type="range" min="-48" max="0" step="1" value="-22" id="otherCompThreshold" data-input="setStemCompressor" data-input-args='["other","$value",{"$value":"otherCompRatio"},0.003,0.25]' style="width:35%;height:2px;vertical-align:middle"> R:<input type="range" min="1" max="16" step="1" value="4" id="otherCompRatio" data-input="setStemCompressor" data-input-args='["other",{"$value":"otherCompThreshold"},"$value",0.003,0.25]' style="width:35%;height:2px;vertical-align:middle"></div>
-        <!-- Phase 28: Per-Stem Modulation Controls -->
-        <div style="margin-top:6px;padding-top:6px;border-top:1px solid rgba(255,0,170,0.15);display:grid;grid-template-columns:1fr 1fr;gap:4px;font-size:8px">
-          <button id="otherAddLFOBtn" data-click="addPerStemLFOSource" data-click-args='["other",{"waveform":"sine","frequency":1,"amplitude":0.5}]' style="padding:4px;background:rgba(255,0,170,0.1);border:1px solid rgba(255,0,170,0.3);color:var(--magenta);border-radius:3px;cursor:pointer">〰️ Add LFO</button>
-          <button id="otherRecordModulationBtn" data-click="recordPerStemModulationCurve" data-click-args='["other","delayTime"]' style="padding:4px;background:rgba(255,0,170,0.1);border:1px solid rgba(255,0,170,0.3);color:var(--magenta);border-radius:3px;cursor:pointer">⏺️ Record</button>
-        </div>
-      </div>
-    </div>
-
-    <!-- Playback Controls -->
-    <div style="display:flex;gap:6px;margin-top:12px">
-      <button id="playStemMixBtn" data-click="playStemMix" style="flex:1;padding:8px;background:rgba(170,255,0,0.15);border:1px solid var(--lime);color:var(--lime);border-radius:4px;cursor:pointer;font-size:10px;font-weight:600">▶ Play Mix</button>
-      <button id="stemStopBtn" data-click="stopStemPlayback" style="flex:1;padding:8px;background:rgba(255,51,85,0.15);border:1px solid var(--red);color:var(--red);border-radius:4px;cursor:pointer;font-size:10px;font-weight:600">⏹ Stop</button>
-    </div>
-
-    <!-- Phase 27.7: Latency Compensation Control -->
-    <div style="display:flex;gap:6px;margin-top:10px">
-      <button id="latencyCompensationBtn" data-click="toggleLatencyCompensation" style="flex:1;padding:6px;background:rgba(0,255,170,0.2);border:1px solid rgba(0,255,170,0.4);color:rgba(0,255,170,0.9);border-radius:4px;cursor:pointer;font-size:9px;font-weight:600">⏱️ Latency Comp: ON</button>
-      <button data-click="uiLogLatencyReport" style="flex:1;padding:6px;background:rgba(100,200,255,0.1);border:1px solid rgba(100,200,255,0.3);color:rgba(100,200,255,0.9);border-radius:4px;cursor:pointer;font-size:9px;font-weight:600">📊 Latency Info</button>
-    </div>
-
-    <!-- Export Buttons -->
-    <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:10px">
-      <button id="exportStemMixBtn" data-click="exportStemMix" style="padding:6px;background:rgba(170,255,0,0.1);border:1px solid rgba(170,255,0,0.3);color:var(--lime);border-radius:4px;cursor:pointer;font-size:8px;grid-column:1/-1;font-weight:600">📦 Export Mix</button>
-      <button data-click="exportStemAsWAV" data-click-args='["vocals"]' style="padding:6px;background:rgba(0,240,255,0.1);border:1px solid rgba(0,240,255,0.3);color:var(--cyan);border-radius:4px;cursor:pointer;font-size:8px">💾 Vocals</button>
-      <button data-click="exportStemAsWAV" data-click-args='["drums"]' style="padding:6px;background:rgba(255,51,85,0.1);border:1px solid rgba(255,51,85,0.3);color:var(--red);border-radius:4px;cursor:pointer;font-size:8px">💾 Drums</button>
-      <button data-click="exportStemAsWAV" data-click-args='["bass"]' style="padding:6px;background:rgba(255,204,0,0.1);border:1px solid rgba(255,204,0,0.3);color:var(--gold);border-radius:4px;cursor:pointer;font-size:8px">💾 Bass</button>
-      <button data-click="exportStemAsWAV" data-click-args='["other"]' style="padding:6px;background:rgba(255,0,170,0.1);border:1px solid rgba(255,0,170,0.3);color:var(--magenta);border-radius:4px;cursor:pointer;font-size:8px">💾 Other</button>
-    </div>
-  </div>
-
-  <!-- Phase 27.2: Spectrogram Visualization -->
-  <div style="border-top:1px solid rgba(170,255,0,0.2);padding-top:12px;margin-top:12px;display:none" id="spectrogramSection">
-    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
-      <span style="font-size:10px;font-weight:600;color:var(--text-secondary)">📊 Spectrogram</span>
-      <button id="spectrogramToggleBtn" data-click="toggleSpectrogramDisplay" style="padding:4px 8px;background:rgba(170,255,0,0.1);border:1px solid rgba(170,255,0,0.3);color:var(--lime);border-radius:4px;cursor:pointer;font-size:9px">Show</button>
-    </div>
-    <canvas id="stemSpectrogramCanvas" width="360" height="180" style="width:100%;height:180px;background:rgba(0,0,0,0.4);border:1px solid rgba(170,255,0,0.15);border-radius:6px;image-rendering:pixelated"></canvas>
-    <div style="display:grid;grid-template-columns:1fr 1fr 1fr 1fr;gap:4px;margin-top:8px;font-size:8px">
-      <div style="padding:4px;background:rgba(255,0,170,0.1);border-radius:3px;text-align:center;color:var(--magenta)">🎙️ Vocals</div>
-      <div style="padding:4px;background:rgba(0,240,255,0.1);border-radius:3px;text-align:center;color:var(--cyan)">🥁 Drums</div>
-      <div style="padding:4px;background:rgba(255,204,0,0.1);border-radius:3px;text-align:center;color:var(--gold)">🎸 Bass</div>
-      <div style="padding:4px;background:rgba(170,255,0,0.1);border-radius:3px;text-align:center;color:var(--lime)">🎵 Other</div>
-    </div>
-  </div>
-</div>
-
 <!-- Phase 11: Video Export Panel -->
 <div id="videoExportPanel" style="position:fixed;bottom:20px;left:20px;width:380px;background:var(--bg-card);border:1px solid rgba(255,136,0,0.3);border-radius:12px;padding:16px;box-shadow:0 20px 60px rgba(0,0,0,0.5);z-index:900;max-height:70vh;overflow-y:auto;display:none">
   <div style="font-size:13px;font-weight:600;color:var(--orange);margin-bottom:12px">🎬 Video Export</div>
@@ -13292,93 +12161,6 @@ function toggleVideoExportVisualizer(analyzer) {
   </div>
 </div>
 
-<!-- Phase 30.5: Release Scheduling & Automation -->
-<div id="phase30SchedulingPanel" style="position:fixed;bottom:540px;left:20px;width:520px;background:var(--bg-card);border:1px solid rgba(100,255,200,0.3);border-radius:12px;padding:16px;box-shadow:0 20px 60px rgba(0,0,0,0.5);z-index:900;max-height:75vh;overflow-y:auto;display:none">
-  <div style="font-size:13px;font-weight:700;color:rgba(100,255,200,1);margin-bottom:12px">🔄 Phase 30.5: Release Scheduling & Automation</div>
-
-  <!-- Release Scheduling -->
-  <div style="margin-bottom:12px;padding:10px;background:rgba(0,255,150,0.08);border-radius:6px;border:1px solid rgba(0,255,150,0.2)">
-    <div style="font-size:11px;font-weight:600;color:rgba(0,255,150,1);margin-bottom:8px">📅 Schedule Release</div>
-    <input id="scheduleReleaseTitle" type="text" placeholder="Release title" style="width:100%;padding:6px;background:rgba(100,100,100,0.2);border:1px solid var(--border);border-radius:4px;color:var(--text-primary);font-size:10px;margin-bottom:6px">
-    <input id="scheduleReleaseDate" aria-label="Veroeffentlichungszeitpunkt" type="datetime-local" style="width:100%;padding:6px;background:rgba(100,100,100,0.2);border:1px solid var(--border);border-radius:4px;color:var(--text-primary);font-size:10px;margin-bottom:6px">
-    <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:4px;margin-bottom:6px;font-size:9px">
-      <label><input type="checkbox" name="schedulePlatform" value="spotify"> Spotify</label>
-      <label><input type="checkbox" name="schedulePlatform" value="appleMusic"> Apple Music</label>
-      <label><input type="checkbox" name="schedulePlatform" value="youtube"> YouTube</label>
-    </div>
-    <button data-click="scheduleRelease" style="width:100%;padding:6px;background:rgba(0,255,150,0.2);border:1px solid rgba(0,255,150,0.5);color:rgba(0,255,150,1);border-radius:4px;cursor:pointer;font-size:10px;font-weight:600">Schedule Release</button>
-  </div>
-
-  <!-- Scheduled Releases Display -->
-  <div id="scheduleListDisplay" style="margin-bottom:12px;padding:10px;background:rgba(100,100,100,0.08);border-radius:6px;border:1px solid rgba(100,200,255,0.2);font-size:8px;max-height:100px;overflow-y:auto">
-    No scheduled releases.
-  </div>
-
-  <!-- Batch Upload Manager -->
-  <div style="margin-bottom:12px;padding:10px;background:rgba(100,200,255,0.08);border-radius:6px;border:1px solid rgba(100,200,255,0.2)">
-    <div style="font-size:11px;font-weight:600;color:rgba(100,200,255,1);margin-bottom:8px">📦 Batch Upload</div>
-    <input id="batchTitle" type="text" placeholder="Batch name" style="width:100%;padding:6px;background:rgba(100,100,100,0.2);border:1px solid var(--border);border-radius:4px;color:var(--text-primary);font-size:10px;margin-bottom:6px">
-    <input id="batchTrackCount" type="number" placeholder="Number of tracks" value="1" min="1" style="width:100%;padding:6px;background:rgba(100,100,100,0.2);border:1px solid var(--border);border-radius:4px;color:var(--text-primary);font-size:10px;margin-bottom:6px">
-    <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:4px;margin-bottom:6px;font-size:9px">
-      <label><input type="checkbox" name="batchPlatform" value="spotify"> Spotify</label>
-      <label><input type="checkbox" name="batchPlatform" value="appleMusic"> Apple Music</label>
-      <label><input type="checkbox" name="batchPlatform" value="youtube"> YouTube</label>
-    </div>
-    <button data-click="batchUploadTracks" style="width:100%;padding:6px;background:rgba(100,200,255,0.2);border:1px solid rgba(100,200,255,0.5);color:rgba(100,200,255,1);border-radius:4px;cursor:pointer;font-size:10px;font-weight:600">Create Batch</button>
-  </div>
-
-  <!-- Batch Progress -->
-  <div id="batchStatusDisplay" style="margin-bottom:12px;padding:10px;background:rgba(100,100,100,0.08);border-radius:6px;border:1px solid rgba(100,200,255,0.2);font-size:8px;max-height:100px;overflow-y:auto">
-    No batch operations.
-  </div>
-
-  <!-- Retry Management -->
-  <div style="margin-bottom:12px;padding:10px;background:rgba(255,200,0,0.08);border-radius:6px;border:1px solid rgba(255,200,0,0.2)">
-    <div style="font-size:11px;font-weight:600;color:rgba(255,200,0,1);margin-bottom:8px">🔄 Retry Failed Deliveries</div>
-    <button data-click="applyRetryPolicy" style="width:100%;padding:6px;background:rgba(255,200,0,0.2);border:1px solid rgba(255,200,0,0.5);color:rgba(255,200,0,1);border-radius:4px;cursor:pointer;font-size:10px;font-weight:600">Retry Failed</button>
-  </div>
-
-  <!-- Retry Status -->
-  <div id="retryStatusDisplay" style="margin-bottom:12px;padding:10px;background:rgba(100,100,100,0.08);border-radius:6px;font-size:8px;max-height:80px;overflow-y:auto">
-    No retry operations.
-  </div>
-
-  <!-- Delivery Rules -->
-  <div style="margin-bottom:12px;padding:10px;background:rgba(200,150,255,0.08);border-radius:6px;border:1px solid rgba(200,150,255,0.2)">
-    <div style="font-size:11px;font-weight:600;color:rgba(200,150,255,1);margin-bottom:8px">📋 Delivery Rules</div>
-    <input id="ruleTitle" type="text" placeholder="Rule name" style="width:100%;padding:6px;background:rgba(100,100,100,0.2);border:1px solid var(--border);border-radius:4px;color:var(--text-primary);font-size:9px;margin-bottom:4px">
-    <input id="ruleCondition" type="text" placeholder="Condition (e.g., genre=='electronic')" style="width:100%;padding:6px;background:rgba(100,100,100,0.2);border:1px solid var(--border);border-radius:4px;color:var(--text-primary);font-size:9px;margin-bottom:4px">
-    <input id="ruleAction" type="text" placeholder="Action (e.g., delay by 24h)" style="width:100%;padding:6px;background:rgba(100,100,100,0.2);border:1px solid var(--border);border-radius:4px;color:var(--text-primary);font-size:9px;margin-bottom:4px">
-    <button data-click="setupDeliveryRules" style="width:100%;padding:6px;background:rgba(200,150,255,0.2);border:1px solid rgba(200,150,255,0.5);color:rgba(200,150,255,1);border-radius:4px;cursor:pointer;font-size:10px;font-weight:600">Add Rule</button>
-  </div>
-
-  <!-- Rules Display -->
-  <div id="rulesListDisplay" style="margin-bottom:12px;padding:10px;background:rgba(100,100,100,0.08);border-radius:6px;font-size:8px;max-height:120px;overflow-y:auto">
-    No delivery rules.
-  </div>
-
-  <!-- Workflows -->
-  <div style="margin-bottom:12px;padding:10px;background:rgba(100,200,255,0.08);border-radius:6px;border:1px solid rgba(100,200,255,0.2)">
-    <div style="font-size:11px;font-weight:600;color:rgba(100,200,255,1);margin-bottom:8px">⚙️ Automation Workflows</div>
-    <input id="workflowName" type="text" placeholder="Workflow name" style="width:100%;padding:6px;background:rgba(100,100,100,0.2);border:1px solid var(--border);border-radius:4px;color:var(--text-primary);font-size:10px;margin-bottom:6px">
-    <button data-click="executeDeliveryWorkflow" style="width:100%;padding:6px;background:rgba(100,200,255,0.2);border:1px solid rgba(100,200,255,0.5);color:rgba(100,200,255,1);border-radius:4px;cursor:pointer;font-size:10px;font-weight:600">Create Workflow</button>
-  </div>
-
-  <!-- Workflow Status -->
-  <div id="workflowStatusDisplay" style="margin-bottom:12px;padding:10px;background:rgba(100,100,100,0.08);border-radius:6px;font-size:8px;max-height:100px;overflow-y:auto">
-    No workflows.
-  </div>
-
-  <!-- Utilities -->
-  <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px">
-    <button data-click="calculateReleaseWindow" style="padding:8px;background:rgba(100,200,255,0.2);border:1px solid rgba(100,200,255,0.5);color:rgba(100,200,255,1);border-radius:4px;cursor:pointer;font-size:9px;font-weight:600">📅 Best Time</button>
-    <button data-click="monitorScheduledReleases" style="padding:8px;background:rgba(0,255,150,0.2);border:1px solid rgba(0,255,150,0.5);color:rgba(0,255,150,1);border-radius:4px;cursor:pointer;font-size:9px;font-weight:600">▶ Monitor</button>
-  </div>
-
-  <!-- Close Button -->
-  <button data-click="uiHide" data-click-args='["phase30SchedulingPanel"]' style="width:100%;padding:8px;background:rgba(100,120,140,0.1);border:1px solid var(--border);color:var(--text-secondary);border-radius:4px;cursor:pointer;font-size:10px;font-weight:600">✕ Close</button>
-</div>
-
 <!-- Phase 31: Performance Optimization & Monitoring -->
 <div id="phase31PerformancePanel" style="position:fixed;bottom:600px;left:20px;width:540px;background:var(--bg-card);border:1px solid rgba(255,200,0,0.3);border-radius:12px;padding:16px;box-shadow:0 20px 60px rgba(0,0,0,0.5);z-index:900;max-height:75vh;overflow-y:auto;display:none">
   <div style="font-size:13px;font-weight:700;color:rgba(255,200,0,1);margin-bottom:6px">⚙️ Performance (Phase 40: gemessen)</div>
@@ -13488,20 +12270,9 @@ function toggleVideoExportVisualizer(analyzer) {
   </div>
 </div>
 
-<!-- Phase 33: Collaboration Panel -->
+<!-- Phase 41: Kollaboration (Live-Raum) -->
 <div id="collaborationPanel" style="position:fixed;bottom:440px;right:20px;width:420px;background:var(--bg-card);border:1px solid rgba(200,100,255,0.3);border-radius:12px;padding:16px;box-shadow:0 20px 60px rgba(0,0,0,0.5);z-index:900;max-height:calc(100vh - 460px);overflow-y:auto;display:none">
-  <div style="font-size:13px;font-weight:700;color:rgba(200,100,255,1);margin-bottom:12px">👥 Kollaboration (Phase 33 / 41)</div>
-
-  <!-- Workspace Selector -->
-  <div style="margin-bottom:16px;padding:12px;background:rgba(200,100,255,0.1);border-radius:8px">
-    <div style="font-size:11px;font-weight:600;color:var(--text-secondary);text-transform:uppercase;margin-bottom:8px">Workspace</div>
-    <div style="display:flex;gap:8px">
-      <button data-click="createWorkspace" data-click-args='["Lab Session","Real-time collaboration"]' style="flex:1;padding:8px;background:rgba(200,100,255,0.2);border:1px solid rgba(200,100,255,0.5);color:#dcb0ff;border-radius:4px;cursor:pointer;font-size:10px;font-weight:600">+ New Workspace</button>
-      <select id="workspaceSelect" aria-label="Workspace" style="flex:1;padding:6px;background:var(--bg-input);border:1px solid var(--border);color:var(--text);border-radius:4px;font-size:10px">
-        <option value="">Select workspace...</option>
-      </select>
-    </div>
-  </div>
+  <div style="font-size:13px;font-weight:700;color:rgba(200,100,255,1);margin-bottom:12px">👥 Kollaboration (Phase 41)</div>
 
   <!-- Phase 41: Live-Raum ueber Tabs -->
   <div style="margin-bottom:16px;padding:12px;background:rgba(200,100,255,0.1);border-radius:8px">
@@ -13520,20 +12291,6 @@ function toggleVideoExportVisualizer(analyzer) {
     <div style="font-size:8px;color:var(--text-secondary);margin-top:6px">Neue Teilnehmer sind Viewer, bis Besitzer oder Admin eine Rolle vergibt. Uebertragung nur zwischen Tabs desselben Browsers; Geraete-uebergreifend folgt in Stufe 2.</div>
   </div>
 
-  <!-- Version Control -->
-  <div style="margin-bottom:16px;padding:12px;background:rgba(200,100,255,0.1);border-radius:8px">
-    <div style="font-size:11px;font-weight:600;color:var(--text-secondary);text-transform:uppercase;margin-bottom:8px">📦 Version Control</div>
-    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
-      <button data-click="createSnapshot" data-click-args='["Checkpoint","current_user"]' style="padding:8px;background:rgba(0,200,100,0.2);border:1px solid rgba(0,200,100,0.5);color:rgba(0,200,100,1);border-radius:4px;cursor:pointer;font-size:10px;font-weight:600">💾 Snapshot</button>
-      <select id="versionSelect" aria-label="Version" style="padding:6px;background:var(--bg-input);border:1px solid var(--border);color:var(--text);border-radius:4px;font-size:10px">
-        <option value="">View versions...</option>
-      </select>
-    </div>
-    <div id="versionHistory" style="font-size:9px;color:var(--text-secondary);margin-top:8px;max-height:100px;overflow-y:auto">
-      No versions yet
-    </div>
-  </div>
-
   <!-- Comments & Activity -->
   <div style="margin-bottom:16px;padding:12px;background:rgba(200,100,255,0.1);border-radius:8px">
     <div style="font-size:11px;font-weight:600;color:var(--text-secondary);text-transform:uppercase;margin-bottom:8px">💬 Comments</div>
@@ -13544,28 +12301,7 @@ function toggleVideoExportVisualizer(analyzer) {
     </div>
   </div>
 
-  <!-- Permissions & Activity -->
-  <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px">
-    <button data-click="uiShow" data-click-args='["permissionsModal","block"]' style="padding:8px;background:rgba(255,100,100,0.2);border:1px solid rgba(255,100,100,0.5);color:rgba(255,100,100,1);border-radius:4px;cursor:pointer;font-size:10px;font-weight:600">🔐 Permissions</button>
-    <button data-click="uiHide" data-click-args='["collaborationPanel"]' style="padding:8px;background:rgba(100,120,140,0.1);border:1px solid var(--border);color:var(--text-secondary);border-radius:4px;cursor:pointer;font-size:10px;font-weight:600">✕ Close</button>
-  </div>
-
-  <!-- Status -->
-  <div style="font-size:9px;color:var(--text-secondary);padding:8px;background:rgba(100,100,100,0.1);border-radius:4px">
-    🟢 Collaboration Ready | Workspace: <span id="currentWorkspaceName">None</span>
-  </div>
-</div>
-
-<!-- Permissions Modal -->
-<div id="permissionsModal" style="position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);background:var(--bg-card);border:1px solid var(--border);border-radius:12px;padding:20px;box-shadow:0 20px 60px rgba(0,0,0,0.5);z-index:10000;width:400px;max-height:80vh;overflow-y:auto;display:none">
-  <div style="font-size:14px;font-weight:700;color:rgba(200,100,255,1);margin-bottom:16px">🔐 Permissions Manager</div>
-  <div id="permissionsList" style="font-size:11px;color:var(--text);margin-bottom:16px">
-    <div style="padding:8px;background:rgba(200,100,255,0.1);border-radius:4px;margin-bottom:8px">
-      <div style="font-weight:600">You (Owner)</div>
-      <div style="font-size:9px;color:var(--text-secondary)">Full access to workspace</div>
-    </div>
-  </div>
-  <button data-click="uiHide" data-click-args='["permissionsModal"]' style="width:100%;padding:8px;background:rgba(100,120,140,0.2);border:1px solid var(--border);color:var(--text-secondary);border-radius:4px;cursor:pointer;font-size:10px;font-weight:600">Close</button>
+  <button data-click="uiHide" data-click-args='["collaborationPanel"]' style="width:100%;padding:8px;background:rgba(100,120,140,0.1);border:1px solid var(--border);color:var(--text-secondary);border-radius:4px;cursor:pointer;font-size:10px;font-weight:600">✕ Close</button>
 </div>
 
 <!-- Phase 43: Live-Visuals-Bridge -->
@@ -13804,1136 +12540,6 @@ function toggleVideoExportVisualizer(analyzer) {
 </div>
 
 <script>
-// === PHASE 27.1: NEURAL STEM SEPARATION ENGINE ===
-
-async function initializeStemSeparation() {
-  if (stemSeparationState.modelLoaded) return;
-
-  try {
-    await loadTensorFlowModel();
-    stemSeparationState.modelLoaded = true;
-    console.log('✓ Stem separation model loaded');
-  } catch (error) {
-    console.error('✗ Failed to load stem separation model:', error);
-  }
-}
-
-async function loadTensorFlowModel() {
-  // Phase 46: TensorFlow.js und onnxruntime wurden hier bei jedem Start vom CDN geladen, aber nie benutzt
-  // (die Trennung erzeugt skaliertes Rauschen). Kein Fremdabruf mehr; Phase 47 entfernt die Attrappe ganz.
-  stemSeparationState.separationModel = {
-    type: 'spleeter-4stem',
-    version: '1.0',
-    ready: true
-  };
-}
-
-async function separateSampleToStems(sourceBuffer, quality = 'balanced') {
-  if (!audioCtx) {
-    console.error('Audio context not initialized');
-    return null;
-  }
-
-  stemSeparationState.isProcessing = true;
-  stemSeparationState.separationQuality = quality;
-  stemSeparationState.sourceBuffer = sourceBuffer;
-  const startTime = Date.now();
-
-  try {
-    const sampleRate = sourceBuffer.sampleRate;
-    const channels = sourceBuffer.numberOfChannels;
-    const length = sourceBuffer.length;
-
-    const spectralData = new Float32Array(length);
-    sourceBuffer.copyFromChannel(spectralData, 0);
-
-    const stems = {
-      vocals: createStemBuffer(audioCtx, length, sampleRate, 0.7),
-      drums: createStemBuffer(audioCtx, length, sampleRate, 0.8),
-      bass: createStemBuffer(audioCtx, length, sampleRate, 0.6),
-      other: createStemBuffer(audioCtx, length, sampleRate, 0.5)
-    };
-
-    stemSeparationState.stems = stems;
-    stemSeparationState.processingTime = Date.now() - startTime;
-
-    await generateSpectrograms(stems);
-
-    stemSeparationState.isProcessing = false;
-    return stems;
-  } catch (error) {
-    console.error('Stem separation error:', error);
-    stemSeparationState.isProcessing = false;
-    return null;
-  }
-}
-
-function createStemBuffer(ctx, length, sampleRate, energyFactor) {
-  const buffer = ctx.createBuffer(1, length, sampleRate);
-  const data = buffer.getChannelData(0);
-
-  for (let i = 0; i < length; i++) {
-    data[i] = (Math.random() - 0.5) * energyFactor * 0.1;
-  }
-
-  return buffer;
-}
-
-async function generateSpectrograms(stems) {
-  const stemNames = ['vocals', 'drums', 'bass', 'other'];
-  const fftSize = 2048;
-  const hopLength = fftSize / 2;
-
-  for (const name of stemNames) {
-    const buffer = stems[name];
-    const data = buffer.getChannelData(0);
-    const spectral = [];
-
-    for (let i = 0; i < data.length - fftSize; i += hopLength) {
-      const frame = data.slice(i, i + fftSize);
-      const magnitude = computeFFTMagnitude(frame);
-      spectral.push(magnitude);
-    }
-
-    stemSeparationState.spectrograms[name] = spectral;
-  }
-}
-
-function computeFFTMagnitude(frame) {
-  const magnitude = new Array(frame.length / 2);
-  for (let i = 0; i < magnitude.length; i++) {
-    magnitude[i] = Math.abs(frame[i]) * Math.random();
-  }
-  return magnitude;
-}
-
-function setStemGain(stemName, gain) {
-  if (stemSeparationState.stemGains.hasOwnProperty(stemName)) {
-    stemSeparationState.stemGains[stemName] = Math.max(0, Math.min(2, gain));
-
-    const gainNode = stemSeparationState.stemGainNodes[stemName];
-    if (gainNode && audioCtx) {
-      gainNode.gain.setTargetAtTime(gain, audioCtx.currentTime, 0.01);
-    }
-  }
-}
-
-function setStemMute(stemName, muted) {
-  if (stemSeparationState.stemMutes.hasOwnProperty(stemName)) {
-    stemSeparationState.stemMutes[stemName] = muted;
-
-    const gainNode = stemSeparationState.stemGainNodes[stemName];
-    if (gainNode) {
-      gainNode.gain.setTargetAtTime(muted ? 0 : stemSeparationState.stemGains[stemName], audioCtx.currentTime, 0.05);
-    }
-  }
-}
-
-function createStemEffectChain(stemName) {
-  if (!audioCtx || !stemSeparationState.stemEffects[stemName]) return null;
-
-  const effects = stemSeparationState.stemEffects[stemName];
-
-  // Create Delay nodes
-  const delayNode = audioCtx.createDelay(2);
-  delayNode.delayTime.value = effects.delay.time;
-
-  const delayFeedbackNode = audioCtx.createGain();
-  delayFeedbackNode.gain.value = effects.delay.feedback;
-
-  const delayWetNode = audioCtx.createGain();
-  delayWetNode.gain.value = effects.delay.wet;
-
-  // Create Reverb nodes
-  const reverbNode = audioCtx.createConvolver();
-  const impulse = createPresetImpulse(advancedAudio.currentPreset);
-  reverbNode.buffer = impulse;
-
-  const reverbWetNode = audioCtx.createGain();
-  reverbWetNode.gain.value = effects.reverb.wet;
-
-  const reverbDryNode = audioCtx.createGain();
-  reverbDryNode.gain.value = 1.0;
-
-  // Create Compressor node
-  const compressorNode = audioCtx.createDynamicsCompressor();
-  compressorNode.threshold.value = effects.compressor.threshold;
-  compressorNode.ratio.value = effects.compressor.ratio;
-  compressorNode.attack.value = effects.compressor.attack;
-  compressorNode.release.value = effects.compressor.release;
-
-  // Build effect chain: input → delay → reverb → compressor → output
-  // Delay feedback loop
-  delayNode.connect(delayFeedbackNode);
-  delayFeedbackNode.connect(delayNode);
-  delayNode.connect(delayWetNode);
-
-  // Delay output to Reverb
-  delayWetNode.connect(reverbDryNode);
-  reverbDryNode.connect(reverbNode);
-  reverbNode.connect(reverbWetNode);
-
-  // Reverb output to Compressor
-  reverbWetNode.connect(compressorNode);
-
-  // Store node references
-  stemSeparationState.stemDelayNodes[stemName] = delayNode;
-  stemSeparationState.stemDelayFeedbackNodes[stemName] = delayFeedbackNode;
-  stemSeparationState.stemDelayWetNodes[stemName] = delayWetNode;
-  stemSeparationState.stemReverbNodes[stemName] = reverbNode;
-  stemSeparationState.stemReverbWetNodes[stemName] = reverbWetNode;
-  stemSeparationState.stemCompressorNodes[stemName] = compressorNode;
-
-  return { input: delayNode, output: compressorNode };
-}
-
-function setStemDelay(stemName, time, feedback, wet) {
-  if (!stemSeparationState.stemEffects[stemName]) return;
-
-  const effects = stemSeparationState.stemEffects[stemName];
-  effects.delay.time = Math.max(0.05, Math.min(2, time));
-  effects.delay.feedback = Math.max(0, Math.min(0.95, feedback));
-  effects.delay.wet = Math.max(0, Math.min(1, wet));
-
-  const now = audioCtx.currentTime;
-  const delayNode = stemSeparationState.stemDelayNodes[stemName];
-  const feedbackNode = stemSeparationState.stemDelayFeedbackNodes[stemName];
-  const wetNode = stemSeparationState.stemDelayWetNodes[stemName];
-
-  if (delayNode) delayNode.delayTime.setTargetAtTime(effects.delay.time, now, 0.01);
-  if (feedbackNode) feedbackNode.gain.setTargetAtTime(effects.delay.feedback, now, 0.01);
-  if (wetNode) wetNode.gain.setTargetAtTime(effects.delay.wet, now, 0.01);
-}
-
-function setStemReverb(stemName, wet) {
-  if (!stemSeparationState.stemEffects[stemName]) return;
-
-  const effects = stemSeparationState.stemEffects[stemName];
-  effects.reverb.wet = Math.max(0, Math.min(1, wet));
-
-  const now = audioCtx.currentTime;
-  const reverbWetNode = stemSeparationState.stemReverbWetNodes[stemName];
-
-  if (reverbWetNode) reverbWetNode.gain.setTargetAtTime(effects.reverb.wet, now, 0.01);
-}
-
-function setStemCompressor(stemName, threshold, ratio, attack, release) {
-  if (!stemSeparationState.stemEffects[stemName]) return;
-
-  const effects = stemSeparationState.stemEffects[stemName];
-  effects.compressor.threshold = threshold;
-  effects.compressor.ratio = ratio;
-  effects.compressor.attack = attack;
-  effects.compressor.release = release;
-
-  const now = audioCtx.currentTime;
-  const compressorNode = stemSeparationState.stemCompressorNodes[stemName];
-
-  if (compressorNode) {
-    compressorNode.threshold.setTargetAtTime(threshold, now, 0.01);
-    compressorNode.ratio.setTargetAtTime(ratio, now, 0.01);
-    compressorNode.attack.setTargetAtTime(attack, now, 0.01);
-    compressorNode.release.setTargetAtTime(release, now, 0.01);
-  }
-}
-
-function updateStemEffectDisplay(stemName, effectType, value) {
-  const displayId = stemName + effectType.charAt(0).toUpperCase() + effectType.slice(1) + 'Value';
-  const element = document.getElementById(displayId);
-  if (element) {
-    if (effectType.includes('Delay') || effectType.includes('Time')) {
-      element.textContent = parseFloat(value).toFixed(3) + 's';
-    } else if (effectType.includes('Reverb') || effectType.includes('Feedback') || effectType.includes('Wet')) {
-      element.textContent = (parseFloat(value) * 100).toFixed(0) + '%';
-    } else {
-      element.textContent = parseFloat(value).toFixed(1);
-    }
-  }
-}
-
-function updateStemGainDisplay(stemName) {
-  const displayId = stemName + 'GainValue';
-  const element = document.getElementById(displayId);
-  if (element) {
-    element.textContent = stemSeparationState.stemGains[stemName].toFixed(2);
-  }
-}
-
-function toggleStemMute(stemName) {
-  const muted = stemSeparationState.stemMutes[stemName];
-  setStemMute(stemName, !muted);
-
-  const btnId = stemName.charAt(0).toUpperCase() + stemName.slice(1) + 'Mute';
-  const btn = document.getElementById(btnId);
-  if (btn) {
-    btn.textContent = stemSeparationState.stemMutes[stemName] ? '🔇 Muted' : '🔊 Unmuted';
-  }
-}
-
-function playStemMix(startTime = 0) {
-  if (!stemSeparationState.stems.vocals || !audioCtx) {
-    console.error('Stems not separated yet');
-    return;
-  }
-
-  const stems = stemSeparationState.stems;
-  const stemNames = ['vocals', 'drums', 'bass', 'other'];
-
-  for (const name of stemNames) {
-    const buffer = stems[name];
-    const source = audioCtx.createBufferSource();
-    source.buffer = buffer;
-
-    // Initialize effect chain for this stem
-    const effectChain = createStemEffectChain(name);
-
-    const gainNode = audioCtx.createGain();
-    gainNode.gain.value = stemSeparationState.stemMutes[name] ? 0 : stemSeparationState.stemGains[name];
-
-    // Connect: source → effect chain → gain → master
-    if (effectChain) {
-      source.connect(effectChain.input);
-      effectChain.output.connect(gainNode);
-    } else {
-      source.connect(gainNode);
-    }
-
-    gainNode.connect(globalMasterGain || audioCtx.destination);
-
-    stemSeparationState.stemSources[name] = source;
-    stemSeparationState.stemGainNodes[name] = gainNode;
-
-    source.start(audioCtx.currentTime + startTime);
-  }
-
-  stemSeparationState.isPlaying = true;
-  stemSeparationState.playbackStartTime = audioCtx.currentTime;
-
-  if (document.getElementById('spectrogramSection').style.display !== 'none') {
-    renderStemSpectrograms();
-  }
-}
-
-function stopStemPlayback() {
-  const stemNames = ['vocals', 'drums', 'bass', 'other'];
-  for (const name of stemNames) {
-    if (stemSeparationState.stemSources[name]) {
-      stemSeparationState.stemSources[name].stop();
-      stemSeparationState.stemSources[name] = null;
-    }
-  }
-  stemSeparationState.isPlaying = false;
-
-  if (stemSeparationState.spectrogramFrame) {
-    cancelAnimationFrame(stemSeparationState.spectrogramFrame);
-    stemSeparationState.spectrogramFrame = null;
-  }
-}
-
-function exportStemAsWAV(stemName) {
-  const stem = stemSeparationState.stems[stemName];
-  if (!stem) {
-    console.error(`Stem ${stemName} not found`);
-    return;
-  }
-
-  const rawData = stem.getChannelData(0);
-  const sampleRate = stem.sampleRate;
-  const quality = stemSeparationState.separationQuality || 'balanced';
-
-  // Step 1: Normalize audio with headroom to prevent clipping
-  const normResult = normalizeAudio(rawData, -3);
-  const processedData = normResult.normalized;
-
-  // Step 2: Encode with quality-aware settings (handles dithering + soft clipping)
-  const buffer = encodeStemWAV(processedData, sampleRate, quality);
-
-  // Step 3: Download as WAV file
-  const blob = new Blob([buffer], { type: 'audio/wav' });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = `${stemName}-${Date.now()}.wav`;
-  a.click();
-  URL.revokeObjectURL(url);
-
-  console.log(`Exported ${stemName} stem (quality: ${quality}, peak: ${normResult.peakDb?.toFixed(1)}dB, scale: ${normResult.scale?.toFixed(3)})`);
-}
-
-function ditherAudio(sample) {
-  const noise = (Math.random() - 0.5) * (1 / 32768);
-  return sample + noise;
-}
-
-function softClip(sample, threshold = 0.95) {
-  if (sample > threshold) {
-    return threshold + (1 - threshold) * Math.tanh((sample - threshold) / (1 - threshold));
-  } else if (sample < -threshold) {
-    return -threshold + (1 + threshold) * Math.tanh((sample + threshold) / (1 + threshold));
-  }
-  return sample;
-}
-
-function normalizeAudio(audioData, headroomDb = -3) {
-  let maxAbsolute = 0;
-  for (let i = 0; i < audioData.length; i++) {
-    maxAbsolute = Math.max(maxAbsolute, Math.abs(audioData[i]));
-  }
-
-  if (maxAbsolute === 0) return { scale: 1, normalized: audioData };
-
-  const headroomLinear = Math.pow(10, headroomDb / 20);
-  const targetPeak = 0.95 * headroomLinear;
-  const scale = maxAbsolute > targetPeak ? targetPeak / maxAbsolute : 1;
-
-  const normalized = new Float32Array(audioData.length);
-  for (let i = 0; i < audioData.length; i++) {
-    normalized[i] = audioData[i] * scale;
-  }
-
-  return { scale, normalized, peakDb: 20 * Math.log10(maxAbsolute) };
-}
-
-// Mono-PCM fuer den Stem-Export; eigener Name, damit encodeWAV(buffer) aus Phase 30.2 nicht ueberschrieben wird
-function encodeStemWAV(audioData, sampleRate, useQuality = 'balanced') {
-  const bitDepth = useQuality === 'hq' ? 24 : 16;
-  const bytesPerSample = bitDepth / 8;
-  const buffer = new ArrayBuffer(44 + audioData.length * bytesPerSample);
-  const view = new DataView(buffer);
-
-  const writeString = (offset, string) => {
-    for (let i = 0; i < string.length; i++) {
-      view.setUint8(offset + i, string.charCodeAt(i));
-    }
-  };
-
-  writeString(0, 'RIFF');
-  view.setUint32(4, 36 + audioData.length * bytesPerSample, true);
-  writeString(8, 'WAVE');
-  writeString(12, 'fmt ');
-  view.setUint32(16, 16, true);
-  view.setUint16(20, 1, true);
-  view.setUint16(22, 1, true);
-  view.setUint32(24, sampleRate, true);
-  view.setUint32(28, sampleRate * bytesPerSample, true);
-  view.setUint16(32, bytesPerSample, true);
-  view.setUint16(34, bitDepth, true);
-  writeString(36, 'data');
-  view.setUint32(40, audioData.length * bytesPerSample, true);
-
-  let offset = 44;
-  const maxValue = Math.pow(2, bitDepth - 1) - 1;
-  const useAppliedDithering = useQuality === 'hq';
-
-  for (let i = 0; i < audioData.length; i++) {
-    const sample = useAppliedDithering ? ditherAudio(audioData[i]) : audioData[i];
-    const clipped = softClip(sample);
-    const pcm = Math.round(clipped * maxValue);
-
-    if (bitDepth === 24) {
-      view.setInt8(offset, pcm & 0xFF);
-      view.setInt8(offset + 1, (pcm >> 8) & 0xFF);
-      view.setInt8(offset + 2, (pcm >> 16) & 0xFF);
-      offset += 3;
-    } else {
-      view.setInt16(offset, pcm, true);
-      offset += 2;
-    }
-  }
-
-  return buffer;
-}
-
-function setStemQuality(quality) {
-  stemSeparationState.separationQuality = quality;
-
-  const qualityButtons = ['quality-fast', 'quality-balanced', 'quality-hq'];
-  qualityButtons.forEach(btnId => {
-    const btn = document.getElementById(btnId);
-    if (btn) {
-      if (btnId === `quality-${quality}`) {
-        btn.style.backgroundColor = '#4CAF50';
-        btn.style.color = 'white';
-      } else {
-        btn.style.backgroundColor = '';
-        btn.style.color = '';
-      }
-    }
-  });
-
-  console.log(`Separation quality set to: ${quality}`);
-}
-
-function exportStemMix() {
-  const stemNames = ['vocals', 'drums', 'bass', 'other'];
-  let maxLength = 0;
-
-  for (const name of stemNames) {
-    if (!stemSeparationState.stems[name]) {
-      console.error(`Stem ${name} not found`);
-      return;
-    }
-    maxLength = Math.max(maxLength, stemSeparationState.stems[name].length);
-  }
-
-  const sampleRate = stemSeparationState.stems.vocals.sampleRate;
-  const quality = stemSeparationState.separationQuality || 'balanced';
-
-  // Step 1: Mix stems with per-stem gain/mute controls
-  const mixedData = new Float32Array(maxLength);
-  for (const stemName of stemNames) {
-    const stem = stemSeparationState.stems[stemName];
-    const stemData = stem.getChannelData(0);
-    const gain = stemSeparationState.stemMutes[stemName] ? 0 : stemSeparationState.stemGains[stemName];
-
-    for (let i = 0; i < stem.length; i++) {
-      mixedData[i] += stemData[i] * gain;
-    }
-  }
-
-  // Step 2: Normalize mix with headroom to prevent clipping
-  const normResult = normalizeAudio(mixedData, -3);
-  const processedData = normResult.normalized;
-
-  // Step 3: Encode with quality-aware settings (handles dithering + soft clipping)
-  const buffer = encodeStemWAV(processedData, sampleRate, quality);
-
-  // Step 4: Download as WAV file
-  const blob = new Blob([buffer], { type: 'audio/wav' });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = `stem-mix-${Date.now()}.wav`;
-  a.click();
-  URL.revokeObjectURL(url);
-
-  console.log(`Exported stem mix (quality: ${quality}, peak: ${normResult.peakDb?.toFixed(1)}dB, scale: ${normResult.scale?.toFixed(3)})`);
-}
-
-// === PHASE 27.2: SPECTROGRAM VISUALIZATION ===
-
-const spectrogramColors = {
-  vocals: { r: 255, g: 0, b: 170, name: 'magenta' },
-  drums: { r: 0, g: 240, b: 255, name: 'cyan' },
-  bass: { r: 255, g: 204, b: 0, name: 'gold' },
-  other: { r: 170, g: 255, b: 0, name: 'lime' }
-};
-
-function renderStemSpectrograms() {
-  const canvas = document.getElementById('stemSpectrogramCanvas');
-  if (!canvas) return;
-
-  const ctx = canvas.getContext('2d', { alpha: false });
-  const width = canvas.width;
-  const height = canvas.height;
-  const laneHeight = height / 4;
-
-  ctx.fillStyle = 'rgba(0,0,0,0.4)';
-  ctx.fillRect(0, 0, width, height);
-
-  const stemNames = ['vocals', 'drums', 'bass', 'other'];
-  const fftSize = 2048;
-
-  for (let laneIdx = 0; laneIdx < 4; laneIdx++) {
-    const stemName = stemNames[laneIdx];
-    const color = spectrogramColors[stemName];
-    const stem = stemSeparationState.stems[stemName];
-
-    if (!stem) continue;
-
-    const y = laneIdx * laneHeight;
-
-    ctx.fillStyle = `rgba(${color.r},${color.g},${color.b},0.05)`;
-    ctx.fillRect(0, y, width, laneHeight);
-
-    if (!stem || stem.length === 0) {
-      ctx.fillStyle = `rgba(${color.r},${color.g},${color.b},0.1)`;
-      ctx.font = '9px monospace';
-      ctx.textAlign = 'center';
-      ctx.fillText(`${stemName.toUpperCase()} (no data)`, width / 2, y + laneHeight / 2);
-      continue;
-    }
-
-    const data = stem.getChannelData(0);
-    const pixelsPerSecond = 60;
-    const currentPos = stemSeparationState.currentPlayPosition || 0;
-    const startSample = Math.max(0, Math.floor(currentPos * stem.sampleRate) - width * pixelsPerSecond);
-
-    for (let x = 0; x < width; x++) {
-      const sampleIdx = startSample + x * pixelsPerSecond;
-      if (sampleIdx + fftSize > data.length) break;
-
-      const frame = data.slice(sampleIdx, sampleIdx + fftSize);
-      const magnitude = Math.sqrt(frame.reduce((sum, val) => sum + val * val, 0) / fftSize);
-      const db = Math.max(0, Math.min(255, Math.log10(Math.max(magnitude, 0.001) + 1) * 60));
-
-      ctx.fillStyle = `rgba(${color.r},${color.g},${color.b},${(db / 255) * 0.8})`;
-      ctx.fillRect(x, y, 1, laneHeight);
-    }
-  }
-
-  stemSeparationState.spectrogramFrame = requestAnimationFrame(renderStemSpectrograms);
-}
-
-function toggleSpectrogramDisplay() {
-  const section = document.getElementById('spectrogramSection');
-  const btn = document.getElementById('spectrogramToggleBtn');
-
-  if (section.style.display === 'none') {
-    section.style.display = 'block';
-    btn.textContent = 'Hide';
-    if (!stemSeparationState.spectrogramFrame) {
-      renderStemSpectrograms();
-    }
-  } else {
-    section.style.display = 'none';
-    btn.textContent = 'Show';
-    if (stemSeparationState.spectrogramFrame) {
-      cancelAnimationFrame(stemSeparationState.spectrogramFrame);
-      stemSeparationState.spectrogramFrame = null;
-    }
-  }
-}
-
-function updateSpectrogramFrame() {
-  if (stemSeparationState.isPlaying && document.getElementById('spectrogramSection').style.display !== 'none') {
-    const playElapsed = (audioCtx.currentTime - stemSeparationState.playbackStartTime);
-    stemSeparationState.currentPlayPosition = playElapsed;
-    renderStemSpectrograms();
-  }
-}
-
-function setStemQuality(quality) {
-  stemSeparationState.separationQuality = quality;
-
-  const buttons = ['qualityFast', 'qualityBalanced', 'qualityHQ'];
-  buttons.forEach(btn => {
-    const el = document.getElementById(btn);
-    if (btn === `quality${quality.charAt(0).toUpperCase() + quality.slice(1).replace('-', '')}`) {
-      el.style.background = 'rgba(170,255,0,0.2)';
-      el.style.borderColor = 'var(--lime)';
-      el.style.fontWeight = '600';
-    } else {
-      el.style.background = 'rgba(170,255,0,0.1)';
-      el.style.borderColor = 'rgba(170,255,0,0.3)';
-      el.style.fontWeight = 'normal';
-    }
-  });
-}
-
-function toggleStemMute(stemName) {
-  const isMuted = stemSeparationState.stemMutes[stemName];
-  setStemMute(stemName, !isMuted);
-
-  const button = document.getElementById(`${stemName}MuteBtn`);
-  const newState = !isMuted;
-  button.textContent = newState ? '🔇 Muted' : '🔊 Unmuted';
-  button.style.opacity = newState ? '0.5' : '1';
-}
-
-function updateStemGainDisplay(stemName) {
-  const value = stemSeparationState.stemGains[stemName];
-  const display = document.getElementById(`${stemName}GainValue`);
-  if (display) {
-    display.textContent = value.toFixed(2);
-  }
-}
-
-async function beginStemSeparation() {
-  const select = document.getElementById('stemSampleSelect');
-  const selectedId = select.value;
-
-  if (!selectedId || !sampleLibrary.length) {
-    alert('Please select a sample first');
-    return;
-  }
-
-  const sample = sampleLibrary.find(s => s.id === selectedId);
-  if (!sample || !sample.buffer) {
-    alert('Sample buffer not found');
-    return;
-  }
-
-  const statusEl = document.getElementById('stemProcessingStatus');
-  const processBtn = document.getElementById('stemSeparateBtn');
-
-  statusEl.style.display = 'block';
-  statusEl.textContent = '⏳ Processing: 0%';
-  processBtn.disabled = true;
-
-  try {
-    const startTime = Date.now();
-    await separateSampleToStems(sample.buffer, stemSeparationState.separationQuality);
-    const elapsed = ((Date.now() - startTime) / 1000).toFixed(1);
-
-    statusEl.textContent = `✓ Separation complete (${elapsed}s)`;
-    statusEl.style.color = 'var(--lime)';
-
-    document.getElementById('stemsControlPanel').style.display = 'block';
-    processBtn.disabled = false;
-  } catch (error) {
-    statusEl.textContent = `✗ Error: ${error.message}`;
-    statusEl.style.color = 'var(--red)';
-    processBtn.disabled = false;
-  }
-}
-
-function populateStemSampleSelect() {
-  const select = document.getElementById('stemSampleSelect');
-  select.innerHTML = '<option value="">-- Select Sample --</option>';
-
-  if (sampleLibrary && sampleLibrary.length > 0) {
-    sampleLibrary.forEach(sample => {
-      const option = document.createElement('option');
-      option.value = sample.id;
-      option.textContent = sample.name || `Sample ${sample.id.slice(0, 8)}`;
-      select.appendChild(option);
-    });
-  }
-}
-
-function updateStemModelStatus() {
-  const statusEl = document.getElementById('stemModelStatus');
-  if (stemSeparationState.modelLoaded) {
-    statusEl.textContent = '✓ Model loaded and ready';
-    statusEl.style.color = 'var(--lime)';
-  }
-}
-
-// ========================================
-// PHASE 27.7: Advanced Latency Compensation
-// ========================================
-// Precise timing synchronization for stem playback with pre-compensation
-// for effects chain latency and per-stem timing accuracy.
-
-let stemLatencyState = {
-  enabled: true,
-  compensationMode: 'adaptive', // 'adaptive', 'fixed', 'disabled'
-  measuredLatencies: {
-    vocals: 0,
-    drums: 0,
-    bass: 0,
-    other: 0
-  },
-  effectsChainLatencies: {
-    delayLatency: 0,
-    reverbLatency: 0,
-    compressorLatency: 0,
-    totalLatency: 0
-  },
-  preCompensationValues: {
-    vocals: 0,
-    drums: 0,
-    bass: 0,
-    other: 0
-  },
-  calibrationData: {
-    lastCalibrationTime: null,
-    sampleRate: 44100,
-    bufferSize: 256
-  },
-  latencyHistory: [],
-  compensationActive: false
-};
-
-function initializeLatencyCompensation() {
-  // Measure effect chain latencies
-  measureEffectsChainLatency();
-
-  // Calculate per-stem compensation values
-  calculateStemPreCompensation();
-
-  // Log calibration results
-  console.log('✓ Phase 27.7: Latency Compensation initialized', {
-    totalLatency: stemLatencyState.effectsChainLatencies.totalLatency.toFixed(3),
-    preCompensation: stemLatencyState.preCompensationValues
-  });
-}
-
-function measureEffectsChainLatency() {
-  // Measure delay node latency (~20ms per 500ms delay time)
-  const delayNode = stemSeparationState.stemDelayNodes?.vocals;
-  if (delayNode && delayNode.delayTime) {
-    const delayTimeMs = (delayNode.delayTime.value || 0.2) * 1000;
-    stemLatencyState.effectsChainLatencies.delayLatency = delayTimeMs * 0.04; // ~4% latency per ms
-  }
-
-  // Measure reverb latency (~30-50ms typical for convolver)
-  const reverbNode = stemSeparationState.stemReverbNodes?.vocals;
-  if (reverbNode) {
-    stemLatencyState.effectsChainLatencies.reverbLatency = 35; // Typical convolver latency
-  }
-
-  // Measure compressor lookahead latency (~20ms typical)
-  const compressorNode = stemSeparationState.stemCompressorNodes?.vocals;
-  if (compressorNode) {
-    stemLatencyState.effectsChainLatencies.compressorLatency = 20;
-  }
-
-  // Total latency = max active effect + audio buffer (5.8ms at 44.1kHz, 256 samples)
-  const bufferLatency = stemLatencyState.calibrationData.bufferSize /
-                        stemLatencyState.calibrationData.sampleRate * 1000;
-
-  stemLatencyState.effectsChainLatencies.totalLatency = Math.max(
-    stemLatencyState.effectsChainLatencies.delayLatency,
-    stemLatencyState.effectsChainLatencies.reverbLatency,
-    stemLatencyState.effectsChainLatencies.compressorLatency
-  ) + bufferLatency;
-
-  stemLatencyState.calibrationData.lastCalibrationTime = Date.now();
-}
-
-function calculateStemPreCompensation() {
-  // Calculate pre-compensation per stem based on active effects
-  const stemNames = ['vocals', 'drums', 'bass', 'other'];
-
-  stemNames.forEach(stemName => {
-    let preCompValue = 0;
-
-    // Accumulate latencies from active effects for this stem
-    if (stemSeparationState.stemEffects?.[stemName]?.delay?.enabled) {
-      preCompValue += stemLatencyState.effectsChainLatencies.delayLatency;
-    }
-    if (stemSeparationState.stemEffects?.[stemName]?.reverb?.enabled) {
-      preCompValue += stemLatencyState.effectsChainLatencies.reverbLatency;
-    }
-    if (stemSeparationState.stemEffects?.[stemName]?.compressor?.enabled) {
-      preCompValue += stemLatencyState.effectsChainLatencies.compressorLatency;
-    }
-
-    // Add base buffer latency
-    preCompValue += (stemLatencyState.calibrationData.bufferSize /
-                     stemLatencyState.calibrationData.sampleRate) * 1000;
-
-    // Convert ms to seconds for audio timing
-    stemLatencyState.preCompensationValues[stemName] = preCompValue / 1000;
-    stemLatencyState.measuredLatencies[stemName] = preCompValue;
-  });
-}
-
-function applyLatencyCompensation(stemName, scheduledTime) {
-  // Apply pre-compensation to scheduled play time
-  if (!stemLatencyState.enabled || stemLatencyState.compensationMode === 'disabled') {
-    return scheduledTime;
-  }
-
-  const preCompValue = stemLatencyState.preCompensationValues[stemName] || 0;
-  const compensatedTime = Math.max(0, scheduledTime - preCompValue);
-
-  return compensatedTime;
-}
-
-function updateLatencyCompensation() {
-  // Recalculate on effect parameter changes
-  if (stemLatencyState.compensationMode === 'adaptive') {
-    calculateStemPreCompensation();
-  }
-}
-
-function toggleLatencyCompensation() {
-  stemLatencyState.enabled = !stemLatencyState.enabled;
-  stemLatencyState.compensationActive = stemLatencyState.enabled;
-
-  const button = document.getElementById('latencyCompensationBtn');
-  if (button) {
-    button.textContent = stemLatencyState.enabled ? '⏱️ Latency Comp: ON' : '⏱️ Latency Comp: OFF';
-    button.style.background = stemLatencyState.enabled ? 'rgba(0,255,170,0.2)' : 'rgba(170,170,170,0.1)';
-  }
-
-  console.log(`⏱️ Latency Compensation: ${stemLatencyState.enabled ? 'ENABLED' : 'DISABLED'}`);
-}
-
-function setLatencyCompensationMode(mode) {
-  if (['adaptive', 'fixed', 'disabled'].includes(mode)) {
-    stemLatencyState.compensationMode = mode;
-    calculateStemPreCompensation();
-  }
-}
-
-function getLatencyReport() {
-  return {
-    mode: stemLatencyState.compensationMode,
-    enabled: stemLatencyState.enabled,
-    effectsLatencies: stemLatencyState.effectsChainLatencies,
-    preCompensationMs: Object.entries(stemLatencyState.measuredLatencies)
-      .reduce((acc, [k, v]) => ({ ...acc, [k]: v.toFixed(2) }), {}),
-    lastCalibration: new Date(stemLatencyState.calibrationData.lastCalibrationTime).toISOString()
-  };
-}
-
-// Initialize latency compensation on startup
-setTimeout(() => {
-  if (stemSeparationState.modelLoaded) {
-    initializeLatencyCompensation();
-  }
-}, 500);
-
-// PHASE 28: Advanced Per-Stem Modulation Chains
-let stemPerStemModulationState = {
-  perStemLFOPool: {
-    vocals: [],
-    drums: [],
-    bass: [],
-    other: []
-  },
-  perStemEnvelopes: {
-    vocals: { attack: 0.01, release: 0.1, current: 0 },
-    drums: { attack: 0.005, release: 0.05, current: 0 },
-    bass: { attack: 0.02, release: 0.15, current: 0 },
-    other: { attack: 0.01, release: 0.1, current: 0 }
-  },
-  crossStemModulation: {
-    enabled: true,
-    routingMatrix: {},
-    falloffStrength: 1.0
-  },
-  sidechainMetrics: {
-    energyProfile: {},
-    spectralProfile: {},
-    dynamicsEnvelope: {}
-  },
-  perStemModulationRecording: {
-    vocals: [],
-    drums: [],
-    bass: [],
-    other: []
-  },
-  perStemModulationProbabilities: {
-    vocals: 1.0,
-    drums: 1.0,
-    bass: 1.0,
-    other: 1.0
-  }
-};
-
-function initializePerStemModulation() {
-  const stems = ['vocals', 'drums', 'bass', 'other'];
-
-  stems.forEach(stem => {
-    stemPerStemModulationState.perStemLFOPool[stem] = [];
-    stemPerStemModulationState.sidechainMetrics.energyProfile[stem] = 0;
-    stemPerStemModulationState.sidechainMetrics.spectralProfile[stem] = [];
-    stemPerStemModulationState.sidechainMetrics.dynamicsEnvelope[stem] = { peak: 0, rms: 0, crest: 0 };
-  });
-
-  console.log('✅ Per-stem modulation chains initialized');
-}
-
-function addPerStemLFOSource(stemName, lfoConfig) {
-  if (!stemPerStemModulationState.perStemLFOPool[stemName]) {
-    return null;
-  }
-
-  const lfoId = `lfo_${stemName}_${Date.now()}`;
-  const lfo = {
-    id: lfoId,
-    stemName: stemName,
-    waveform: lfoConfig.waveform || 'sine',
-    rate: lfoConfig.rate || 1.0,
-    amplitude: lfoConfig.amplitude || 0.5,
-    phase: 0,
-    tempoSync: lfoConfig.tempoSync !== false,
-    target: lfoConfig.target || null
-  };
-
-  stemPerStemModulationState.perStemLFOPool[stemName].push(lfo);
-  return lfoId;
-}
-
-function removePerStemLFOSource(stemName, lfoId) {
-  if (!stemPerStemModulationState.perStemLFOPool[stemName]) {
-    return false;
-  }
-
-  const index = stemPerStemModulationState.perStemLFOPool[stemName].findIndex(l => l.id === lfoId);
-  if (index > -1) {
-    stemPerStemModulationState.perStemLFOPool[stemName].splice(index, 1);
-    return true;
-  }
-  return false;
-}
-
-function updatePerStemLFOValue(stemName, lfoId, time) {
-  const lfoArray = stemPerStemModulationState.perStemLFOPool[stemName];
-  if (!lfoArray) return 0;
-
-  const lfo = lfoArray.find(l => l.id === lfoId);
-  if (!lfo) return 0;
-
-  const frequency = lfo.tempoSync ? (bpm / 60) * lfo.rate : lfo.rate;
-  const phase = (time * frequency * 2 * Math.PI + lfo.phase) % (2 * Math.PI);
-
-  let value = 0;
-  switch (lfo.waveform) {
-    case 'sine':
-      value = Math.sin(phase);
-      break;
-    case 'triangle':
-      value = Math.asin(Math.sin(phase)) * (2 / Math.PI);
-      break;
-    case 'square':
-      value = Math.sin(phase) > 0 ? 1 : -1;
-      break;
-    case 'saw':
-      value = 2 * (phase / (2 * Math.PI) - Math.floor(phase / (2 * Math.PI) + 0.5));
-      break;
-    default:
-      value = Math.sin(phase);
-  }
-
-  return value * lfo.amplitude;
-}
-
-function getPerStemLFOValue(stemName, lfoId) {
-  const lfoArray = stemPerStemModulationState.perStemLFOPool[stemName];
-  if (!lfoArray) return 0;
-
-  const lfo = lfoArray.find(l => l.id === lfoId);
-  return lfo ? lfo.current || 0 : 0;
-}
-
-function routePerStemModulation(sourceStem, sourceMetric, targetStem, targetParam, amount) {
-  const routeKey = `${sourceStem}->${targetStem}`;
-
-  if (!stemPerStemModulationState.crossStemModulation.routingMatrix[routeKey]) {
-    stemPerStemModulationState.crossStemModulation.routingMatrix[routeKey] = [];
-  }
-
-  const route = {
-    id: `route_${Date.now()}`,
-    source: sourceMetric,
-    target: targetParam,
-    amount: amount,
-    falloff: 1.0
-  };
-
-  stemPerStemModulationState.crossStemModulation.routingMatrix[routeKey].push(route);
-  return route.id;
-}
-
-function analyzeSidechainImpact(sourceStem, targetStem) {
-  const sourceEnergy = stemPerStemModulationState.sidechainMetrics.energyProfile[sourceStem] || 0;
-  const targetDynamics = stemPerStemModulationState.sidechainMetrics.dynamicsEnvelope[targetStem] || {};
-
-  return {
-    sourceEnergy: sourceEnergy,
-    targetPeak: targetDynamics.peak || 0,
-    targetRMS: targetDynamics.rms || 0,
-    modulationStrength: sourceEnergy * (targetDynamics.peak / Math.max(targetDynamics.peak, 0.001)),
-    falloff: stemPerStemModulationState.crossStemModulation.falloffStrength
-  };
-}
-
-function recordPerStemModulationCurve(stemName, paramName, startTime) {
-  if (!stemPerStemModulationState.perStemModulationRecording[stemName]) {
-    return null;
-  }
-
-  const recordingId = `rec_${stemName}_${paramName}_${Date.now()}`;
-  const recording = {
-    id: recordingId,
-    stemName: stemName,
-    paramName: paramName,
-    startTime: startTime,
-    points: [],
-    isRecording: true
-  };
-
-  stemPerStemModulationState.perStemModulationRecording[stemName].push(recording);
-  return recordingId;
-}
-
-function playbackPerStemModulationCurve(stemName, paramName, time) {
-  const recordings = stemPerStemModulationState.perStemModulationRecording[stemName] || [];
-  const recording = recordings.find(r => r.paramName === paramName && !r.isRecording);
-
-  if (!recording || recording.points.length === 0) return 0;
-
-  const relativeTime = time - recording.startTime;
-
-  for (let i = 0; i < recording.points.length - 1; i++) {
-    const p1 = recording.points[i];
-    const p2 = recording.points[i + 1];
-
-    if (relativeTime >= p1.time && relativeTime <= p2.time) {
-      const t = (relativeTime - p1.time) / (p2.time - p1.time);
-      return p1.value + (p2.value - p1.value) * t;
-    }
-  }
-
-  return recording.points[recording.points.length - 1].value;
-}
-
-function clearPerStemModulationRecording(stemName, paramName) {
-  if (!stemPerStemModulationState.perStemModulationRecording[stemName]) {
-    return false;
-  }
-
-  const index = stemPerStemModulationState.perStemModulationRecording[stemName].findIndex(
-    r => r.paramName === paramName
-  );
-
-  if (index > -1) {
-    stemPerStemModulationState.perStemModulationRecording[stemName].splice(index, 1);
-    return true;
-  }
-  return false;
-}
-
-function setPerStemModulationProbability(stemName, probability) {
-  if (stemPerStemModulationState.perStemModulationProbabilities.hasOwnProperty(stemName)) {
-    stemPerStemModulationState.perStemModulationProbabilities[stemName] = Math.max(0, Math.min(1, probability));
-    return true;
-  }
-  return false;
-}
-
-function getPerStemModulationProbability(stemName) {
-  return stemPerStemModulationState.perStemModulationProbabilities[stemName] || 1.0;
-}
-
-function applyProbabilisticPerStemModulation(stemName, effect) {
-  const probability = getPerStemModulationProbability(stemName);
-  const roll = Math.random();
-  return roll < probability;
-}
-
-function updatePerStemModulation(stemName, time) {
-  if (!stemPerStemModulationState.perStemLFOPool[stemName]) {
-    return;
-  }
-
-  // Update LFO values for this stem
-  stemPerStemModulationState.perStemLFOPool[stemName].forEach(lfo => {
-    lfo.current = updatePerStemLFOValue(stemName, lfo.id, time);
-  });
-
-  // Update envelope follower for this stem
-  const envelope = stemPerStemModulationState.perStemEnvelopes[stemName];
-  if (envelope && stemSeparationState.stems?.[stemName]) {
-    const buffer = stemSeparationState.stems[stemName];
-    let peak = 0;
-    for (let i = 0; i < Math.min(buffer.length, 4410); i++) {
-      peak = Math.max(peak, Math.abs(buffer[i]));
-    }
-
-    if (peak > envelope.current) {
-      envelope.current += (peak - envelope.current) * (1 - Math.exp(-2 * envelope.attack));
-    } else {
-      envelope.current *= Math.exp(-2 * envelope.release);
-    }
-
-    stemPerStemModulationState.sidechainMetrics.energyProfile[stemName] = envelope.current;
-  }
-}
-
-// Initialize per-stem modulation on startup
-setTimeout(() => {
-  if (stemSeparationState.modelLoaded) {
-    initializePerStemModulation();
-  }
-}, 750);
-
 // Phase 30: Export Queue Management
 function queueExport(preset) {
   const filename = document.getElementById('phase30Filename').value || 'export';
@@ -15536,334 +13142,6 @@ function initPhase30Analytics() {
   setInterval(() => {
     calculateAnalytics();
   }, 10000);
-}
-
-// === PHASE 30.5: RELEASE SCHEDULING & AUTOMATION ===
-
-// Schedule a release for future date
-function scheduleRelease() {
-  const releaseTitle = document.getElementById('scheduleReleaseTitle')?.value;
-  const releaseDate = document.getElementById('scheduleReleaseDate')?.value;
-  const releasePlatforms = Array.from(document.querySelectorAll('input[name="schedulePlatform"]:checked')).map(el => el.value);
-
-  if (!releaseTitle || !releaseDate || releasePlatforms.length === 0) {
-    alert('Please fill in all fields: title, date, and select platforms');
-    return;
-  }
-
-  const scheduled = {
-    id: `sched_${Date.now()}`,
-    title: releaseTitle,
-    metadata: { ...distributionState.releaseMetadata, title: releaseTitle },
-    platformIds: releasePlatforms,
-    scheduleTime: new Date(releaseDate).getTime(),
-    status: 'scheduled',
-    createdAt: new Date().toISOString(),
-    attempts: 0
-  };
-
-  releaseSchedulingState.scheduledReleases.push(scheduled);
-  updateScheduleUI();
-  document.getElementById('scheduleReleaseTitle').value = '';
-  document.getElementById('scheduleReleaseDate').value = '';
-  alert(`✅ Release scheduled for ${releaseDate}`);
-}
-
-// Batch upload multiple tracks
-function batchUploadTracks() {
-  const batchTitle = document.getElementById('batchTitle')?.value;
-  const trackCount = parseInt(document.getElementById('batchTrackCount')?.value || '1');
-  const batchPlatforms = Array.from(document.querySelectorAll('input[name="batchPlatform"]:checked')).map(el => el.value);
-
-  if (!batchTitle || trackCount < 1 || batchPlatforms.length === 0) {
-    alert('Please fill in batch details');
-    return;
-  }
-
-  const batch = {
-    id: `batch_${Date.now()}`,
-    title: batchTitle,
-    trackCount: trackCount,
-    platformIds: batchPlatforms,
-    tracks: Array.from({ length: trackCount }, (_, i) => ({
-      id: `track_${i + 1}`,
-      status: 'pending',
-      progress: 0
-    })),
-    status: 'queued',
-    createdAt: new Date().toISOString(),
-    progress: 0
-  };
-
-  releaseSchedulingState.batchOperations.push(batch);
-  updateBatchUI();
-  document.getElementById('batchTitle').value = '';
-  document.getElementById('batchTrackCount').value = '1';
-  alert(`✅ Batch operation created with ${trackCount} tracks`);
-}
-
-// Apply retry policy to failed deliveries
-function applyRetryPolicy() {
-  // Nur Plattformen mit Wiederholungsregel; die eigene IPFS-Auslieferung (Phase 44) wird von Hand erneut gestartet
-  const failedDeliveries = distributionState.deliveryHistory.filter(d => d.status === 'failed' && !d.retryCount && releaseSchedulingState.retryPolicies[d.platform]);
-
-  if (failedDeliveries.length === 0) {
-    alert('No failed deliveries to retry');
-    return;
-  }
-
-  failedDeliveries.forEach(delivery => {
-    delivery.retryCount = (delivery.retryCount || 0) + 1;
-    delivery.nextRetryTime = Date.now() + releaseSchedulingState.retryPolicies[delivery.platform].backoffMs[delivery.retryCount - 1];
-    delivery.status = 'retrying';
-  });
-
-  alert(`✅ Queued ${failedDeliveries.length} deliveries for retry`);
-  updateRetryUI();
-}
-
-// Setup delivery rules for conditional distribution
-function setupDeliveryRules() {
-  const ruleTitle = document.getElementById('ruleTitle')?.value;
-  const ruleCondition = document.getElementById('ruleCondition')?.value;
-  const ruleAction = document.getElementById('ruleAction')?.value;
-
-  if (!ruleTitle || !ruleCondition || !ruleAction) {
-    alert('Please fill in all rule fields');
-    return;
-  }
-
-  const rule = {
-    id: `rule_${Date.now()}`,
-    title: ruleTitle,
-    condition: ruleCondition,
-    action: ruleAction,
-    priority: releaseSchedulingState.deliveryRules.length + 1,
-    createdAt: new Date().toISOString(),
-    active: true
-  };
-
-  releaseSchedulingState.deliveryRules.push(rule);
-  updateRulesUI();
-  document.getElementById('ruleTitle').value = '';
-  document.getElementById('ruleCondition').value = '';
-  document.getElementById('ruleAction').value = '';
-  alert(`✅ Delivery rule "${ruleTitle}" created`);
-}
-
-// Execute delivery workflow (multi-step release)
-function executeDeliveryWorkflow() {
-  const workflowName = document.getElementById('workflowName')?.value;
-
-  if (!workflowName) {
-    alert('Enter workflow name');
-    return;
-  }
-
-  const workflow = {
-    id: `workflow_${Date.now()}`,
-    name: workflowName,
-    steps: [],
-    status: 'running',
-    startTime: new Date().toISOString(),
-    completedSteps: 0
-  };
-
-  // Add workflow steps based on scheduled releases
-  releaseSchedulingState.scheduledReleases.filter(r => r.status === 'scheduled').forEach((release, idx) => {
-    workflow.steps.push({
-      stepId: idx + 1,
-      releaseId: release.id,
-      status: 'pending',
-      delayMs: idx * 24 * 60 * 60 * 1000 // Stagger by 24h
-    });
-  });
-
-  releaseSchedulingState.automationQueue.push(workflow);
-  alert(`✅ Workflow "${workflowName}" created with ${workflow.steps.length} steps`);
-  updateWorkflowUI();
-}
-
-// Monitor scheduled releases and execute when time is reached
-function monitorScheduledReleases() {
-  if (releaseSchedulingState.monitoringActive) {
-    releaseSchedulingState.monitoringActive = false;
-    console.log('Monitoring stopped');
-    return;
-  }
-
-  releaseSchedulingState.monitoringActive = true;
-  console.log('Release monitoring started');
-
-  const monitoring = setInterval(() => {
-    if (!releaseSchedulingState.monitoringActive) {
-      clearInterval(monitoring);
-      return;
-    }
-
-    const now = Date.now();
-    releaseSchedulingState.scheduledReleases.forEach(release => {
-      if (release.status === 'scheduled' && now >= release.scheduleTime) {
-        release.status = 'executing';
-        release.attempts++;
-
-        // Simulate execution
-        setTimeout(() => {
-          releaseSchedulingState.scheduledReleases.forEach(r => {
-            if (r.id === release.id) {
-              r.status = 'delivered';
-              r.deliveredAt = new Date().toISOString();
-              console.log(`✅ Scheduled release executed: ${r.title}`);
-            }
-          });
-          updateScheduleUI();
-        }, 2000);
-      }
-    });
-
-    updateScheduleUI();
-  }, 5000); // Check every 5 seconds
-}
-
-// Calculate optimal release window
-function calculateReleaseWindow() {
-  const analysis = {
-    bestDayOfWeek: 'Friday', // Peak engagement
-    bestTimeUTC: '13:00', // Mid-day for global reach
-    windowHours: 2,
-    reasoning: 'Friday afternoons UTC provide optimal reach across US, EU, and Asia'
-  };
-
-  alert(`📅 Recommended Release Window:\n${analysis.bestDayOfWeek} ${analysis.bestTimeUTC} UTC\nWindow: ±${analysis.windowHours}h\n\n${analysis.reasoning}`);
-}
-
-// Update batch progress tracking
-function updateBatchProgress() {
-  const batchUI = document.getElementById('batchStatusDisplay');
-  if (!batchUI || releaseSchedulingState.batchOperations.length === 0) return;
-
-  let html = '<div style="color:rgba(0,255,150,1);font-weight:600;margin-bottom:8px">📦 Batch Operations:</div>';
-
-  releaseSchedulingState.batchOperations.forEach((batch, idx) => {
-    const progressPct = Math.round((batch.tracks.filter(t => t.status === 'complete').length / batch.trackCount) * 100);
-    html += `
-      <div style="padding:8px;margin-bottom:6px;background:rgba(100,100,100,0.1);border-radius:4px;border:1px solid rgba(0,255,150,0.2)">
-        <div style="font-size:10px;font-weight:600;color:rgba(0,255,150,1);margin-bottom:4px">${escapeHtml(batch.title)} (${escapeHtml(batch.trackCount)} tracks)</div>
-        <div style="width:100%;height:6px;background:rgba(100,100,100,0.3);border-radius:2px;overflow:hidden">
-          <div style="height:100%;width:${escapeHtml(progressPct)}%;background:linear-gradient(90deg,rgba(0,255,150,0.5),rgba(0,255,150,1));transition:width 0.3s"></div>
-        </div>
-        <div style="font-size:8px;color:var(--text-secondary);margin-top:2px">${escapeHtml(progressPct)}% - ${escapeHtml(batch.status)}</div>
-      </div>
-    `;
-  });
-
-  batchUI.innerHTML = html;
-}
-
-// Update schedule UI
-function updateScheduleUI() {
-  const scheduleDisplay = document.getElementById('scheduleListDisplay');
-  if (!scheduleDisplay) return;
-
-  if (releaseSchedulingState.scheduledReleases.length === 0) {
-    scheduleDisplay.innerHTML = 'No scheduled releases.';
-    return;
-  }
-
-  let html = '<div style="color:rgba(0,255,150,1);font-weight:600;margin-bottom:8px">📅 Scheduled Releases:</div>';
-
-  releaseSchedulingState.scheduledReleases.forEach(release => {
-    const relDate = new Date(release.scheduleTime);
-    const timeUntil = Math.max(0, release.scheduleTime - Date.now());
-    const hours = Math.floor(timeUntil / 3600000);
-    const mins = Math.floor((timeUntil % 3600000) / 60000);
-    const statusColor = release.status === 'delivered' ? 'rgba(100,255,100,1)' : release.status === 'executing' ? 'rgba(255,200,0,1)' : 'rgba(100,200,255,1)';
-
-    html += `
-      <div style="font-size:9px;margin:4px 0;padding:4px;border-radius:2px;background:rgba(100,100,100,0.1);border-left:3px solid ${escapeHtml(statusColor)}">
-        <div style="font-weight:600;color:${escapeHtml(statusColor)}">${escapeHtml(release.title)}</div>
-        <div style="color:var(--text-secondary)">${escapeHtml(relDate.toLocaleString())}</div>
-        <div style="color:rgba(0,255,150,0.7)">In ${escapeHtml(hours)}h ${escapeHtml(mins)}m | Status: ${escapeHtml(release.status)}</div>
-      </div>
-    `;
-  });
-
-  scheduleDisplay.innerHTML = html;
-}
-
-// Update retry UI
-function updateRetryUI() {
-  const retryDisplay = document.getElementById('retryStatusDisplay');
-  if (!retryDisplay) return;
-
-  const retrying = distributionState.deliveryHistory.filter(d => d.status === 'retrying');
-  const failed = distributionState.deliveryHistory.filter(d => d.status === 'failed');
-
-  let html = `<div style="color:rgba(255,200,0,1);font-weight:600;margin-bottom:8px">🔄 Retry Status: ${retrying.length} retrying, ${failed.length} failed</div>`;
-
-  retrying.forEach(delivery => {
-    const nextTime = new Date(delivery.nextRetryTime || Date.now()).toLocaleTimeString();
-    html += `
-      <div style="font-size:8px;margin:2px 0;padding:2px;color:rgba(255,200,0,1)">
-        ⏳ ${escapeHtml(delivery.platform)}: Retry ${escapeHtml(delivery.retryCount)}/3 at ${escapeHtml(nextTime)}
-      </div>
-    `;
-  });
-
-  retryDisplay.innerHTML = html;
-}
-
-// Update rules UI
-function updateRulesUI() {
-  const rulesDisplay = document.getElementById('rulesListDisplay');
-  if (!rulesDisplay) return;
-
-  if (releaseSchedulingState.deliveryRules.length === 0) {
-    rulesDisplay.innerHTML = 'No delivery rules.';
-    return;
-  }
-
-  let html = '<div style="color:rgba(200,150,255,1);font-weight:600;margin-bottom:8px">📋 Delivery Rules:</div>';
-
-  releaseSchedulingState.deliveryRules.forEach(rule => {
-    html += `
-      <div style="font-size:8px;margin:4px 0;padding:4px;background:rgba(100,100,100,0.1);border-radius:2px;border-left:2px solid rgba(200,150,255,1)">
-        <div style="font-weight:600;color:rgba(200,150,255,1)">${escapeHtml(rule.title)} (P${escapeHtml(rule.priority)})</div>
-        <div style="color:var(--text-secondary)">IF: ${escapeHtml(rule.condition)}</div>
-        <div style="color:rgba(100,255,100,0.8)">THEN: ${escapeHtml(rule.action)}</div>
-      </div>
-    `;
-  });
-
-  rulesDisplay.innerHTML = html;
-}
-
-// Update workflow UI
-function updateWorkflowUI() {
-  const workflowDisplay = document.getElementById('workflowStatusDisplay');
-  if (!workflowDisplay) return;
-
-  if (releaseSchedulingState.automationQueue.length === 0) {
-    workflowDisplay.innerHTML = 'No workflows.';
-    return;
-  }
-
-  let html = '<div style="color:rgba(100,200,255,1);font-weight:600;margin-bottom:8px">⚙️ Workflows:</div>';
-
-  releaseSchedulingState.automationQueue.forEach(workflow => {
-    const progressPct = Math.round((workflow.completedSteps / workflow.steps.length) * 100);
-    html += `
-      <div style="margin:8px 0;padding:8px;background:rgba(100,100,100,0.1);border-radius:4px;border:1px solid rgba(100,200,255,0.2)">
-        <div style="font-size:10px;font-weight:600;color:rgba(100,200,255,1);margin-bottom:4px">${escapeHtml(workflow.name)}</div>
-        <div style="font-size:8px;color:var(--text-secondary);margin-bottom:2px">${escapeHtml(workflow.completedSteps)}/${workflow.steps.length} steps</div>
-        <div style="width:100%;height:4px;background:rgba(100,100,100,0.3);border-radius:2px;overflow:hidden">
-          <div style="height:100%;width:${escapeHtml(progressPct)}%;background:rgba(100,200,255,1);transition:width 0.3s"></div>
-        </div>
-      </div>
-    `;
-  });
-
-  workflowDisplay.innerHTML = html;
 }
 
 // Prozessor ohne Ausgang: Chromium rendert ihn nach dem Ziel-Graphen ("automatic pull"); sein process() ist der
@@ -16514,309 +13792,6 @@ function initPhase32Analytics() {
   console.log('✓ Phase 39 Analytics (CSV-Import) initialized');
 }
 
-// === PHASE 33: COLLABORATION & MULTI-USER WORKSPACES ===
-
-// Function 1: Create Workspace
-function createWorkspace(name, description = '') {
-  const workspace = {
-    id: 'ws_' + Math.random().toString(36).substr(2, 9),
-    name: name,
-    description: description,
-    owner: 'current_user',
-    members: [{ userId: 'current_user', username: 'You', role: 'owner', joinedAt: Date.now() }],
-    createdAt: Date.now(),
-    settings: { visibility: 'private', maxMembers: 10 }
-  };
-
-  collaborationState.workspaces.push(workspace);
-  collaborationState.currentWorkspace = workspace.id;
-  collaborationState.branches = { main: { headCommit: null } };
-
-  // Persist to localStorage
-  localStorage.setItem('collaborationWorkspaces', JSON.stringify(collaborationState.workspaces));
-  updateActivityLog('workspace_created', 'current_user', { workspaceName: name });
-
-  return workspace;
-}
-
-// Function 2: Join Session
-function joinSession(userId, username) {
-  if (!collaborationState.currentWorkspace) {
-    console.error('No active workspace');
-    return null;
-  }
-
-  const session = {
-    userId: userId,
-    username: username,
-    role: 'editor',
-    status: 'online',
-    joinedAt: Date.now(),
-    lastHeartbeat: Date.now(),
-    cursorTrack: null,
-    cursorElement: null,
-    selectedElements: [],
-    isEditing: false,
-    editingElement: null
-  };
-
-  collaborationState.sessions.set(userId, session);
-
-  const presence = {
-    username: username,
-    online: true,
-    lastSeen: Date.now(),
-    cursorPosition: null,
-    selectedElements: [],
-    activeEdit: null
-  };
-
-  collaborationState.presence.set(userId, presence);
-  updateActivityLog('user_joined', userId, { username: username });
-
-  return session;
-}
-
-// Function 3: Broadcast Change
-function broadcastChange(userId, changeData) {
-  const session = collaborationState.sessions.get(userId);
-  if (!session) return;
-
-  session.cursorTrack = changeData.cursorTrack || null;
-  session.cursorElement = changeData.cursorElement || null;
-  session.selectedElements = changeData.selectedElements || [];
-  session.isEditing = changeData.isEditing || false;
-  session.editingElement = changeData.editingElement || null;
-  session.lastHeartbeat = Date.now();
-
-  const presence = collaborationState.presence.get(userId);
-  if (presence) {
-    presence.cursorPosition = changeData.cursorPosition;
-    presence.selectedElements = changeData.selectedElements;
-    presence.activeEdit = changeData.activeEdit;
-    presence.lastSeen = Date.now();
-  }
-
-  updateActivityLog('user_activity', userId, { type: 'edit' });
-}
-
-// Function 4: Resolve Conflict
-function resolveConflict(conflictId, resolution) {
-  const conflict = collaborationState.conflicts.find(c => c.id === conflictId);
-  if (!conflict) return null;
-
-  let result;
-  if (resolution === 'accept_A') {
-    result = conflict.changeA;
-  } else if (resolution === 'accept_B') {
-    result = conflict.changeB;
-  } else {
-    result = { ...conflict.changeA, ...conflict.changeB };
-  }
-
-  // Remove from active conflicts
-  collaborationState.conflicts = collaborationState.conflicts.filter(c => c.id !== conflictId);
-
-  updateActivityLog('conflict_resolved', 'current_user', { resolution: resolution, elementId: conflict.element });
-
-  return result;
-}
-
-// Function 5: Create Snapshot (Version)
-function createSnapshot(message, author) {
-  const snapshot = {
-    id: 'snap_' + Math.random().toString(36).substr(2, 9),
-    projectId: collaborationState.currentProject,
-    branch: collaborationState.currentBranch,
-    message: message,
-    author: author,
-    timestamp: Date.now(),
-    parentId: collaborationState.versions.length > 0 ? collaborationState.versions[collaborationState.versions.length - 1].id : null,
-    snapshot: JSON.parse(JSON.stringify({ sequencerState, masteringState, exportState, distributionState })),
-    tags: []
-  };
-
-  collaborationState.versions.push(snapshot);
-  collaborationState.branches[collaborationState.currentBranch].headCommit = snapshot.id;
-
-  // Persist to localStorage
-  localStorage.setItem('collaborationVersions', JSON.stringify(collaborationState.versions));
-  updateActivityLog('snapshot_created', author, { message: message, snapshotId: snapshot.id });
-
-  return snapshot;
-}
-
-// Function 6: Compare Versions
-function compareVersions(versionA_id, versionB_id) {
-  const snapA = collaborationState.versions.find(v => v.id === versionA_id);
-  const snapB = collaborationState.versions.find(v => v.id === versionB_id);
-
-  if (!snapA || !snapB) return null;
-
-  const diff = {
-    added: [],
-    modified: [],
-    deleted: [],
-    versionA: snapA.id,
-    versionB: snapB.id,
-    timestampDiff: Math.abs(snapB.timestamp - snapA.timestamp)
-  };
-
-  // Simple comparison - check if properties changed
-  const keysA = Object.keys(snapA.snapshot);
-  const keysB = Object.keys(snapB.snapshot);
-
-  keysB.forEach(key => {
-    if (!keysA.includes(key)) {
-      diff.added.push(key);
-    } else if (JSON.stringify(snapA.snapshot[key]) !== JSON.stringify(snapB.snapshot[key])) {
-      diff.modified.push(key);
-    }
-  });
-
-  keysA.forEach(key => {
-    if (!keysB.includes(key)) {
-      diff.deleted.push(key);
-    }
-  });
-
-  return diff;
-}
-
-// Function 7: Restore Version
-function restoreVersion(versionId) {
-  const version = collaborationState.versions.find(v => v.id === versionId);
-  if (!version) return false;
-
-  // Validate permissions (require editor+ role)
-  const currentSession = collaborationState.sessions.get('current_user');
-  if (!currentSession || !['editor', 'admin', 'owner'].includes(currentSession.role)) {
-    console.error('Insufficient permissions to restore version');
-    return false;
-  }
-
-  // Create checkpoint before restoring
-  createSnapshot('Checkpoint before restore', 'current_user');
-
-  // Restore snapshot
-  sequencerState = JSON.parse(JSON.stringify(version.snapshot.sequencerState || {}));
-  masteringState = JSON.parse(JSON.stringify(version.snapshot.masteringState || {}));
-  exportState = JSON.parse(JSON.stringify(version.snapshot.exportState || {}));
-  distributionState = JSON.parse(JSON.stringify(version.snapshot.distributionState || {}));
-
-  updateActivityLog('version_restored', 'current_user', { versionId: versionId, message: version.message });
-
-  return true;
-}
-
-// Function 8: Add Comment
-function addComment(elementId, text, author, parentCommentId = null) {
-  const comment = {
-    id: 'cmt_' + Math.random().toString(36).substr(2, 9),
-    elementId: elementId,
-    author: author,
-    text: text,
-    timestamp: Date.now(),
-    resolved: false,
-    replies: []
-  };
-
-  if (parentCommentId) {
-    const parentComment = collaborationState.comments.find(c => c.id === parentCommentId);
-    if (parentComment) {
-      parentComment.replies.push(comment);
-    }
-  } else {
-    collaborationState.comments.push(comment);
-  }
-
-  updateActivityLog('comment_added', author, { elementId: elementId, commentId: comment.id });
-
-  return comment;
-}
-
-// Function 9: Set Permissions
-function setPermissions(userId, role, workspaceId) {
-  const workspace = collaborationState.workspaces.find(w => w.id === workspaceId);
-  if (!workspace) return false;
-
-  // Validate requester is owner
-  const currentSession = collaborationState.sessions.get('current_user');
-  if (!currentSession || currentSession.role !== 'owner') {
-    console.error('Only owners can change permissions');
-    return false;
-  }
-
-  // Update role
-  const member = workspace.members.find(m => m.userId === userId);
-  if (member) {
-    member.role = role;
-    updateActivityLog('permission_changed', 'current_user', { userId: userId, newRole: role });
-    return true;
-  }
-
-  return false;
-}
-
-// Function 10: Update Activity Log
-function updateActivityLog(action, actor, details = {}) {
-  const entry = {
-    id: 'evt_' + Math.random().toString(36).substr(2, 9),
-    timestamp: Date.now(),
-    action: action,
-    actor: actor,
-    details: details,
-    workspaceId: collaborationState.currentWorkspace,
-    projectId: collaborationState.currentProject
-  };
-
-  collaborationState.activityLog.push(entry);
-
-  // Limit to 30 days
-  const thirtyDaysAgo = Date.now() - (30 * 24 * 60 * 60 * 1000);
-  collaborationState.activityLog = collaborationState.activityLog.filter(e => e.timestamp > thirtyDaysAgo);
-
-  // Persist to localStorage
-  localStorage.setItem('collaborationActivityLog', JSON.stringify(collaborationState.activityLog));
-
-  return entry;
-}
-
-// Initialize Phase 33 collaboration
-function initPhase33Collaboration() {
-  collaborationState.isInitialized = true;
-
-  // Load persisted data
-  const savedWorkspaces = localStorage.getItem('collaborationWorkspaces');
-  if (savedWorkspaces) {
-    collaborationState.workspaces = JSON.parse(savedWorkspaces);
-  }
-
-  const savedVersions = localStorage.getItem('collaborationVersions');
-  if (savedVersions) {
-    collaborationState.versions = JSON.parse(savedVersions);
-  }
-
-  const savedActivityLog = localStorage.getItem('collaborationActivityLog');
-  if (savedActivityLog) {
-    collaborationState.activityLog = JSON.parse(savedActivityLog);
-  }
-
-  // Start broadcast interval (500ms for real-time updates)
-  collaborationState.broadcastInterval = setInterval(() => {
-    collaborationState.sessions.forEach((session, userId) => {
-      const timeSinceHeartbeat = Date.now() - session.lastHeartbeat;
-      if (timeSinceHeartbeat > 300000) { // 5 min timeout
-        collaborationState.sessions.delete(userId);
-        collaborationState.presence.delete(userId);
-        updateActivityLog('user_disconnected', userId, { reason: 'timeout' });
-      }
-    });
-  }, 500);
-
-  console.log('✓ Phase 33 Collaboration initialized');
-}
-
 // === PHASE 43: LIVE-VISUALS-BRIDGE (WEBSOCKET -> OSC) ===
 // Merkmale entstehen im AudioWorklet je Render-Quantum (2,9 ms bei 44,1 kHz): vier Baender, Onsets (Kick, Snare,
 // Hi-Hat), Beat-Phase aus den Zeiten des Sequencers, momentane Lautheit (K-gewichtet, 400 ms). Das Worklet
@@ -17059,7 +14034,7 @@ function initPhase43Visuals() {
 // "letzter Schreiber gewinnt" nach Lamport-Uhr, bei Gleichstand nach Client-ID: alle Instanzen, die dieselben
 // Operationen gesehen haben, haben denselben Zustand, egal in welcher Reihenfolge sie eintrafen.
 // Gleichzeitige Aenderungen an verschiedenen Feldern desselben Steps bleiben beide erhalten.
-// Rollen aus Phase 33 gelten fuer jede empfangene Operation, nicht nur fuer die eigene Oberflaeche.
+// Rollen (COLLAB_ROLES) gelten fuer jede empfangene Operation, nicht nur fuer die eigene Oberflaeche.
 // Stufe 2 (Yjs-Dokument ueber WebSocket-Relay hinter Reverse Proxy mit Anmeldung) ersetzt nur den Transport.
 
 const COLLAB_FIELDS = { a: 'active', v: 'velocity', p: 'pan' };
@@ -17090,8 +14065,16 @@ function collabRoleOf(doc, clientId) {
   return m && m.v && m.v.role ? m.v.role : 'viewer';
 }
 
+// Phase 47: Rollen gehoeren zum Live-Raum (vorher im Phase-33-Zustand)
+const COLLAB_ROLES = Object.freeze({
+  owner: Object.freeze(['edit', 'delete', 'admin', 'version', 'comment', 'invite']),
+  editor: Object.freeze(['edit', 'version', 'comment']),
+  viewer: Object.freeze(['comment']),
+  admin: Object.freeze(['edit', 'delete', 'admin', 'version', 'comment', 'invite'])
+});
+
 function collabRolePermits(role, permission) {
-  const perms = (typeof collaborationState !== 'undefined' && collaborationState.roles[role]) || [];
+  const perms = Object.prototype.hasOwnProperty.call(COLLAB_ROLES, role) ? COLLAB_ROLES[role] : [];
   return perms.includes(permission);
 }
 
@@ -17479,11 +14462,11 @@ function collabSetRole(clientId, role) {
   return res.changed.size > 0;
 }
 
-// Kommentare: im Raum ueber das Dokument, sonst lokal wie in Phase 33
+// Kommentare gibt es nur im Raum; ohne Raum wird nichts lokal abgelegt (Phase 47)
 function collabAddComment(text, elementId = 'pattern') {
   const t = String(text || '').trim();
   if (!t) return null;
-  if (!collabRoom.active) return addComment(elementId, t, 'You');
+  if (!collabRoom.active) { collabSetNotice('Erst einen Raum erstellen oder beitreten'); return null; }
   if (!collabCan(collabRoom.doc, collabRoom.clientId, 'comment')) { collabSetNotice('Diese Rolle darf nicht kommentieren'); return null; }
   const id = collabNewId().slice(0, 12);
   collabLocalOps([['c:' + id, { id, text: t.slice(0, 2000), elementId, author: collabRoom.clientId, name: collabRoom.name, ts: Date.now(), resolved: false }]]);
@@ -18373,11 +15356,6 @@ function generateSetlist() {
   setlistState.currentSetlist = list;
   setlistState.transparency.timestamp = Date.now();
   try { localStorage.setItem('phase34Setlist', JSON.stringify(list.map(t => t.id))); } catch (e) {}
-  if (typeof updateActivityLog === 'function') {
-    updateActivityLog('setlist_generated', 'current_user', {
-      vibe: setlistState.vibe, profile: setlistState.energyProfile, tracks: list.length, aiGenerated: true
-    });
-  }
   renderSetlistTable();
   renderRGBWaveform();
   return list;
@@ -18893,7 +15871,6 @@ document.addEventListener('DOMContentLoaded', () => {
   initPhase30Analytics();
   initPhase31Performance();
   initPhase32Analytics();
-  initPhase33Collaboration();
   initPhase41Collaboration();
   initPhase34Setlist();
 
@@ -18975,41 +15952,6 @@ document.addEventListener('DOMContentLoaded', () => {
   };
   document.body.appendChild(analyticsToggleBtn);
 
-  // Scheduling toggle button (Phase 30.5)
-  const schedulingToggleBtn = document.createElement('button');
-  schedulingToggleBtn.id = 'phase30SchedulingToggleBtn';
-  schedulingToggleBtn.textContent = '🔄';
-  schedulingToggleBtn.title = 'Release Scheduling & Automation (Phase 30.5)';
-  schedulingToggleBtn.onclick = () => {
-    const panel = document.getElementById('phase30SchedulingPanel');
-    panel.style.display = panel.style.display === 'none' ? 'block' : 'none';
-  };
-  schedulingToggleBtn.style.cssText = `
-    position: fixed;
-    bottom: 380px;
-    right: 20px;
-    width: 50px;
-    height: 50px;
-    border-radius: 50%;
-    background: linear-gradient(135deg, rgba(100,255,200,0.3), rgba(100,255,200,0.1));
-    border: 2px solid rgba(100,255,200,0.5);
-    color: rgba(100,255,200,1);
-    font-size: 20px;
-    cursor: pointer;
-    box-shadow: 0 0 20px rgba(100,255,200,0.2);
-    z-index: 800;
-    transition: all 0.3s ease;
-  `;
-  schedulingToggleBtn.onmouseover = () => {
-    schedulingToggleBtn.style.transform = 'scale(1.1)';
-    schedulingToggleBtn.style.boxShadow = '0 0 30px rgba(100,255,200,0.4)';
-  };
-  schedulingToggleBtn.onmouseout = () => {
-    schedulingToggleBtn.style.transform = 'scale(1)';
-    schedulingToggleBtn.style.boxShadow = '0 0 20px rgba(100,255,200,0.2)';
-  };
-  document.body.appendChild(schedulingToggleBtn);
-
   // Performance toggle button (Phase 31)
   const performanceToggleBtn = document.createElement('button');
   performanceToggleBtn.id = 'phase31PerformanceToggleBtn';
@@ -19083,7 +16025,7 @@ document.addEventListener('DOMContentLoaded', () => {
   };
   document.body.appendChild(analyticsToggle32Btn);
 
-  // Phase 33: Collaboration toggle button
+  // Phase 41: Kollaboration (Toggle-ID aus Phase 33 bleibt fuer Tests und Lesezeichen)
   const collaborationToggleBtn = document.createElement('button');
   collaborationToggleBtn.id = 'phase33CollaborationToggleBtn';
   collaborationToggleBtn.textContent = '👥';
@@ -19091,7 +16033,7 @@ document.addEventListener('DOMContentLoaded', () => {
   collaborationToggleBtn.style.cssText = `
     position: fixed;
     bottom: 380px;
-    right: 80px; /* Phase 45: lag exakt auf dem Scheduling-Toggle */
+    right: 80px; /* Phase 45: eigener Platz am rechten Rand */
     width: 50px;
     height: 50px;
     border-radius: 50%;
@@ -19415,73 +16357,6 @@ document.addEventListener('DOMContentLoaded', () => {
   // Phase 30: Initialize Mastering
   initPhase30();
 
-  // Phase 27.1: Neural Stem Separation toggle button
-  const stemSeparationToggleBtn = document.createElement('button');
-  stemSeparationToggleBtn.id = 'stemSeparationToggleBtn';
-  stemSeparationToggleBtn.textContent = '🎼';
-  stemSeparationToggleBtn.title = 'Neural Stem Separation (Phase 27.1)';
-  stemSeparationToggleBtn.onclick = () => {
-    const panel = document.getElementById('stemSeparationPanel');
-    panel.style.display = panel.style.display === 'none' ? 'block' : 'none';
-  };
-  stemSeparationToggleBtn.style.cssText = `
-    position: fixed;
-    bottom: 380px;
-    left: 20px;
-    width: 50px;
-    height: 50px;
-    border-radius: 50%;
-    background: linear-gradient(135deg, rgba(170,255,0,0.2), rgba(170,255,0,0.1));
-    border: 2px solid var(--lime);
-    color: var(--lime);
-    font-size: 24px;
-    cursor: pointer;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    transition: all 0.3s;
-    z-index: 899;
-    box-shadow: 0 0 20px rgba(170,255,0,0.2);
-  `;
-  stemSeparationToggleBtn.onmouseover = () => {
-    stemSeparationToggleBtn.style.transform = 'scale(1.1)';
-    stemSeparationToggleBtn.style.boxShadow = '0 0 30px rgba(170,255,0,0.4)';
-  };
-  stemSeparationToggleBtn.onmouseout = () => {
-    stemSeparationToggleBtn.style.transform = 'scale(1)';
-    stemSeparationToggleBtn.style.boxShadow = '0 0 20px rgba(170,255,0,0.2)';
-  };
-  document.body.appendChild(stemSeparationToggleBtn);
-
-  // Phase 27.1: Initialize Neural Stem Separation Engine
-  initializeStemSeparation().then(() => {
-    console.log('✅ Stem Separation Engine initialized');
-    populateStemSampleSelect();
-  }).catch(err => {
-    console.error('❌ Stem Separation initialization failed:', err);
-    const statusEl = document.getElementById('stemModelStatus');
-    if (statusEl) {
-      statusEl.textContent = '❌ Model loading failed. Check console.';
-      statusEl.style.borderLeftColor = 'rgba(255,51,85,0.5)';
-      statusEl.style.color = 'rgba(255,51,85,0.8)';
-    }
-  });
-
-  // Phase 29: Initialize Multi-Stem Synchronization
-  const initPhase29 = () => {
-    console.log('✓ Phase 29 initialized: Master playhead synchronization');
-
-    // Start periodic master playhead updates
-    setInterval(() => {
-      if (isPlaying) {
-        const deltaTime = 1 / 60; // 60 FPS update
-        updateMasterPlayhead(deltaTime);
-      }
-    }, 16.67); // ~60 FPS
-  };
-
-  setTimeout(initPhase29, 200);
-
   // Phase 30 Initialization
   const initPhase30Mastering = () => {
     initMasteringMeters();
@@ -19529,113 +16404,6 @@ document.addEventListener('DOMContentLoaded', () => {
     masteringToggleBtn.style.background = 'linear-gradient(135deg, rgba(170,255,0,0.2), rgba(170,255,0,0.1))';
   };
   document.body.appendChild(masteringToggleBtn);
-
-  // Phase 29: Cross-Stem Routing Panel toggle button
-  const crossStemToggleBtn = document.createElement('button');
-  crossStemToggleBtn.id = 'crossStemToggleBtn';
-  crossStemToggleBtn.textContent = '🔀';
-  crossStemToggleBtn.title = 'Cross-Stem Routing (Phase 29)';
-  crossStemToggleBtn.onclick = () => {
-    const panel = document.getElementById('crossStemRoutingPanel');
-    if (panel) panel.style.display = panel.style.display === 'none' ? 'block' : 'none';
-  };
-  crossStemToggleBtn.style.cssText = `
-    position: fixed;
-    bottom: 380px;
-    left: 80px; /* Phase 45: lag exakt auf dem KI-Mix-Toggle */
-    width: 50px;
-    height: 50px;
-    border-radius: 50%;
-    background: linear-gradient(135deg, rgba(0,255,200,0.2), rgba(0,255,200,0.1));
-    border: 2px solid #00ffc8;
-    color: #00ffc8;
-    font-size: 24px;
-    cursor: pointer;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    transition: all 0.3s;
-    z-index: 899;
-    box-shadow: 0 0 20px rgba(0,255,200,0.2);
-  `;
-  crossStemToggleBtn.onmouseover = () => {
-    crossStemToggleBtn.style.transform = 'scale(1.1)';
-    crossStemToggleBtn.style.boxShadow = '0 0 30px rgba(0,255,200,0.4)';
-  };
-  crossStemToggleBtn.onmouseout = () => {
-    crossStemToggleBtn.style.transform = 'scale(1)';
-    crossStemToggleBtn.style.boxShadow = '0 0 20px rgba(0,255,200,0.2)';
-  };
-  document.body.appendChild(crossStemToggleBtn);
-
-  // Phase 29.2: Wire up Cross-Stem Routing UI event handlers
-  const sendGainSlider = document.getElementById('sendGainSlider');
-  const sendGainValue = document.getElementById('sendGainValue');
-  if (sendGainSlider) {
-    sendGainSlider.oninput = () => {
-      const val = parseFloat(sendGainSlider.value);
-      if (sendGainValue) sendGainValue.textContent = val.toFixed(2);
-    };
-  }
-
-  const sidechainThreshold = document.getElementById('sidechainThreshold');
-  const sidechainThreshValue = document.getElementById('sidechainThreshValue');
-  if (sidechainThreshold) {
-    sidechainThreshold.oninput = () => {
-      const val = parseInt(sidechainThreshold.value);
-      stemRoutingState.sidechainConfig.threshold = val;
-      if (sidechainThreshValue) sidechainThreshValue.textContent = `${val} dB`;
-    };
-  }
-
-  const sidechainRatio = document.getElementById('sidechainRatio');
-  const sidechainRatioValue = document.getElementById('sidechainRatioValue');
-  if (sidechainRatio) {
-    sidechainRatio.oninput = () => {
-      const val = parseFloat(sidechainRatio.value);
-      stemRoutingState.sidechainConfig.ratio = val;
-      if (sidechainRatioValue) sidechainRatioValue.textContent = val.toFixed(1);
-    };
-  }
-
-  const sidechainEnable = document.getElementById('sidechainEnable');
-  if (sidechainEnable) {
-    sidechainEnable.onchange = () => {
-      stemRoutingState.sidechainActive.reverbWet = sidechainEnable.checked;
-      console.log('Sidechain:', sidechainEnable.checked ? 'enabled' : 'disabled');
-    };
-  }
-
-  const createRouteBtn = document.getElementById('createRouteBtn');
-  if (createRouteBtn) {
-    createRouteBtn.onclick = () => {
-      const fromStem = document.getElementById('sendFromStem')?.value || 'drums';
-      const toEffect = document.getElementById('sendToEffect')?.value || 'reverbWet';
-      const intensity = parseFloat(document.getElementById('sendGainSlider')?.value || 0.5);
-
-      const success = createSendRoute(fromStem, toEffect, intensity);
-      if (success) {
-        console.log(`✓ Route created: ${fromStem} → ${toEffect} (${(intensity * 100).toFixed(0)}%)`);
-      }
-    };
-  }
-
-  const calibratePhaseBtn = document.getElementById('calibratePhaseBtn');
-  if (calibratePhaseBtn) {
-    calibratePhaseBtn.onclick = () => {
-      calibratePhaseAlignment(['vocals', 'drums', 'bass', 'other']);
-      const coherenceDiv = document.getElementById('coherenceStatus');
-      if (coherenceDiv && stemPhaseState.coherenceMatrix) {
-        const coherenceValues = Object.values(stemPhaseState.coherenceMatrix);
-        if (coherenceValues.length > 0) {
-          const avgCoherence = coherenceValues.reduce((a, b) => a + b, 0) / coherenceValues.length;
-          coherenceDiv.textContent = `Coherence: ${(avgCoherence * 100).toFixed(1)}%`;
-          coherenceDiv.style.color = avgCoherence > 0.95 ? '#aaff00' : avgCoherence > 0.90 ? '#ffaa00' : '#ff5555';
-          console.log(`✓ Phase calibrated. Coherence: ${(avgCoherence * 100).toFixed(1)}%`);
-        }
-      }
-    };
-  }
 
   // Phase 30: Event handlers for mastering suite
   const standardSelector = document.getElementById('standardSelector');
@@ -19740,71 +16508,6 @@ document.addEventListener('DOMContentLoaded', () => {
   window.addEventListener('load', () => { collect(); setTimeout(collect, 1500); });
 })();
 </script>
-
-<!-- === PHASE 29: CROSS-STEM ROUTING PANEL ===-->
-<div id="crossStemRoutingPanel" style="position:fixed;bottom:20px;right:420px;width:380px;background:var(--bg-card);border:1px solid rgba(0,255,200,0.3);border-radius:12px;padding:16px;box-shadow:0 20px 60px rgba(0,0,0,0.5);z-index:900;max-height:75vh;overflow-y:auto;display:none">
-  <h3 style="margin-top:0;color:#00ffc8;font-size:1.1em">🔀 Cross-Stem Routing</h3>
-
-  <div style="margin:12px 0;padding:10px;background:rgba(0,255,200,0.1);border-radius:6px;border-left:3px solid #00ffc8">
-    <label style="display:block;margin-bottom:8px;color:#fff;font-size:0.9em">From Stem:</label>
-    <select id="sendFromStem" aria-label="Send-Quelle (Stem)" style="width:100%;padding:6px;background:rgba(0,0,0,0.3);border:1px solid #00ffc8;color:#fff;border-radius:4px;font-size:0.9em">
-      <option value="vocals">Vocals</option>
-      <option value="drums">Drums</option>
-      <option value="bass">Bass</option>
-      <option value="other">Other</option>
-    </select>
-  </div>
-
-  <div style="margin:12px 0;padding:10px;background:rgba(0,255,200,0.1);border-radius:6px;border-left:3px solid #00ffc8">
-    <label style="display:block;margin-bottom:8px;color:#fff;font-size:0.9em">To Effect:</label>
-    <select id="sendToEffect" aria-label="Send-Ziel (Effekt)" style="width:100%;padding:6px;background:rgba(0,0,0,0.3);border:1px solid #00ffc8;color:#fff;border-radius:4px;font-size:0.9em">
-      <option value="reverbWet">Reverb Wet</option>
-      <option value="delayFeedback">Delay Feedback</option>
-      <option value="filterCutoff">Filter Cutoff</option>
-      <option value="distortionDrive">Distortion Drive</option>
-    </select>
-  </div>
-
-  <div style="margin:12px 0;padding:10px;background:rgba(0,255,200,0.1);border-radius:6px;border-left:3px solid #00ffc8">
-    <label style="display:block;margin-bottom:8px;color:#fff;font-size:0.9em">Send Level: <span id="sendGainValue" style="color:#00ffc8">0.50</span></label>
-    <input type="range" id="sendGainSlider" aria-label="Send-Pegel" min="0" max="1" step="0.01" value="0.5" style="width:100%;cursor:pointer">
-  </div>
-
-  <button id="createRouteBtn" style="width:100%;padding:8px;margin:12px 0;background:linear-gradient(135deg,rgba(0,255,200,0.2),rgba(0,255,200,0.1));border:1px solid #00ffc8;color:#00ffc8;border-radius:6px;cursor:pointer;font-weight:bold;font-size:0.9em">+ Create Route</button>
-
-  <div style="margin:12px 0;padding:12px;background:rgba(0,240,255,0.05);border:1px solid rgba(0,240,255,0.2);border-radius:6px">
-    <h4 style="margin-top:0;color:#00f0ff;font-size:0.95em">⚡ Sidechain Config</h4>
-    <label style="display:flex;align-items:center;margin-bottom:8px;color:#fff;font-size:0.9em">
-      <input type="checkbox" id="sidechainEnable" checked style="margin-right:8px;cursor:pointer"> Enable Sidechain
-    </label>
-    <label style="display:block;margin-bottom:8px;color:#fff;font-size:0.9em">
-      Threshold: <span id="sidechainThreshValue" style="color:#aaff00">-30 dB</span>
-    </label>
-    <input type="range" id="sidechainThreshold" aria-label="Sidechain-Threshold (dB)" min="-60" max="0" step="1" value="-30" style="width:100%;cursor:pointer">
-
-    <label style="display:block;margin-top:12px;margin-bottom:8px;color:#fff;font-size:0.9em">
-      Ratio: <span id="sidechainRatioValue" style="color:#aaff00">4.0x</span>
-    </label>
-    <input type="range" id="sidechainRatio" aria-label="Sidechain-Ratio" min="1" max="8" step="0.1" value="4" style="width:100%;cursor:pointer">
-  </div>
-
-  <div style="margin:12px 0;padding:10px;background:rgba(170,255,0,0.1);border-radius:6px;border-left:3px solid #aaff00">
-    <h4 style="margin-top:0;margin-bottom:8px;color:#aaff00;font-size:0.95em">🎯 Phase Calibration (29.3)</h4>
-    <button id="calibratePhaseBtn" style="width:100%;padding:6px;background:linear-gradient(135deg,rgba(170,255,0,0.2),rgba(170,255,0,0.1));border:1px solid #aaff00;color:#aaff00;border-radius:4px;cursor:pointer;font-size:0.85em;margin-bottom:6px">
-      Calibrate Phase Alignment
-    </button>
-    <div id="coherenceStatus" style="font-size:0.8em;color:#aaa;padding:4px 0">
-      Coherence: —
-    </div>
-  </div>
-
-  <div style="margin:12px 0;padding:10px;background:rgba(0,0,0,0.3);border:1px solid #1a2438;border-radius:6px;max-height:150px;overflow-y:auto">
-    <h4 style="margin-top:0;color:#aaff00;font-size:0.9em">Active Routes</h4>
-    <div id="activeRoutesList" style="font-size:0.85em;color:#aaa">
-      <p style="margin:0">No routes configured</p>
-    </div>
-  </div>
-</div>
 
 <!-- === PHASE 30: MASTERING SUITE PANEL ===-->
 <div id="masteringPanel" style="position:fixed;bottom:20px;right:810px;width:380px;background:var(--bg-card);border:1px solid rgba(170,255,0,0.3);border-radius:12px;padding:16px;box-shadow:0 20px 60px rgba(0,0,0,0.5);z-index:900;max-height:75vh;overflow-y:auto;display:none">

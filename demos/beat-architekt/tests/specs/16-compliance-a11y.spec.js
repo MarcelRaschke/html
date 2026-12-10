@@ -66,7 +66,10 @@ async function seedData(page) {
     anthropicApiKey = 'sk-ant-test-0123456789abcdef';
     localStorage.setItem('anthropicApiKey', anthropicApiKey);
     setAIMixBalanceProfile('neutral');
-    createWorkspace('Datenschutz-Test', 'Phase 45');
+    // Phase 47: statt der entfernten Workspaces die Cloud-Sync-Einstellungen (ohne Verbindung bleibt der Abgleich aus)
+    document.getElementById('firebaseProjectId').value = 'demo-projekt';
+    closeCloudSyncModal();
+    enableCloudSync(false);
     generateSetlist();
     if (typeof collabCreateRoom === 'function') collabCreateRoom('Datenschutz-Test');
     if (!db) await initDB();
@@ -189,7 +192,7 @@ test.describe('Datenschutz, KI-Transparenz, Barrierefreiheit (Phase 45)', () => 
     expect(after.log.complete).toBe(true);
     expect(after.log.indexedDB).toEqual([{ name: 'iVDJBeatArchitekt', deleted: true, blocked: false }]);
     expect(after.log.localStorageKeys).toEqual(expect.arrayContaining(['anthropicApiKey', 'beatArchitekt.aiMixBalanceProfile',
-      'collaborationWorkspaces', 'phase34Setlist']));
+      'phase34Setlist']));
     expect(after.log.localStorageKeys).not.toContain('fremdeApp.einstellung');
     // sessionStorage ueberlebt das Neuladen im selben Tab; die Loeschung muss ihn daher selbst leeren
     expect(after.log.sessionStorageKeys).toEqual(['baCollabIds']);
@@ -533,7 +536,8 @@ test.describe('Datenschutz, KI-Transparenz, Barrierefreiheit (Phase 45)', () => 
       role: e.panel.getAttribute('role'),
       name: e.panel.getAttribute('aria-label') || (document.getElementById(e.panel.getAttribute('aria-labelledby')) || {}).textContent
     })));
-    expect(panels.length).toBeGreaterThanOrEqual(18);
+    // Phase 47: Stem-, Cross-Stem- und Release-Planungs-Panel entfernt (20 -> 17)
+    expect(panels.length).toBeGreaterThanOrEqual(16);
     const findings = {};
     for (const p of panels) {
       expect(p.role, p.id).toBe('dialog');
