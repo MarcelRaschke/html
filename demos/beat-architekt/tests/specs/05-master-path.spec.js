@@ -84,12 +84,10 @@ for (const fallback of [false, true]) {
 
 test.describe('Video-Export', () => {
   test('vor dem ersten Play ein Hinweis statt Fehler, danach WebM aus dem Master-Ausgang', async ({ app, page }, testInfo) => {
-    // Chromium im Container hat keine MediaStreamAudioDestination: Shim zaehlt, ob der Master-Bus angeschlossen wird
+    // Zaehlt, ob der Master-Bus an den MediaStream-Abzweig angeschlossen und danach wieder getrennt wird.
+    // Phase 50: die App nutzt createMediaStreamDestination (vorher ein nicht existierender Name, Videos waren stumm).
     await app.load(() => {
-      window.__shim = { created: 0, connected: 0, disconnected: 0 };
-      if (typeof AudioContext.prototype.createMediaStreamAudioDestination !== 'function') {
-        AudioContext.prototype.createMediaStreamAudioDestination = function () { const g = this.createGain(); g.stream = new MediaStream(); window.__shim.created++; return g; };
-      }
+      window.__shim = { connected: 0, disconnected: 0 };
       const conn = AudioNode.prototype.connect, disc = AudioNode.prototype.disconnect;
       AudioNode.prototype.connect = function (d, ...r) { if (d && d.stream instanceof MediaStream) window.__shim.connected++; return conn.call(this, d, ...r); };
       AudioNode.prototype.disconnect = function (d, ...r) { if (d && d.stream instanceof MediaStream) window.__shim.disconnected++; return disc.call(this, d, ...r); };
@@ -117,5 +115,7 @@ test.describe('Video-Export', () => {
     expect(after.shim.connected).toBeGreaterThan(0);
     expect(after.shim.disconnected).toBeGreaterThan(0);
     expect(after.destCleared).toBe(true);
+    // Phase 50: das Video hat eine Opus-Tonspur (Codec-ID im WebM-Header)
+    expect(b.includes(Buffer.from('A_OPUS'))).toBe(true);
   });
 });

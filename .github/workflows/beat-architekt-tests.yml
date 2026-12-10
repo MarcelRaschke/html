@@ -41,8 +41,9 @@ jobs:
           cache: npm
           cache-dependency-path: demos/beat-architekt/tests/package-lock.json
 
-      - name: ffmpeg und xmllint installieren
-        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg libxml2-utils
+      # Phase 50: mkvtoolnix (mkvinfo) fuer die Pruefung der Matroska-Tags im Video-Export
+      - name: ffmpeg, xmllint und mkvtoolnix installieren
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg libxml2-utils mkvtoolnix
 
       # Phase 46: die CSP im Meta-Tag traegt die SHA-256 der Inline-Skripte; ohne Pakete, scheitert sofort bei Abweichung
       - name: CSP-Hashes pruefen

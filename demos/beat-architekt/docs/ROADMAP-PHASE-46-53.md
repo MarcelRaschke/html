@@ -194,7 +194,13 @@ Abnahme:
 - Ein Take ohne KI-Inhalt bleibt ohne Kennzeichnung.
 - Die Einblendung ist im exportierten Bild nachweisbar (Pixelpruefung eines Frames).
 
-Stand: offen.
+Stand: umgesetzt (2026-12-10), Abnahme `tests/specs/23-ki-kennzeichnung-video.spec.js`. Festlegungen und Abweichungen, nach Abstimmung:
+
+- Die Einblendung steht ab dem ersten KI-Inhalt bis zum Ende der Aufnahme. Geprueft werden alle Frames (4 pro Sekunde), nicht nur einer.
+- Der Remux baut das Segment neu auf (SeekHead, Tags, Cluster, Cues) und liest auch unbekannte Groessen. Die Blockdaten bleiben unveraendert, der Test vergleicht alle Pakete.
+- iXML kommt schon jetzt in jeden gekennzeichneten WAV-Export. Bisher hatten WAVs nur INFO und `aipv`; die Stems aus Phase 52 erben das ueber denselben Encoder.
+- Das Wasserzeichen ist mit `tools/watermark-eval.cjs` gemessen. Es ist robust gegen MP3, AAC, Pegel und Resampling, versagt aber bei Ausschnitten, und die Hoerbarkeit ist nicht belegt. Entscheidung: nicht in der App (`docs/WASSERZEICHEN-BEWERTUNG.md`).
+- Nebenbefund: Der Video-Export rief `createMediaStreamAudioDestination` auf, eine Funktion, die es nicht gibt; die Videos waren deshalb stumm. Jetzt `createMediaStreamDestination`, Spec 05 und 23 pruefen die Opus-Spur.
 
 ### Phase 51: Kollaboration Stufe 2
 

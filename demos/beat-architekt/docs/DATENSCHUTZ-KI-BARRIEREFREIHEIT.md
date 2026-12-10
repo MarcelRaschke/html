@@ -1,6 +1,6 @@
 # Beat Architekt: Datenschutz, KI-Transparenz, Barrierefreiheit
 
-Stand: 2026-12-10 (Phase 49). Abnahme: `tests/specs/16-compliance-a11y.spec.js`, Sicherheit `tests/specs/19-security.spec.js`.
+Stand: 2026-12-10 (Phase 50). Abnahme: `tests/specs/16-compliance-a11y.spec.js`, Video und iXML `tests/specs/23-ki-kennzeichnung-video.spec.js`, Sicherheit `tests/specs/19-security.spec.js`.
 
 Dieses Dokument beschreibt den technischen Stand der Demo. Es ist keine Rechtsberatung; die Einordnung nach DSGVO, revDSG und EU AI Act ist vor einem produktiven Einsatz durch die verantwortliche Stelle zu pruefen.
 
@@ -110,7 +110,7 @@ Die KI-Mix-Analyse (`mix`) wird auf Audio nicht gekennzeichnet: Sie schlaegt EQ-
 
 | Format | Klartext-Hinweis | Maschinenlesbar |
 |---|---|---|
-| WAV | INFO/ICMT (nach der ISRC, getrennt mit " \| ") | eigener RIFF-Chunk `aipv` mit JSON |
+| WAV | INFO/ICMT (nach der ISRC, getrennt mit " \| "); iXML `NOTE` (Phase 50) | eigener RIFF-Chunk `aipv` mit JSON; iXML `USER` mit `AI_GENERATED=true` und `AI_PROVENANCE=` JSON (Phase 50) |
 | AIFF | ANNO (letzter ANNO-Chunk, ffmpeg liest ihn als `comment`) | ANNO `AI-PROVENANCE {JSON}` |
 | MP3 (ID3v2.4) | COMM, Sprache `deu` | TXXX `AI_GENERATED` = `true`, TXXX `AI_PROVENANCE` = JSON |
 | Opus (Vorbis-Kommentare) | `COMMENT` | `AI_GENERATED`, `AI_PROVENANCE` |
@@ -119,7 +119,26 @@ Die KI-Mix-Analyse (`mix`) wird auf Audio nicht gekennzeichnet: Sie schlaegt EQ-
 
 Die Aufnahme-Anzeige meldet "enthaelt KI-generierte Inhalte", die Export-Queue "KI-gekennzeichnet". Das ERN-XML im Release-Paket bleibt unveraendert, weil ERN 4.3 kein Feld fuer KI-Herkunft vorsieht und das Schema geprueft wird. Der Test liest jede Datei mit ffprobe bzw. byteweise (WAV-Chunk, AIFF-ANNO) zurueck und prueft, dass ein menschlicher Take unmarkiert bleibt.
 
-Grenzen: Metadaten lassen sich beim Umkodieren entfernen. Ein robustes Audio-Wasserzeichen ist nicht umgesetzt.
+Grenzen: Metadaten lassen sich beim Umkodieren entfernen. Ein Audio-Wasserzeichen ist bewertet und gemessen, aber bewusst nicht umgesetzt (siehe 2.6 und [WASSERZEICHEN-BEWERTUNG.md](WASSERZEICHEN-BEWERTUNG.md)).
+
+Stem-Exporte (ab Phase 52) laufen ueber denselben WAV-Encoder und tragen damit INFO, `aipv` und iXML, sobald ihr Take KI-Inhalt enthaelt.
+
+### 2.5 Video-Export (Phase 50)
+
+Der Video-Export nimmt das Visualizer-Bild (1280 x 720, 30 fps) und den Master-Ausgang als Opus-Tonspur auf (WebM ueber MediaRecorder). Bis Phase 50 waren die Videos stumm, weil die App eine nicht existierende Funktion aufrief; sie nutzt jetzt `createMediaStreamDestination`.
+
+- Herkunft: Waehrend der Video-Aufnahme sammelt `takeNoteProvenance()` dieselben KI-Quellen wie fuer den Master-Take, also jedes KI-Pattern oder jeden Remix, den der Sequencer waehrend der Aufnahme spielt. Beim Stopp entsteht `buildTakeProvenance(..., 'Video-Export')`.
+- Sichtbar: Ab dem ersten KI-Inhalt steht bis zum Ende der Aufnahme ein Streifen am unteren Bildrand im Bild: schwarz, weisse Schrift, Hinweis und Generator. Er liegt ueber allen Visualizer-Ebenen und haengt nicht von deren Schaltern ab.
+- Maschinenlesbar: Nach der Aufnahme baut `webmAddTags()` das WebM ohne Neukodierung neu auf und legt ein Matroska-Tags-Element vor die Cluster. Es enthaelt einen Tag fuer das ganze Segment mit `COMMENT` (Klartext), `AI_GENERATED` = `true` und `AI_PROVENANCE` (JSON); die Namen sind dieselben wie bei MP3, Opus und M4A.
+- Umbau der Datei: SeekHead und Cues-Positionen werden neu berechnet, vorhandene Tags bleiben erhalten. Unbekannte Segment- und Cluster-Groessen (Firefox, Live-Muxer) werden gelesen und als bekannte Groessen geschrieben. Die Blockdaten bleiben byte-identisch.
+- Fehlerfall: Scheitert der Umbau, wird das Original ausgeliefert. Der Status meldet dann ausdruecklich, dass nur die Einblendung kennzeichnet.
+- Ohne KI-Inhalt: keine Einblendung, kein Umbau, die Datei bleibt so, wie MediaRecorder sie schreibt.
+
+Der Test prueft die Tags mit ffprobe und mkvinfo, dekodiert die ganze Datei und wertet den Einblendungsstreifen aller Frames pixelweise aus. Dabei gilt: vor dem KI-Inhalt keine Einblendung, danach in jedem Frame.
+
+### 2.6 Audio-Wasserzeichen
+
+Ein Spread-Spectrum-Wasserzeichen ist mit `tools/watermark-eval.cjs` gemessen. Es ist robust gegen MP3 und AAC bis 64 kbit/s, Pegelaenderung, Clipping und Resampling, versagt aber bei Ausschnitten. Die Hoerbarkeit ist nicht belegt. Entscheidung: nicht in der App, Wiedervorlage unter festen Bedingungen (siehe [WASSERZEICHEN-BEWERTUNG.md](WASSERZEICHEN-BEWERTUNG.md)).
 
 ## 3. Barrierefreiheit (WCAG 2.2, Stufe AA als Ziel)
 
@@ -165,5 +184,5 @@ Selbst gehostete Dateien:
 
 1. Erledigt mit Phase 49: Der Anthropic-Schluessel liegt nur noch auf dem eigenen KI-Proxy; im Browser stehen Adresse (localStorage) und Anmeldung fuer die Sitzung (sessionStorage, im Export geschwaerzt). Der Firebase-Schluessel liegt weiter im localStorage (Phase 48).
 2. Erledigt mit Phase 49: Der Proxy sendet `anthropic-version: 2026-10-21`; der Browser spricht Anthropic nicht mehr direkt an.
-3. Audio: kein Wasserzeichen (siehe 2.4). Video-Export (WebM ueber MediaRecorder) traegt keine Kennzeichnung. Die fruehere Attrappe "Neural Stem Separation" (skaliertes Rauschen statt Trennung) ist mit Phase 47 entfernt. Umsetzung: Phase 50 kennzeichnet Video, Phase 52 baut die Stem-Trennung echt und kennzeichnet deren Exporte.
+3. Erledigt mit Phase 50: Der Video-Export traegt Einblendung und Matroska-Tags (2.5), WAV zusaetzlich iXML. Das Audio-Wasserzeichen ist bewertet und bewusst nicht umgesetzt (2.6). Die Stem-Trennung baut Phase 52 neu; ihre Exporte laufen ueber denselben gekennzeichneten WAV-Encoder.
 4. Bildschirmleser-Test mit NVDA/VoiceOver steht aus; axe deckt nur automatisch pruefbare Kriterien ab. Umsetzung: Phase 53.

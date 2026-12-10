@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <!-- Phase 46: Content-Security-Policy. Die sha256-Werte sind die Hashes der beiden Inline-Skripte; nach jeder Skript-Aenderung: node demos/beat-architekt/tools/csp-hash.cjs --write -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' blob: 'sha256-jMbjup2htXqctdHz3traF6rT89B1vdyYhT7cGGzQOrs=' 'sha256-kHhqpnVseaI6foxQ8/iYar4zoqvgw4+9KDz48etDJSY='; worker-src blob:; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob:; media-src 'self' data: blob:; connect-src 'self' https: wss: ws://localhost:* ws://127.0.0.1:* http://localhost:* http://127.0.0.1:*; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' blob: 'sha256-zG/eaXxAx1EU1q4oA/W9saI0LHtJiXcyOt6hcWsFIyc=' 'sha256-kHhqpnVseaI6foxQ8/iYar4zoqvgw4+9KDz48etDJSY='; worker-src blob:; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob:; media-src 'self' data: blob:; connect-src 'self' https: wss: ws://localhost:* ws://127.0.0.1:* http://localhost:* http://127.0.0.1:*; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>DJ Jesse Jay — Beat Architekt | AI v2.0</title>
 <link rel="icon" type="image/png" href="assets/djjj-favicon.png">
@@ -1731,6 +1731,9 @@ function markGridEditedByUser() {
 // anderweitig ersetzt, gilt sie nicht mehr.
 let takeAiSources = null;      // Map system -> Herkunft, nur waehrend einer Aufnahme
 let takeProvenanceRecord = null; // { buffer, provenance }
+// Phase 50: KI-Herkunft des laufenden Video-Exports. Gleiche Regel wie beim Master-Take: eine KI-Quelle zaehlt,
+// sobald der Sequencer sie waehrend der Video-Aufnahme spielt. Ab diesem Moment steht die Einblendung im Bild.
+let videoAiSources = null;
 
 function takeNoteProvenance() {
   // Herkunft zaehlt nur, solange der Sequencer das Grid spielt: nach Stop laeuft die Aufnahme noch 1 s
@@ -1738,16 +1741,17 @@ function takeNoteProvenance() {
   // Nach Erreichen der Aufnahmegrenze kommt kein Audio mehr in den Take, also auch keine Herkunft.
   // Bereits gesammelte Quellen bleiben erhalten, sie gehoeren zum ausklingenden Signal.
   if (takeAiSources && isPlaying && !masterRecorderFull() && gridProvenance && gridProvenance.aiGenerated) takeAiSources.set(gridProvenance.system, { ...gridProvenance });
+  if (videoAiSources && isPlaying && gridProvenance && gridProvenance.aiGenerated) videoAiSources.set(gridProvenance.system, { ...gridProvenance });
 }
 
-function buildTakeProvenance(sources) {
+function buildTakeProvenance(sources, scope = 'Master-Take') {
   const list = sources ? [...sources.values()] : [];
   if (!list.length) return null;
   const uniq = arr => [...new Set(arr.filter(Boolean))];
   return {
     aiGenerated: true,
     notice: AI_NOTICE,
-    scope: 'Master-Take',
+    scope,
     systems: list.map(x => x.system),
     generator: uniq(list.map(x => x.generator)).join(' + '),
     method: uniq(list.map(x => x.method)).join(' + '),
@@ -2147,6 +2151,7 @@ let isRecording = false;
 let mediaRecorder = null;
 let videoExportAudioDest = null; // MediaStream-Abzweig des Master-Ausgangs fuer den Video-Export
 let recordedChunks = [];
+let videoExportProvenance = null; // Phase 50: Herkunft des zuletzt beendeten Video-Exports
 let videoExportAnalyzer = {
   waveform: { enabled: true, smoothing: 0.8 },
   spectrum: { enabled: true, barCount: 32 },
@@ -3887,6 +3892,13 @@ function riffChunk(id, data) {
   return concatBytes([ascii(id), u32le(data.length), data, pad]);
 }
 
+// iXML (Version 2.10) mit KI-Herkunft. xmlEsc stammt aus dem Release-Paket (Phase 38).
+function wavIxml(title, ai) {
+  return '<?xml version="1.0" encoding="UTF-8"?>\n<BWFXML>\n  <IXML_VERSION>2.10</IXML_VERSION>\n' +
+    (title ? `  <PROJECT>${xmlEsc(title)}</PROJECT>\n` : '') +
+    `  <NOTE>${xmlEsc(ai.line)}</NOTE>\n  <USER>AI_GENERATED=true&#10;AI_PROVENANCE=${xmlEsc(ai.json)}</USER>\n</BWFXML>\n`;
+}
+
 function encodeWAV(buffer, opts = {}) {
   const bitDepth = opts.bitDepth === 24 ? 24 : 16;
   const nch = buffer.numberOfChannels, sr = buffer.sampleRate;
@@ -3905,6 +3917,8 @@ function encodeWAV(buffer, opts = {}) {
     if (info.length) chunks.push(riffChunk('LIST', concatBytes([ascii('INFO'), ...info])));
     // Phase 45: maschinenlesbare KI-Herkunft als eigener Chunk (Leser ueberspringen unbekannte Chunks)
     if (ai) chunks.push(riffChunk('aipv', textEnc.encode(ai.json)));
+    // Phase 50: dieselbe Herkunft im iXML-Chunk, den DAWs und Feldrecorder-Software lesen (NOTE Klartext, USER maschinenlesbar)
+    if (ai) chunks.push(riffChunk('iXML', textEnc.encode(wavIxml(m.title, ai))));
   }
   const body = concatBytes([ascii('WAVE'), ...chunks]);
   return new Blob([concatBytes([ascii('RIFF'), u32le(body.length), body])], { type: 'audio/wav' });
@@ -11302,6 +11316,179 @@ function initRemixPresets() {
   populateRemixPresets();
 }
 
+// ---------- Phase 50: WebM/Matroska-Tags (EBML-Remux) ----------
+// MediaRecorder schreibt WebM ohne Metadaten. webmAddTags() baut das Segment neu auf und legt die
+// KI-Herkunft als Matroska-Tags (Tags > Tag > SimpleTag) vor die Cluster. Gelesen werden bekannte und
+// unbekannte Groessen (Chrome schreibt bekannte, Firefox und Live-Muxer unbekannte Segment- und Cluster-Groessen).
+// SeekHead und Void entfallen und werden neu geschrieben, Cues-Positionen werden auf die neuen Cluster-Offsets
+// umgerechnet. Blockdaten bleiben byte-identisch.
+const EBML_ID = {
+  Segment: 0x18538067, SeekHead: 0x114D9B74, Seek: 0x4DBB, SeekID: 0x53AB, SeekPosition: 0x53AC, Void: 0xEC,
+  Info: 0x1549A966, Tracks: 0x1654AE6B, Cluster: 0x1F43B675, Cues: 0x1C53BB6B, CuePoint: 0xBB,
+  CueTrackPositions: 0xB7, CueClusterPosition: 0xF1, Tags: 0x1254C367, Tag: 0x7373, Targets: 0x63C0,
+  SimpleTag: 0x67C8, TagName: 0x45A3, TagString: 0x4487, TagLanguage: 0x447A
+};
+// Elemente der Segment-Ebene: beenden einen Cluster unbekannter Groesse
+const EBML_LEVEL1 = new Set([EBML_ID.SeekHead, EBML_ID.Info, EBML_ID.Tracks, EBML_ID.Cluster, EBML_ID.Cues, EBML_ID.Tags,
+  0x1043A770 /* Chapters */, 0x1941A469 /* Attachments */]);
+
+function ebmlReadVint(buf, pos, keepMarker) {
+  const first = buf[pos];
+  if (first === undefined || first === 0) throw new Error(`EBML: ungueltige Laengenangabe bei Byte ${pos}`);
+  let len = 1;
+  while (!(first & (0x80 >> (len - 1)))) len++;
+  if (pos + len > buf.length) throw new Error('EBML: Datei endet in einer Laengenangabe');
+  let value = keepMarker ? first : first & (0xff >> len);
+  let allOnes = (first & (0xff >> len)) === (0xff >> len);
+  for (let i = 1; i < len; i++) { value = value * 256 + buf[pos + i]; if (buf[pos + i] !== 0xff) allOnes = false; }
+  return { value, len, unknown: !keepMarker && allOnes };
+}
+
+// Ein Element ab pos: { id, start, dataStart, end, unknown }. Bei unbekannter Groesse ist end vorlaeufig limit.
+function ebmlElement(buf, pos, limit) {
+  const id = ebmlReadVint(buf, pos, true);
+  const size = ebmlReadVint(buf, pos + id.len, false);
+  const dataStart = pos + id.len + size.len;
+  const end = size.unknown ? limit : dataStart + size.value;
+  if (end > limit) throw new Error(`EBML: Element 0x${id.value.toString(16)} ragt ueber das Dateiende hinaus`);
+  return { id: id.value, start: pos, dataStart, end, unknown: size.unknown };
+}
+
+function ebmlSize(n) {
+  for (let len = 1; len <= 8; len++) {
+    if (n < Math.pow(2, 7 * len) - 1) {
+      const out = new Uint8Array(len);
+      let v = n;
+      for (let i = len - 1; i >= 0; i--) { out[i] = v % 256; v = Math.floor(v / 256); }
+      out[0] |= 0x80 >> (len - 1);
+      return out;
+    }
+  }
+  throw new Error('EBML: Element zu gross');
+}
+
+function ebmlIdBytes(id) {
+  const out = [];
+  for (let v = id; v > 0; v = Math.floor(v / 256)) out.unshift(v % 256);
+  return Uint8Array.from(out);
+}
+
+function ebmlEl(id, payload) {
+  const data = payload instanceof Uint8Array ? payload : concatBytes(payload);
+  return concatBytes([ebmlIdBytes(id), ebmlSize(data.length), data]);
+}
+
+// Unsigned Integer mit fester Laenge (8 Byte): Positionen aendern so die Groesse von SeekHead und Cues nicht
+function ebmlUint8(id, value) {
+  const b = new Uint8Array(8);
+  let v = value;
+  for (let i = 7; i >= 0; i--) { b[i] = v % 256; v = Math.floor(v / 256); }
+  return ebmlEl(id, b);
+}
+
+function ebmlChildren(buf, start, end) {
+  const out = [];
+  for (let pos = start; pos < end;) {
+    const el = ebmlElement(buf, pos, end);
+    if (el.unknown) throw new Error('EBML: unbekannte Groesse unterhalb der Segment-Ebene');
+    out.push(el);
+    pos = el.end;
+  }
+  return out;
+}
+
+// Cues neu schreiben: CueClusterPosition ueber die Zuordnung alter zu neuer Cluster-Offsets
+function ebmlRewriteCues(buf, cues, clusterMap) {
+  const rewrite = (start, end) => ebmlChildren(buf, start, end).map(el => {
+    if (el.id === EBML_ID.CuePoint || el.id === EBML_ID.CueTrackPositions) return ebmlEl(el.id, rewrite(el.dataStart, el.end));
+    if (el.id === EBML_ID.CueClusterPosition) {
+      let old = 0;
+      for (let i = el.dataStart; i < el.end; i++) old = old * 256 + buf[i];
+      if (!clusterMap.has(old)) throw new Error('EBML: Cue verweist auf keinen Cluster');
+      return ebmlUint8(el.id, clusterMap.get(old));
+    }
+    return buf.subarray(el.start, el.end);
+  });
+  return ebmlEl(EBML_ID.Cues, rewrite(cues.dataStart, cues.end));
+}
+
+// tags: Liste [name, wert] fuer einen Tag ohne Targets (gilt fuer das ganze Segment)
+function webmAddTags(input, tags) {
+  const buf = input instanceof Uint8Array ? input : new Uint8Array(input);
+  let pos = 0, seg = null;
+  while (pos < buf.length) {
+    const el = ebmlElement(buf, pos, buf.length);
+    if (el.id === EBML_ID.Segment) { seg = el; break; }
+    pos = el.end;
+  }
+  if (!seg) throw new Error('EBML: kein Segment gefunden');
+  const head = buf.subarray(0, seg.start);
+  const segEnd = seg.end;
+  const parts = { info: null, tracks: null, cues: null, tags: [], other: [], clusters: [] };
+  for (let p = seg.dataStart; p < segEnd;) {
+    const el = ebmlElement(buf, p, segEnd);
+    if (el.unknown) {
+      if (el.id !== EBML_ID.Cluster) throw new Error(`EBML: unbekannte Groesse bei 0x${el.id.toString(16)}`);
+      let q = el.dataStart; // Cluster laeuft bis zum naechsten Element der Segment-Ebene
+      while (q < segEnd) {
+        const id = ebmlReadVint(buf, q, true).value;
+        if (EBML_LEVEL1.has(id)) break;
+        const child = ebmlElement(buf, q, segEnd);
+        if (child.unknown) throw new Error('EBML: unbekannte Groesse in einem Cluster');
+        q = child.end;
+      }
+      el.end = q;
+    }
+    const rel = el.start - seg.dataStart;
+    if (el.id === EBML_ID.Info) parts.info = buf.subarray(el.start, el.end);
+    else if (el.id === EBML_ID.Tracks) parts.tracks = buf.subarray(el.start, el.end);
+    else if (el.id === EBML_ID.Cues) parts.cues = el;
+    else if (el.id === EBML_ID.Tags) parts.tags.push(...ebmlChildren(buf, el.dataStart, el.end).map(t => buf.subarray(t.start, t.end)));
+    else if (el.id === EBML_ID.Cluster) parts.clusters.push({ rel, data: buf.subarray(el.dataStart, el.end) });
+    else if (el.id !== EBML_ID.SeekHead && el.id !== EBML_ID.Void) parts.other.push(buf.subarray(el.start, el.end));
+    p = el.end;
+  }
+  if (!parts.info || !parts.tracks) throw new Error('EBML: Info oder Tracks fehlen');
+  const simple = tags.map(([name, value]) => ebmlEl(EBML_ID.SimpleTag, [ebmlEl(EBML_ID.TagName, textEnc.encode(name)),
+    ebmlEl(EBML_ID.TagLanguage, ascii('und')), ebmlEl(EBML_ID.TagString, textEnc.encode(value))]));
+  const tagsEl = ebmlEl(EBML_ID.Tags, [...parts.tags, ebmlEl(EBML_ID.Tag, [ebmlEl(EBML_ID.Targets, new Uint8Array(0)), ...simple])]);
+
+  // Cues nur behalten, wenn jede Position auf einen gelesenen Cluster zeigt (Probelauf mit den alten Offsets)
+  if (parts.cues) {
+    try { ebmlRewriteCues(buf, parts.cues, new Map(parts.clusters.map(c => [c.rel, c.rel]))); } catch (e) { parts.cues = null; }
+  }
+
+  // Layout: SeekHead, Info, Tracks, Tags, weitere (Chapters, Attachments), Cluster, Cues
+  const seekEntry = (id, position) => ebmlEl(EBML_ID.Seek, [ebmlEl(EBML_ID.SeekID, ebmlIdBytes(id)), ebmlUint8(EBML_ID.SeekPosition, position)]);
+  const seekIds = [EBML_ID.Info, EBML_ID.Tracks, EBML_ID.Tags].concat(parts.cues ? [EBML_ID.Cues] : []);
+  const offsets = {};
+  let off = ebmlEl(EBML_ID.SeekHead, seekIds.map(id => seekEntry(id, 0))).length; // feste Laenge, Werte egal
+  offsets[EBML_ID.Info] = off; off += parts.info.length;
+  offsets[EBML_ID.Tracks] = off; off += parts.tracks.length;
+  offsets[EBML_ID.Tags] = off; off += tagsEl.length;
+  for (const o of parts.other) off += o.length;
+  const clusterMap = new Map(), clusterEls = [];
+  for (const c of parts.clusters) {
+    const el = ebmlEl(EBML_ID.Cluster, c.data);
+    clusterMap.set(c.rel, off);
+    clusterEls.push(el);
+    off += el.length;
+  }
+  offsets[EBML_ID.Cues] = off;
+  const seekHead = ebmlEl(EBML_ID.SeekHead, seekIds.map(id => seekEntry(id, offsets[id])));
+  const body = [seekHead, parts.info, parts.tracks, tagsEl, ...parts.other, ...clusterEls];
+  if (parts.cues) body.push(ebmlRewriteCues(buf, parts.cues, clusterMap));
+  const segData = concatBytes(body);
+  return concatBytes([head, ebmlIdBytes(EBML_ID.Segment), ebmlSize(segData.length), segData]);
+}
+
+// Matroska-Tags fuer den KI-Hinweis: Klartext (COMMENT) und maschinenlesbar (AI_GENERATED, AI_PROVENANCE),
+// dieselben Namen wie bei MP3/Opus/M4A aus Phase 45
+function aiVideoTags(ai) {
+  const t = aiAudioTags(ai);
+  return t ? [['COMMENT', t.line], ['AI_GENERATED', 'true'], ['AI_PROVENANCE', t.json]] : null;
+}
+
 // === Phase 11: Video Export Functions ===
 
 function initVideoExportCanvas() {
@@ -11433,6 +11620,25 @@ function updateVideoCanvas() {
   if (videoExportAnalyzer.spectrum.enabled) drawSpectrum();
   if (videoExportAnalyzer.beatIndicator.enabled) drawBeatIndicator();
   if (videoExportAnalyzer.pattern.enabled) drawPatternOverlay();
+  if (videoAiSources && videoAiSources.size) drawAiNoticeOverlay();
+}
+
+// Phase 50: sichtbare KI-Kennzeichnung im Bild (EU AI Act Art. 50). Steht ab dem ersten KI-Inhalt der Aufnahme
+// bis zum Ende, unabhaengig von den Visualizer-Schaltern, und liegt ueber allen anderen Ebenen.
+function drawAiNoticeOverlay() {
+  const ctx = videoExportCtx, w = videoExportCanvas.width, h = videoExportCanvas.height;
+  const list = [...videoAiSources.values()];
+  const generators = [...new Set(list.map(x => x.generator).filter(Boolean))].join(' + ');
+  ctx.save();
+  ctx.fillStyle = '#000000';
+  ctx.fillRect(0, h - 76, w, 76);
+  ctx.fillStyle = '#ffffff';
+  ctx.textBaseline = 'top';
+  ctx.font = 'bold 26px sans-serif';
+  ctx.fillText(AI_NOTICE, 24, h - 70);
+  ctx.font = '18px sans-serif';
+  ctx.fillText(`Generator: ${generators}`, 24, h - 34);
+  ctx.restore();
 }
 
 function startVideoExport() {
@@ -11444,15 +11650,20 @@ function startVideoExport() {
   if (isRecording) return;
 
   initVideoExportCanvas();
+  videoAiSources = new Map(); // Phase 50: KI-Herkunft dieses Videos
+  videoExportProvenance = null;
+  takeNoteProvenance();
 
   const canvas = videoExportCanvas;
   const stream = canvas.captureStream(30);
 
   // Audio: Abzweig vom Master-Ausgang als MediaStream-Spur. Fehlt die API (manche Builds ohne
   // WebRTC/MediaStream), wird nur das Bild aufgenommen und das im Status vermerkt.
+  // Phase 50: Die Web-Audio-API heisst createMediaStreamDestination; der fruehere Name existiert nicht,
+  // dadurch waren die Videos bisher stumm.
   let audioNote = '';
-  if (typeof audioCtx.createMediaStreamAudioDestination === 'function') {
-    videoExportAudioDest = audioCtx.createMediaStreamAudioDestination();
+  if (typeof audioCtx.createMediaStreamDestination === 'function') {
+    videoExportAudioDest = audioCtx.createMediaStreamDestination();
     masteringState.meterBus.connect(videoExportAudioDest);
     const track = videoExportAudioDest.stream.getAudioTracks()[0];
     if (track) stream.addTrack(track); else audioNote = ' (ohne Ton: keine Audiospur verfuegbar)';
@@ -11496,6 +11707,9 @@ function stopVideoExport() {
   if (!mediaRecorder || !isRecording) return;
 
   isRecording = false;
+  // Phase 50: Herkunft zum Zeitpunkt des Stopps festhalten; danach kommt kein Bild mehr hinzu
+  videoExportProvenance = buildTakeProvenance(videoAiSources, 'Video-Export');
+  videoAiSources = null;
   mediaRecorder.stop();
 
   updateVideoExportStatus('Processing video...', 'processing');
@@ -11503,12 +11717,26 @@ function stopVideoExport() {
   document.getElementById('videoExportStopBtn').disabled = true;
 }
 
-function completeVideoExport() {
+async function completeVideoExport() {
   if (videoExportAudioDest) {
     try { masteringState.meterBus.disconnect(videoExportAudioDest); } catch (e) {}
     videoExportAudioDest = null;
   }
-  const blob = new Blob(recordedChunks, { type: 'video/webm' });
+  let blob = new Blob(recordedChunks, { type: 'video/webm' });
+  recordedChunks = [];
+  // Phase 50: KI-Herkunft als Matroska-Tags einbetten (Remux ohne Neukodierung). Ohne KI-Inhalt bleibt die Datei unveraendert.
+  const ai = videoExportProvenance;
+  let note = '';
+  const tags = aiVideoTags(ai);
+  if (tags) {
+    try {
+      blob = new Blob([webmAddTags(new Uint8Array(await blob.arrayBuffer()), tags)], { type: 'video/webm' });
+      note = ' · KI-gekennzeichnet (Einblendung und Matroska-Tags)';
+    } catch (e) {
+      console.warn('KI-Tags konnten nicht eingebettet werden:', e);
+      note = ' · Achtung: KI-Tags nicht eingebettet, nur die Einblendung im Bild kennzeichnet den Inhalt';
+    }
+  }
   const url = URL.createObjectURL(blob);
 
   const link = document.createElement('a');
@@ -11517,7 +11745,7 @@ function completeVideoExport() {
   link.click();
 
   URL.revokeObjectURL(url);
-  updateVideoExportStatus('Export complete!', 'success');
+  updateVideoExportStatus('Export complete!' + note, 'success');
 }
 
 function updateVideoExportStatus(message, state) {
