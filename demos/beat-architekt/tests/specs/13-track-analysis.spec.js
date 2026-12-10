@@ -1,6 +1,6 @@
 // Phase 42: Track-Analyse (BPM, Beatgrid, Tonart) und Rekordbox-XML.
 // Referenzset: synthetische Tracks mit bekanntem Tempo und bekannter Tonart (tests/fixtures/reference-tracks.js).
-const { test, expect } = require('../helpers');
+const { test, expect, injectScript } = require('../helpers');
 const fs = require('fs');
 const path = require('path');
 const { execFileSync, spawnSync } = require('child_process');
@@ -24,7 +24,7 @@ function c14n(file) { return execFileSync('xmllint', ['--c14n', file], { encodin
 
 // Referenzset im Browser rendern und im Analyse-Worker auswerten
 async function runReferenceSet(page, seedBase) {
-  await page.addScriptTag({ path: GENERATOR });
+  await injectScript(page, GENERATOR);
   return page.evaluate(async ({ seedBase }) => {
     const rows = [];
     for (let i = 0; i < REF_SET.length; i++) {

@@ -77,7 +77,14 @@ Abnahme:
 - In keinem bestehenden Spec erscheint eine CSP-Verletzung (`securitypolicyviolation`).
 - Ein statischer Test findet keine Template-Interpolation in `innerHTML` ohne Escape-Aufruf.
 
-Stand: offen.
+Stand: umgesetzt (2026-12-10), Abnahme `tests/specs/19-security.spec.js`. Abweichungen vom Plan, nach Abstimmung:
+
+- `default-src 'none'` statt `'self'`; jede Ressourcenart ist einzeln freigegeben.
+- `script-src` ohne `'unsafe-inline'`: alle 276 Inline-Handler (246 im HTML, 30 in JS-Vorlagen) sind durch `data-<ereignis>`-Attribute und einen delegierten Listener ersetzt; beide Inline-Skripte stehen mit SHA-256 im Meta-Tag (Pflege mit `tools/csp-hash.cjs`, Pruefung in der CI).
+- `connect-src` erlaubt https und wss allgemein, Klartext nur zu 127.0.0.1 und localhost. Die Ziele (Anthropic, IPFS-Proxy, Bridge) sind frei konfigurierbar; eine feste Liste wuerde eigene Server ausschliessen. Firebase entfaellt vorerst: das SDK wird nicht mehr geladen, Phase 48 bringt es selbst gehostet und erst nach dem Opt-in.
+- Subresource Integrity ist nicht noetig, weil kein Fremdabruf bleibt. lamejs ist gegen den npm-Stand gehasht und im Test festgehalten.
+- Acht Buttons im Stem-Panel riefen nicht vorhandene Funktionen auf (`showCrossStemRoutingModal`, `togglePerStemModulationPanel`) und sind entfallen; Phase 47 entfernt das Panel ohnehin.
+- `[::1]` ist fuer den IPFS-Proxy nicht mehr zulaessig, weil die CSP keine IPv6-Literale freigibt.
 
 ### Phase 47: Attrappen und toten Code entfernen
 

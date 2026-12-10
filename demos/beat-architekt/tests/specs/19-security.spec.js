@@ -1,0 +1,345 @@
+// Phase 46: Sicherheitsbasis im Browser.
+// Zwei Schichten, getrennt geprueft:
+//   1. Escaping: Nutzer-, Datei-, Import-, Netz- und KI-Daten erscheinen nur als Text (Kontext mit bypassCSP,
+//      damit allein das Escaping schuetzt).
+//   2. Content-Security-Policy: Inline-Handler, eingeschleuste Skripte, eval und Abrufe an fremde Klartext-Adressen
+//      werden blockiert, auch wenn eine Vorlage doch einmal unmaskiert waere.
+// Dazu: keine Fremdabrufe beim Start, lamejs aus assets/vendor, Semantik des delegierten Event-Dispatchers.
+const { test, expect } = require('../helpers');
+const fs = require('fs');
+const path = require('path');
+const { analyse } = require('../../tools/csp-hash.cjs');
+const { unsafeInterpolations } = require('../security-scan');
+
+const INDEX = path.join(__dirname, '..', '..', 'index.html');
+const HTML = () => fs.readFileSync(INDEX, 'utf8');
+const UI_EVENTS = ['click', 'input', 'change', 'submit', 'contextmenu'];
+
+// Nutzlasten: wuerden sie als HTML gerendert, setzten sie window.__xss oder hinterliessen ein Element mit on*-Attribut
+const P_IMG = '<img src=x onerror="window.__xss=(window.__xss||0)+1">';
+const P_SVG = '"><svg onload="window.__xss=(window.__xss||0)+1">';
+
+// Beobachter vor dem Laden der Seite: meldet jedes eingefuegte Element mit on*-Attribut sowie script/iframe/object
+const SENTINEL = () => {
+  window.__xssHits = [];
+  const check = el => {
+    if (!(el instanceof Element)) return;
+    for (const n of [el, ...el.querySelectorAll('*')]) {
+      const bad = [...n.attributes].some(a => /^on/i.test(a.name)) || /^(script|iframe|object|embed)$/i.test(n.localName) && !n.closest('head');
+      if (bad) window.__xssHits.push(n.outerHTML.slice(0, 160));
+    }
+  };
+  // erst nach dem Parsen: die eigenen Inline-Skripte der Seite sind kein Befund
+  document.addEventListener('DOMContentLoaded', () => new MutationObserver(list => list.forEach(m => m.addedNodes.forEach(check)))
+    .observe(document, { childList: true, subtree: true }));
+};
+
+async function expectNoXss(page) {
+  expect(await page.evaluate(() => window.__xss)).toBeUndefined();
+  expect(await page.evaluate(() => window.__xssHits)).toEqual([]);
+}
+
+function wav16(samples, sr) {
+  const n = samples.length, b = Buffer.alloc(44 + n * 2);
+  b.write('RIFF', 0); b.writeUInt32LE(36 + n * 2, 4); b.write('WAVE', 8); b.write('fmt ', 12); b.writeUInt32LE(16, 16);
+  b.writeUInt16LE(1, 20); b.writeUInt16LE(1, 22); b.writeUInt32LE(sr, 24); b.writeUInt32LE(sr * 2, 28); b.writeUInt16LE(2, 32); b.writeUInt16LE(16, 34);
+  b.write('data', 36); b.writeUInt32LE(n * 2, 40);
+  for (let i = 0; i < n; i++) b.writeInt16LE(Math.round(Math.sin(i / 20) * (i % 11025 < 400 ? 20000 : 500)), 44 + i * 2);
+  return b;
+}
+
+test.describe('Sicherheitsbasis (Phase 46): statische Pruefungen', () => {
+  test('CSP im Meta-Tag: strenge Direktiven, Hashes passen zu beiden Inline-Skripten', () => {
+    const html = HTML();
+    const r = analyse(html);
+    expect(r.meta, 'Content-Security-Policy-Meta fehlt').toBeTruthy();
+    expect(r.want).toHaveLength(2);
+    expect(r.have, 'Hashes veraltet: node demos/beat-architekt/tools/csp-hash.cjs --write').toEqual(r.want);
+    // Meta vor allen anderen Ressourcen im head
+    const head = html.slice(0, html.indexOf('</head>'));
+    expect(head.indexOf('http-equiv="Content-Security-Policy"')).toBeLessThan(head.search(/<link|<style|<script/));
+
+    const dir = Object.fromEntries(r.meta.policy.split(';').map(s => s.trim()).filter(Boolean)
+      .map(s => { const [k, ...v] = s.split(/\s+/); return [k, v]; }));
+    expect(dir['default-src']).toEqual(["'none'"]);
+    expect(dir['script-src'].filter(t => !t.startsWith("'sha256-"))).toEqual(["'self'", 'blob:']);
+    expect(dir['object-src']).toEqual(["'none'"]);
+    expect(dir['base-uri']).toEqual(["'none'"]);
+    expect(dir['form-action']).toEqual(["'none'"]);
+    expect(dir['font-src']).toEqual(["'self'"]);
+    expect(dir['worker-src']).toEqual(['blob:']);
+    // Klartext nur zu diesem Rechner; https und wss frei (Anthropic, eigener IPFS-Proxy, entfernte Bridge)
+    expect(dir['connect-src']).toEqual(["'self'", 'https:', 'wss:', 'ws://localhost:*', 'ws://127.0.0.1:*', 'http://localhost:*', 'http://127.0.0.1:*']);
+    expect(r.meta.policy).not.toMatch(/'unsafe-eval'|'strict-dynamic'|'unsafe-hashes'/);
+    for (const [k, v] of Object.entries(dir)) expect(v, `${k} ohne Platzhalter *`).not.toContain('*');
+    expect(dir['script-src']).not.toContain('data:');
+    expect(dir['script-src']).not.toContain("'unsafe-inline'");
+  });
+
+  test('keine Inline-Handler, kein javascript:, keine fremden Ressourcen im Quelltext', () => {
+    const html = HTML();
+    const handlers = html.match(/\son[a-z]+\s*=\s*["'`]/gi) || [];
+    expect(handlers, 'Inline-Handler gefunden; data-<ereignis> verwenden').toEqual([]);
+    expect(html).not.toMatch(/javascript:/i);
+    expect(html).not.toMatch(/<script[^>]+src=["']?https?:/i);
+    expect(html).not.toMatch(/<link[^>]+href=["']?https?:/i);
+    expect(html).not.toMatch(/@import|url\(\s*["']?https?:/i);
+    expect(html).not.toMatch(/https?:\/\/[^\s"'`)]*(jsdelivr|unpkg|googleapis|gstatic)/);
+  });
+
+  test('HTML-Vorlagen: jede Interpolation ist maskiert oder nachweislich unkritisch', () => {
+    const found = unsafeInterpolations(HTML());
+    expect(found.map(f => `Zeile ${f.line}: \${${f.expr}}`), 'escapeHtml() oder attrJson() verwenden').toEqual([]);
+  });
+
+  test('eingebettete Dateien: Schriften und lamejs mit Lizenzen, lamejs unveraendert gegenueber npm 1.2.1', () => {
+    const dir = path.join(__dirname, '..', '..', 'assets');
+    for (const f of ['fonts/jetbrains-mono-latin-wght-normal.woff2', 'fonts/outfit-latin-wght-normal.woff2',
+      'fonts/LICENSE-JetBrains-Mono-OFL.txt', 'fonts/LICENSE-Outfit-OFL.txt', 'vendor/LICENSE-lamejs.txt']) {
+      expect(fs.statSync(path.join(dir, f)).size, f).toBeGreaterThan(300);
+    }
+    const lame = fs.readFileSync(path.join(dir, 'vendor', 'lamejs-1.2.1.min.js'));
+    // SHA-256 der Datei aus dem npm-Paket lamejs@1.2.1 (identisch mit cdn.jsdelivr.net/npm/lamejs@1.2.1/lame.min.js)
+    expect(require('crypto').createHash('sha256').update(lame).digest('hex'))
+      .toBe('15d285e2587b3bdbfd18a68de6ce07cc074f7480a82c3815da2dc1c348ec6df4');
+  });
+});
+
+test.describe('Sicherheitsbasis (Phase 46): Laufzeit unter CSP', () => {
+  test('Start ohne Fremdabrufe: alle Anfragen an die eigene Origin, Schriften geladen', async ({ app, page }) => {
+    const foreign = [];
+    page.on('request', r => {
+      const u = r.url();
+      if (!u.startsWith('http://127.0.0.1:') && !u.startsWith('blob:') && !u.startsWith('data:')) foreign.push(u);
+    });
+    await app.load();
+    for (const tab of ['Overview', 'Features', 'Architektur', 'Beat Architekt']) {
+      await page.click(`.nav-btn:has-text("${tab}")`);
+      await page.waitForTimeout(150);
+    }
+    await app.initAudio();
+    await page.evaluate(() => document.querySelectorAll('[id$="Panel"]').forEach(p => { p.style.display = 'block'; }));
+    await page.waitForLoadState('networkidle');
+    expect(foreign).toEqual([]);
+    const fonts = await page.evaluate(async () => { await document.fonts.ready; return [...document.fonts].filter(f => f.status === 'loaded').map(f => f.family); });
+    expect(fonts).toEqual(expect.arrayContaining(['JetBrains Mono', 'Outfit']));
+  });
+
+  test('MP3-Encoder: lamejs kommt aus assets/vendor, nicht vom CDN', async ({ app, page }) => {
+    const urls = [];
+    page.on('request', r => urls.push(r.url()));
+    await app.load();
+    const ok = await page.evaluate(async () => { const l = await loadLamejs(); return typeof l.Mp3Encoder === 'function'; });
+    expect(ok).toBe(true);
+    expect(urls.filter(u => /lame/.test(u)).map(u => new URL(u).pathname)).toEqual(['/assets/vendor/lamejs-1.2.1.min.js']);
+    expect(urls.some(u => /jsdelivr/.test(u))).toBe(false);
+  });
+
+  test('CSP blockiert Inline-Handler, eingeschleuste Skripte, eval und Klartext-Abrufe an fremde Server', async ({ app, page }) => {
+    app.allowErrors(/Content Security Policy|Refused to|Failed to fetch|ERR_BLOCKED_BY_CSP/i);
+    await app.load();
+    const r = await page.evaluate(async () => {
+      const violations = [];
+      document.addEventListener('securitypolicyviolation', e => violations.push(e.effectiveDirective));
+      // als waere eine Vorlage unmaskiert geblieben
+      document.body.insertAdjacentHTML('beforeend', '<img id="cspProbe" src="data:," onerror="window.__csp1=1">');
+      const s = document.createElement('script'); s.textContent = 'window.__csp2=1'; document.body.appendChild(s);
+      // eval und new Function in einer eigenen Aufgabe der Seite: Code direkt aus page.evaluate (DevTools) ist von der CSP ausgenommen
+      const { evalBlocked, fnBlocked } = await new Promise(res => setTimeout(() => {
+        const out = { evalBlocked: false, fnBlocked: false };
+        try { (0, eval)('window.__csp3=1'); } catch (e) { out.evalBlocked = e instanceof EvalError; }
+        try { new Function('window.__csp4=1')(); } catch (e) { out.fnBlocked = e instanceof EvalError; }
+        res(out);
+      }, 0));
+      let fetchBlocked = false;
+      try { await fetch('http://example.com/'); } catch (e) { fetchBlocked = true; }
+      let wsBlocked = false;
+      try { const ws = new WebSocket('ws://example.com/'); await new Promise(res => { ws.onerror = () => { wsBlocked = true; res(); }; ws.onopen = res; setTimeout(res, 1500); }); } catch (e) { wsBlocked = true; }
+      await new Promise(res => setTimeout(res, 300));
+      document.getElementById('cspProbe').remove(); s.remove();
+      return { ran: [window.__csp1, window.__csp2, window.__csp3, window.__csp4], evalBlocked, fnBlocked, fetchBlocked, wsBlocked, violations };
+    });
+    expect(r.ran).toEqual([undefined, undefined, undefined, undefined]);
+    expect(r).toMatchObject({ evalBlocked: true, fnBlocked: true, fetchBlocked: true, wsBlocked: true });
+    expect(r.violations).toEqual(expect.arrayContaining(['script-src-attr', 'script-src-elem', 'script-src', 'connect-src']));
+  });
+
+  test('jede data-<ereignis>-Aktion im Quelltext ist eine Funktion auf window', async ({ app, page }) => {
+    const html = HTML();
+    const names = new Set();
+    for (const t of UI_EVENTS) for (const m of html.matchAll(new RegExp(`data-${t}="([^"]+)"`, 'g'))) names.add(m[1]);
+    expect(names.size).toBeGreaterThan(150);
+    await app.load();
+    const missing = await page.evaluate(list => list.filter(n => !/^[A-Za-z_$][\w$]*$/.test(n) || typeof window[n] !== 'function'), [...names]);
+    expect(missing).toEqual([]);
+  });
+
+  test('Dispatcher: Bubbling wie Inline-Handler, stopPropagation, preventDefault, this und Platzhalter', async ({ app, page }) => {
+    await app.load();
+    const r = await page.evaluate(() => {
+      const log = [];
+      window.__tOuter = function (a) { log.push(['outer', this.id, a]); };
+      window.__tInner = function (...a) { log.push(['inner', this.id, ...a.map(x => x instanceof Event ? 'Event:' + x.type : x instanceof Element ? 'El:' + x.id : x)]); };
+      window.__tStop = function (ev) { log.push(['stop']); ev.stopPropagation(); };
+      window.__tFalse = function () { log.push(['false']); return false; };
+      const box = document.createElement('div');
+      box.innerHTML = `
+        <input id="tSrc" value="  42.5 ">
+        <div id="tOuter" data-click="__tOuter" data-click-args='["$$literal"]'>
+          <button id="tInner" data-click="__tInner"
+            data-click-args='["$el", "$event", 7, {"$valueTrim":"tSrc"}, {"$valueFloat":"tSrc"}, {"$value":"tSrc"}, null]'>x</button>
+          <button id="tStop" data-click="__tStop" data-click-args='["$event"]'>s</button>
+        </div>
+        <input type="checkbox" id="tPrevent" data-click="__tOuter" data-click-args='["$checked"]' data-click-prevent>
+        <a id="tFalse" href="#nicht-folgen" data-click="__tFalse">f</a>
+        <input id="tVal" value="9" data-input="__tInner" data-input-args='["$valueNum", "$valueInt", "$value"]'>`;
+      document.body.appendChild(box);
+      const res = {};
+      document.getElementById('tInner').click();
+      res.bubble = log.splice(0);
+      document.getElementById('tStop').click();
+      res.stop = log.splice(0);
+      const cb = document.getElementById('tPrevent'); cb.click();
+      res.prevent = { checked: cb.checked, log: log.splice(0) };
+      const ev = new MouseEvent('click', { bubbles: true, cancelable: true });
+      document.getElementById('tFalse').dispatchEvent(ev);
+      res.returnFalse = { prevented: ev.defaultPrevented, hash: location.hash, log: log.splice(0) };
+      document.getElementById('tVal').dispatchEvent(new Event('input', { bubbles: true }));
+      res.input = log.splice(0);
+      box.remove();
+      ['__tOuter', '__tInner', '__tStop', '__tFalse'].forEach(n => delete window[n]);
+      return res;
+    });
+    expect(r.bubble).toEqual([['inner', 'tInner', 'El:tInner', 'Event:click', 7, '42.5', 42.5, '  42.5 ', null], ['outer', 'tOuter', '$literal']]);
+    expect(r.stop).toEqual([['stop']]);
+    expect(r.prevent.checked).toBe(false); // preventDefault bei Klick auf eine Checkbox nimmt den Haken zurueck
+    expect(r.prevent.log).toEqual([['outer', 'tPrevent', true]]); // waehrend des Klicks ist der Haken noch gesetzt
+    expect(r.returnFalse).toEqual({ prevented: true, hash: '', log: [['false']] });
+    expect(r.input).toEqual([['inner', 'tVal', 9, 9, '9']]);
+  });
+
+  test('Dispatcher: unbekannte Aktion erzeugt einen Konsolenfehler statt still zu schweigen', async ({ app, page }) => {
+    app.allowErrors(/Unbekannte Aktion "gibtEsNicht" \(data-click\)/);
+    await app.load();
+    await page.evaluate(() => {
+      const b = document.createElement('button'); b.setAttribute('data-click', 'gibtEsNicht');
+      document.body.appendChild(b); b.click(); b.remove();
+    });
+    expect(app.errors.some(e => /Unbekannte Aktion "gibtEsNicht"/.test(e))).toBe(true);
+  });
+});
+
+// Escaping-Schicht allein: CSP aus, damit ein Fehler im Escaping sichtbar wuerde
+test.describe('Sicherheitsbasis (Phase 46): Escaping ohne CSP', () => {
+  test.use({ bypassCSP: true });
+
+  test('Remix-Presets: Import und gespeicherter Bestand werden nur als Text angezeigt (Stored XSS)', async ({ app, page }) => {
+    await page.addInitScript(SENTINEL);
+    await page.addInitScript(([a, b]) => {
+      if (!sessionStorage.getItem('seeded')) {
+        localStorage.setItem('remixPresets', JSON.stringify([{ id: 1, name: a, prompt: b, strategy: 'subtle' }]));
+        sessionStorage.setItem('seeded', '1');
+      }
+    }, [P_IMG, P_SVG]);
+    await app.load();
+    await page.evaluate(() => { document.getElementById('remixPanel').style.display = 'block'; populateRemixPresets(); });
+    const list = page.locator('#remixPresetsList');
+    await expect(list).toContainText(P_IMG);
+    await page.setInputFiles('#presetsImportFile', { name: 'presets.json', mimeType: 'application/json',
+      buffer: Buffer.from(JSON.stringify([{ name: P_SVG, prompt: P_IMG, strategy: 'aggressive' }])) });
+    await expect(list).toContainText(P_SVG);
+    expect(await list.locator('img, svg').count()).toBe(0);
+    await expectNoXss(page);
+  });
+
+  test('Sample-Upload: Dateiname in Bibliothek und Loop-Vorschlaegen nur als Text', async ({ app, page }) => {
+    await page.addInitScript(SENTINEL);
+    await app.load();
+    await app.initAudio();
+    const name = P_IMG + '.wav';
+    await page.setInputFiles('#sampleUploadInput', { name, mimeType: 'audio/wav', buffer: wav16(new Float32Array(44100 * 2), 44100) });
+    await expect(page.locator('#sampleLibrary')).toContainText(name);
+    await expectNoXss(page);
+  });
+
+  test('Pattern-Bibliothek und Warteschlange: Pattern-Name nur als Text', async ({ app, page }) => {
+    await page.addInitScript(SENTINEL);
+    await app.load();
+    await app.openBeatArchitekt();
+    await page.evaluate(async n => { if (!db) await initDB(); await savePattern(n, 'techno'); }, P_SVG);
+    await page.evaluate(() => { renderPatternLibrary(); });
+    await expect(page.locator('#patternLibraryList')).toContainText(P_SVG);
+    await page.evaluate(() => { const p = patternLibrary[patternLibrary.length - 1]; patternQueue.push({ patternId: p.id, durationBars: 4 }); updatePatternQueueUI(); });
+    await expectNoXss(page);
+  });
+
+  test('KI-Antwort (Pattern-Generator): Name aus der API nur als Text', async ({ app, page }) => {
+    await page.addInitScript(SENTINEL);
+    const grid = Object.fromEntries(['kick', 'snare', 'clap', 'hihat', 'perc', 'bass', 'fx', 'shaker'].map(t => [t, Array(16).fill(0).map((_, i) => i % 4 === 0 ? 1 : 0)]));
+    await page.route('https://api.anthropic.com/**', route => route.fulfill({
+      status: 200,
+      headers: { 'content-type': 'application/json', 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' },
+      body: JSON.stringify({ content: [{ type: 'text', text: JSON.stringify({ name: P_IMG, genre: P_SVG, grid }) }] })
+    }));
+    await app.load();
+    await app.openBeatArchitekt();
+    await page.evaluate(() => { anthropicApiKey = 'sk-ant-test-0123456789abcdef'; });
+    await page.fill('#aiPrompt', 'Techno');
+    await page.click('#aiGeneratePanel button:has-text("Generate")');
+    await expect(page.locator('#aiPatternBadge')).toBeVisible();
+    await page.waitForTimeout(300);
+    await expectNoXss(page);
+  });
+
+  test('Live-Raum: Name und Kommentar aus dem zweiten Tab nur als Text', async ({ app, page }) => {
+    await page.addInitScript(SENTINEL);
+    await app.load();
+    await app.openBeatArchitekt();
+    const p2 = await page.context().newPage();
+    await p2.goto('/index.html', { waitUntil: 'load' });
+    await p2.waitForFunction(() => typeof collabJoinRoom === 'function' && !!document.getElementById('beatGrid'));
+    const room = await page.evaluate(() => collabCreateRoom('Gastgeber'));
+    await p2.evaluate(([r, n]) => collabJoinRoom(r, n), [room, P_IMG]);
+    await page.waitForFunction(() => collabRoom.peers.size === 1);
+    await p2.waitForFunction(() => collabRoom.synced);
+    await p2.evaluate(t => collabAddComment(t), P_SVG);
+    await page.waitForFunction(t => collabComments().some(c => c.text === t), P_SVG);
+    await page.evaluate(() => { const el = document.getElementById('collabPanel'); if (el) el.style.display = 'block'; collabRenderPanel(); });
+    await expect(page.locator('body')).toContainText(P_SVG);
+    await expectNoXss(page);
+    await p2.close();
+  });
+
+  test('Analytics-CSV: Dateiname und Plattformnamen nur als Text', async ({ app, page }) => {
+    await page.addInitScript(SENTINEL);
+    await app.load();
+    await page.click('#phase32AnalyticsToggleBtn');
+    const csv = 'Datum;Plattform;Titel;Land;Streams;Erloes;Waehrung\r\n' +
+      `2026-10-01;${P_IMG};${P_SVG};CH;100;1,00;EUR\r\n2026-10-02;Spotify;${P_IMG};DE;10;0,10;EUR\r\n`;
+    await page.setInputFiles('#analyticsCsvInput', { name: P_IMG + '.csv', mimeType: 'text/csv', buffer: Buffer.from(csv, 'utf8') });
+    await expect(page.locator('#analyticsImportBtn')).toBeVisible();
+    await page.click('#analyticsImportBtn');
+    await page.waitForTimeout(400);
+    await expect(page.locator('#phase32AnalyticsPanel')).toContainText(P_IMG);
+    await expectNoXss(page);
+  });
+
+  test('Release-Planung und Metadaten: Titel nur als Text', async ({ app, page }) => {
+    await page.addInitScript(SENTINEL);
+    app.allowErrors(/^dialog: ✅ Release scheduled/); // Bestaetigung der App per alert()
+    await app.load();
+    await page.evaluate(([a, b]) => {
+      document.getElementById('scheduleReleaseTitle').value = a;
+      document.getElementById('scheduleReleaseDate').value = '2030-01-01T12:00';
+      document.querySelector('input[name="schedulePlatform"]').checked = true;
+      scheduleRelease();
+      for (const id of ['metadataTitle', 'metadataArtist', 'metadataAlbum', 'metadataLabel']) {
+        const el = document.getElementById(id); el.value = b; el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true }));
+      }
+      if (typeof updateScheduleUI === 'function') updateScheduleUI();
+    }, [P_IMG, P_SVG]);
+    await page.waitForTimeout(200);
+    await expect(page.locator('body')).toContainText(P_IMG);
+    await expectNoXss(page);
+  });
+});

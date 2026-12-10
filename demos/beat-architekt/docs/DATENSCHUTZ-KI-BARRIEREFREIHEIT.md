@@ -1,6 +1,6 @@
 # Beat Architekt: Datenschutz, KI-Transparenz, Barrierefreiheit
 
-Stand: 2026-12-06 (Phase 45). Abnahme: `tests/specs/16-compliance-a11y.spec.js`.
+Stand: 2026-12-10 (Phase 46). Abnahme: `tests/specs/16-compliance-a11y.spec.js`, Sicherheit `tests/specs/19-security.spec.js`.
 
 Dieses Dokument beschreibt den technischen Stand der Demo. Es ist keine Rechtsberatung; die Einordnung nach DSGVO, revDSG und EU AI Act ist vor einem produktiven Einsatz durch die verantwortliche Stelle zu pruefen.
 
@@ -28,7 +28,7 @@ Massgeblich ist die Konstante `DATA_REGISTRY` in `index.html`. Der Test prueft, 
 | IndexedDB `iVDJBeatArchitekt` | `patterns` | Pattern-Bibliothek inkl. KI-Herkunft | Inhalt |
 | IndexedDB `iVDJBeatArchitekt` | `automation` | Automationskurven, Modulationsmatrix | Inhalt |
 
-Nicht verwendet: Cookies, Cache Storage, Tracking oder Analyse durch Dritte (statisch geprueft).
+Nicht verwendet: Cookies, Cache Storage, Tracking oder Analyse durch Dritte (statisch geprueft), Abrufe fremder Server beim Start (seit Phase 46; Schriften und Bibliotheken liegen bei der Anwendung, Netzwerkprotokoll im Test geprueft).
 
 ### 1.2 Uebermittlungen an Dritte
 
@@ -36,9 +36,13 @@ Nicht verwendet: Cookies, Cache Storage, Tracking oder Analyse durch Dritte (sta
 |---|---|---|
 | Anthropic PBC (`api.anthropic.com`, USA) | Prompt-Text, beim Remix zusaetzlich das aktuelle Pattern | nur Klick auf Generate bzw. Remix, nur mit eigenem API-Schluessel |
 | Andere Tabs dieses Browsers (BroadcastChannel, gleiche Origin) | Live-Raum: Anzeigename, Rolle, Grid-Aenderungen, Tempo, Swing, KI-Herkunft des Patterns, Kommentare | nur nach Erstellen oder Betreten eines Live-Raums; verlaesst den Browser nicht |
-| Google Firebase (eigenes Projekt) | Pattern-Daten | nur bei aktiviertem Cloud Sync mit eigener Konfiguration |
+| Google Firebase (eigenes Projekt) | Pattern-Daten | nur bei aktiviertem Cloud Sync mit eigener Konfiguration; seit Phase 46 wird das SDK nicht geladen, Cloud Sync ist bis Phase 48 inaktiv |
+| Eigener IPFS-Proxy (Kubo hinter Reverse Proxy mit Anmeldung, Phase 44) | Release-Paket: Audio, Cover, Metadaten (Titel, Kuenstlername, ISRC), Pruefsummen | nur Klick auf Veroeffentlichen mit eigener Adresse und eigenen Zugangsdaten; nur https, http nur zu 127.0.0.1 und localhost |
+| Live-Visuals-Bridge (eigener Rechner, Phase 43) | Beat-Zeiten, Onsets, Pegel, Tempo; keine Personendaten | nur nach Verbinden mit Token; ws:// nur zu 127.0.0.1 und localhost, entfernt nur wss:// |
 
-Drittlanduebermittlung in die USA: Art. 44 ff. DSGVO bzw. Art. 16 revDSG sind von der verantwortlichen Stelle zu pruefen. Daten im eigenen Firebase-Projekt werden durch die lokale Loeschung nicht entfernt.
+Drittlanduebermittlung in die USA: Art. 44 ff. DSGVO bzw. Art. 16 revDSG sind von der verantwortlichen Stelle zu pruefen. Daten im eigenen Firebase-Projekt werden durch die lokale Loeschung nicht entfernt. Inhalte im IPFS-Netz sind oeffentlich abrufbar, solange ein Knoten sie bereithaelt; die lokale Loeschung entfernt sie nicht.
+
+Bis Phase 45 gingen bei jedem Start ohne Anlass Anfragen und damit die IP-Adresse an Google Fonts (fonts.googleapis.com, fonts.gstatic.com), gstatic.com (Firebase-SDK) und jsDelivr (TF.js, onnxruntime), beim MP3-Export zusaetzlich an jsDelivr (lamejs). Seit Phase 46 entfallen alle diese Abrufe.
 
 ### 1.3 Auskunft und Datenuebertragbarkeit (Art. 15 und 20 DSGVO, Art. 25 und 28 revDSG)
 
@@ -128,7 +132,35 @@ Grenzen: Metadaten lassen sich beim Umkodieren entfernen. Ein robustes Audio-Was
 
 Pruefung: axe-core 4.14.1 (alle Regeln inkl. Best Practices) auf der Startansicht, der Beat-Architekt-Ansicht und jedem Panel, jeweils per Tastatur ueber den echten Toggle geoeffnet. Abnahme: keine kritischen und keine ernsten Befunde. Moderate Befunde (Ueberschriftenreihenfolge) sind nicht Teil der Abnahme.
 
-## 4. Offene Punkte
+## 4. Sicherheit im Browser (Phase 46)
+
+Zwei voneinander unabhaengige Schichten. Jede wird im Test fuer sich geprueft.
+
+1. Escaping. Jede Ausgabe von Nutzer-, Datei-, Import-, Netz- oder KI-Daten in HTML laeuft ueber `escapeHtml()`, Argumente in Attributen ueber `attrJson()`. Ein statischer Test (`tests/security-scan.js`, acorn-AST) prueft jede `${}`-Interpolation in HTML-Vorlagen; eine neue unmaskierte Stelle laesst den Test fehlschlagen. Dazu setzt Spec 19 in einem Kontext ohne CSP XSS-Nutzlasten in die Eingangspfade ein: Remix-Preset-Import und gespeicherter Bestand (vorher Stored XSS), Sample-Dateiname, Pattern-Name, KI-Antwort, Live-Raum (Name und Kommentar aus einem zweiten Tab), Analytics-CSV, Release-Planung. Rekordbox-XML prueft Spec 13.
+2. Content Security Policy als Meta-Tag am Anfang von `<head>`:
+
+```
+default-src 'none'; script-src 'self' blob: 'sha256-…' 'sha256-…'; worker-src blob:;
+style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob:; media-src 'self' data: blob:;
+connect-src 'self' https: wss: ws://localhost:* ws://127.0.0.1:* http://localhost:* http://127.0.0.1:*;
+manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'
+```
+
+- Skripte: nur die beiden Inline-Skripte ueber ihren SHA-256, Dateien der eigenen Origin (lamejs) und `blob:` fuer die AudioWorklets. Kein `'unsafe-inline'`, kein `'unsafe-eval'`. Inline-Handler (`onclick` usw.) sind damit gesperrt; alle 276 wurden durch `data-<ereignis>`-Attribute und einen delegierten Listener ersetzt (`uiDispatch()`). Er ruft nur Funktionen auf `window` auf, Argumente sind JSON mit Platzhaltern (`$value`, `$checked`, `$event` …), Bubbling und `stopPropagation()` verhalten sich wie bei Inline-Handlern.
+- Hash-Pflege: nach jeder Aenderung an einem Inline-Skript `node demos/beat-architekt/tools/csp-hash.cjs --write`. Die CI prueft mit `--check` vor den Tests; ein veralteter Hash wuerde die Seite im Browser stilllegen.
+- `connect-src`: https und wss frei, weil die Ziele frei konfigurierbar sind (Anthropic, eigener IPFS-Proxy, entfernte Bridge). Klartext (http, ws) nur zu diesem Rechner. Die App prueft dieselbe Regel vor dem Verbinden und meldet sie verstaendlich.
+- `style-src 'unsafe-inline'` bleibt: die Oberflaeche nutzt rund 1 200 style-Attribute. Styles fuehren keinen Code aus.
+- Grenzen der Meta-CSP: kein `frame-ancestors`, kein `report-to`, kein `Trusted Types`. Diese gehoeren in den HTTP-Header des Servers (Phase 49, Compose-Stack).
+
+Selbst gehostete Dateien:
+
+| Datei | Herkunft | Lizenz |
+|---|---|---|
+| `assets/fonts/jetbrains-mono-latin-wght-normal.woff2` | npm `@fontsource-variable/jetbrains-mono@5.3.1` (Latin, variabel 100 bis 800) | SIL OFL 1.1, `assets/fonts/LICENSE-JetBrains-Mono-OFL.txt` |
+| `assets/fonts/outfit-latin-wght-normal.woff2` | npm `@fontsource-variable/outfit@5.3.1` (Latin, variabel 100 bis 900) | SIL OFL 1.1, `assets/fonts/LICENSE-Outfit-OFL.txt` |
+| `assets/vendor/lamejs-1.2.1.min.js` | npm `lamejs@1.2.1`, SHA-256 `15d285e2…c348ec6df4`, identisch mit jsDelivr; im Test festgehalten | LGPL-3.0, `assets/vendor/LICENSE-lamejs.txt` |
+
+## 5. Offene Punkte
 
 1. API-Schluessel liegen im Klartext im localStorage. Produktiv: Aufruf ueber einen eigenen Proxy mit Authentifizierung, Schluessel nur serverseitig. Umsetzung: Phase 49 ([Roadmap](ROADMAP-PHASE-46-53.md)).
 2. Die direkten Browser-Aufrufe an `api.anthropic.com` senden die Header `anthropic-version` und `anthropic-dangerous-direct-browser-access` nicht; gegen die echte API schlagen sie fehl. Behebung zusammen mit Punkt 1 in Phase 49.

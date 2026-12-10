@@ -44,6 +44,10 @@ jobs:
       - name: ffmpeg und xmllint installieren
         run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg libxml2-utils
 
+      # Phase 46: die CSP im Meta-Tag traegt die SHA-256 der Inline-Skripte; ohne Pakete, scheitert sofort bei Abweichung
+      - name: CSP-Hashes pruefen
+        run: node ../tools/csp-hash.cjs --check
+
       - name: Abhaengigkeiten installieren
         run: npm ci
 
