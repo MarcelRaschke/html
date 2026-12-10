@@ -34,18 +34,46 @@ function walk(node, visit, parent = null) {
 // --- Bindung und Pruefung der Escaper ---------------------------------------------------------------
 const isFn = n => n && /^(FunctionExpression|ArrowFunctionExpression)$/.test(n.type);
 
-// Deklaration von name direkt in diesem Bereich: FunctionDeclaration, VariableDeclarator oder Parameter
+// Alle Namen, die ein Muster bindet: Bezeichner, Vorgaben (a = ...), Destrukturierung, Rest (Review #330)
+function patternNames(p, out = []) {
+  if (!p) return out;
+  switch (p.type) {
+    case 'Identifier': out.push(p.name); break;
+    case 'AssignmentPattern': patternNames(p.left, out); break;
+    case 'RestElement': patternNames(p.argument, out); break;
+    case 'ArrayPattern': p.elements.forEach(e => patternNames(e, out)); break;
+    case 'ObjectPattern': p.properties.forEach(pr => patternNames(pr.type === 'RestElement' ? pr : pr.value, out)); break;
+  }
+  return out;
+}
+
+// Deklaration von name direkt in diesem Bereich. kind 'param' heisst: gebunden, aber nicht pruefbar
+// (Parameter, destrukturierte Variable, catch-Parameter); ein solcher Name zaehlt nie als Escaper.
 function declaredIn(scope, name) {
   if (/Function/.test(scope.type)) {
-    for (const p of scope.params) if (p.type === 'Identifier' && p.name === name) return { kind: 'param', node: p };
+    for (const p of scope.params) if (patternNames(p).includes(name)) return { kind: 'param', node: p };
     if (scope.id && scope.id.name === name && scope.type === 'FunctionExpression') return { kind: 'fn', node: scope };
     return null;
   }
-  const body = scope.type === 'Program' || scope.type === 'BlockStatement' ? scope.body : null;
+  if (scope.type === 'CatchClause') return scope.param && patternNames(scope.param).includes(name) ? { kind: 'param', node: scope.param } : null;
+  const decls = d => {
+    for (const v of d.declarations) {
+      if (v.id.type === 'Identifier' && v.id.name === name) return { kind: 'var', node: v };
+      if (v.id.type !== 'Identifier' && patternNames(v.id).includes(name)) return { kind: 'param', node: v };
+    }
+    return null;
+  };
+  if (/^For(In|Of)?Statement$/.test(scope.type)) {
+    const d = scope.type === 'ForStatement' ? scope.init : scope.left;
+    return d && d.type === 'VariableDeclaration' ? decls(d) : null;
+  }
+  const body = scope.type === 'Program' || scope.type === 'BlockStatement' ? scope.body
+    : scope.type === 'SwitchCase' ? scope.consequent : null;
   if (!body) return null;
   for (const st of body) {
     if (st.type === 'FunctionDeclaration' && st.id.name === name) return { kind: 'fn', node: st };
-    if (st.type === 'VariableDeclaration') for (const d of st.declarations) if (d.id.type === 'Identifier' && d.id.name === name) return { kind: 'var', node: d };
+    if (st.type === 'ClassDeclaration' && st.id.name === name) return { kind: 'param', node: st };
+    if (st.type === 'VariableDeclaration') { const d = decls(st); if (d) return d; }
   }
   return null;
 }
@@ -55,19 +83,39 @@ function resolveBinding(prog, node, name, programs) {
   for (let n = prog.parents.get(node); n; n = prog.parents.get(n)) {
     if (n.type === 'Program') break;
     const d = declaredIn(n, name);
-    if (d) return { ...d, prog };
+    if (d) return { ...d, prog, scope: n };
   }
   for (const p of [prog, ...programs.filter(x => x !== prog)]) {
     const d = declaredIn(p.ast, name);
-    if (d) return { ...d, prog: p };
+    if (d) return { ...d, prog: p, scope: p.ast };
   }
   return null;
 }
 
-const ESC_PROBE = `<a title="x" data-y='z'>&amp;</a>`;
-// Ergebnis ist HTML-sicher: keines der fuenf Zeichen roh, & nur als Beginn einer Entitaet, Probe noch erkennbar
+// Die Probe enthaelt ein nacktes & und eine Entitaet: ein Escaper ohne &-Ersetzung faellt auf (Review #330)
+const ESC_PROBE = `<a title="x" data-y='z'>R & B &amp;</a>`;
+// Ergebnis ist HTML-sicher: keines der fuenf Zeichen roh, & nur als Beginn einer Entitaet, die vorhandene
+// Entitaet selbst maskiert (&amp;amp;), Probe noch erkennbar
 function escapesProbe(out) {
-  return typeof out === 'string' && !/[<>"']/.test(out) && !/&(?!(#\d+|#x[0-9a-f]+|[a-z]+);)/i.test(out) && /title=/.test(out);
+  return typeof out === 'string' && !/[<>"']/.test(out) && !/&(?!(#\d+|#x[0-9a-f]+|[a-z]+);)/i.test(out)
+    && /&amp;amp;/.test(out) && /title=/.test(out);
+}
+
+// Freie Bezeichner eines Helfers muessen auf die Programmebene aufloesen: nur dort liefert das Vorspiel der VM
+// dieselbe Funktion. Ein Bezug auf einen Parameter oder eine lokale Variable eines umgebenden Bereichs
+// (render(escapeHtml, x) { const esc = v => escapeHtml(v) }) ist nicht pruefbar und wird abgelehnt (Review #330).
+function capturesOnlyProgramLevel(prog, fn, programs) {
+  let ok = true;
+  walk(fn, (n, parent) => {
+    if (!ok || n.type !== 'Identifier') return;
+    if (parent && parent.type === 'MemberExpression' && parent.property === n && !parent.computed) return;
+    if (parent && parent.type === 'Property' && parent.key === n && !parent.computed && !parent.shorthand) return;
+    const b = resolveBinding(prog, n, n.name, programs);
+    if (!b || b.scope.type === 'Program') return;
+    const inside = b.prog === prog && b.node.start >= fn.start && b.node.end <= fn.end;
+    if (!inside) ok = false;
+  });
+  return ok;
 }
 
 // Quelltext der Escaper auf Programmebene beider Skripte: Kontext fuer Escaper, die andere aufrufen (attrJson)
@@ -93,8 +141,9 @@ function makeEscaperCheck(programs) {
       // Alias: const e = escapeHtml
       ok = ESCAPERS.has(b.node.init.name) && verify(resolveBinding(b.prog, b.node, b.node.init.name, programs), depth + 1);
     } else {
-      const fnSrc = b.kind === 'fn' ? src.slice(b.node.start, b.node.end) : isFn(b.node.init) ? src.slice(b.node.init.start, b.node.init.end) : null;
-      if (fnSrc) {
+      const fnNode = b.kind === 'fn' ? b.node : isFn(b.node.init) ? b.node.init : null;
+      const fnSrc = fnNode ? src.slice(fnNode.start, fnNode.end) : null;
+      if (fnSrc && capturesOnlyProgramLevel(b.prog, fnNode, programs)) {
         try {
           const out = vm.runInNewContext(`${prelude}\n;(${b.node.type === 'FunctionDeclaration' ? `function(){ ${fnSrc}; return ${b.node.id.name}; }()` : fnSrc})(probe)`, { probe: ESC_PROBE }, { timeout: 200 });
           ok = escapesProbe(out);
@@ -198,12 +247,44 @@ function unsafeInterpolations(html) {
 
 // Inline-Handler in Markup und HTML-Strings: Attributname ohne Ruecksicht auf Gross-/Kleinschreibung,
 // Wert mit oder ohne Anfuehrungszeichen (Review #328)
+// Tags werden zeichenweise gelesen: ein < oder > in einem Attributwert in Anfuehrungszeichen beendet das Tag nicht
+// und verdeckt so keinen Handler dahinter (Codex-Review #330). Ein < ausserhalb von Anfuehrungszeichen beendet ein
+// Bruchstueck aus einer Vorlage, das kein vollstaendiges Tag bildet.
 function inlineHandlers(html) {
   const hits = [];
-  const re = /<[a-zA-Z][^<>]*?\s(on[a-z]+)\s*=/gi;
+  const ws = c => c === ' ' || c === '\t' || c === '\n' || c === '\r' || c === '\f';
+  const nameChar = c => !(ws(c) || c === '"' || c === "'" || c === '<' || c === '>' || c === '/' || c === '=');
+  for (let i = html.indexOf('<'); i !== -1; i = html.indexOf('<', i + 1)) {
+    const c0 = html.charCodeAt(i + 1);
+    if (!((c0 >= 65 && c0 <= 90) || (c0 >= 97 && c0 <= 122))) continue;
+    let j = i + 1, quote = null;
+    while (j < html.length && !ws(html[j]) && html[j] !== '>' && html[j] !== '<') j++; // Tagname
+    for (const end = Math.min(html.length, i + 3000); j < end; j++) {
+      const c = html[j];
+      if (quote) { if (c === quote) quote = null; continue; }
+      if (c === '"' || c === "'" || c === '`') { quote = c; continue; }
+      if (c === '>' || c === '<') break;
+      if (!ws(html[j - 1]) || ws(c)) continue;
+      // Beginn eines Attributnamens
+      let k = j;
+      while (k < end && nameChar(html[k])) k++;
+      if (k === j) continue; // kein Namenszeichen (etwa / oder =)
+      const name = html.slice(j, k);
+      let e = k;
+      while (e < end && ws(html[e])) e++;
+      if (name.length > 2 && /^on[a-z]+$/i.test(name) && html[e] === '=') hits.push({ line: html.slice(0, j).split('\n').length, attr: name.toLowerCase() });
+      j = k - 1;
+    }
+  }
+  // zusaetzlich die einfache Suche bis zum naechsten < oder >: faengt Bruchstuecke mit unpaarigen Anfuehrungszeichen
+  const seen = new Set(hits.map(h => h.line + ':' + h.attr));
+  const loose = /<[a-zA-Z][^<>]*?\s(on[a-z]+)\s*=/gi;
   let m;
-  while ((m = re.exec(html))) hits.push({ line: html.slice(0, m.index).split('\n').length, attr: m[1].toLowerCase() });
-  return hits;
+  while ((m = loose.exec(html))) {
+    const h = { line: html.slice(0, m.index + m[0].length).split('\n').length, attr: m[1].toLowerCase() };
+    if (!seen.has(h.line + ':' + h.attr)) { seen.add(h.line + ':' + h.attr); hits.push(h); }
+  }
+  return hits.sort((a, b) => a.line - b.line);
 }
 
 module.exports = { unsafeInterpolations, unsafeInScripts, inlineHandlers };

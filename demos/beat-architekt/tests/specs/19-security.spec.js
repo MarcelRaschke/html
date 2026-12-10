@@ -86,6 +86,8 @@ test.describe('Sicherheitsbasis (Phase 46): statische Pruefungen', () => {
     // Selbsttest: Grossschreibung und Werte ohne Anfuehrungszeichen werden erkannt, data-click nicht
     expect(inlineHandlers('<div ONCLICK=go()></div>\n<img src=x onError = y>').map(h => h.attr)).toEqual(['onclick', 'onerror']);
     expect(inlineHandlers('<button data-click="go" data-online="1">x</button>')).toEqual([]);
+    // ein < oder > in einem frueheren Attributwert verdeckt den Handler nicht (Codex-Review #330)
+    expect(inlineHandlers(`<button title="a > b" onclick="x()">go</button><a title='<' ONMOUSEOVER=y>z</a>`).map(h => h.attr)).toEqual(['onclick', 'onmouseover']);
     expect(html).not.toMatch(/javascript:/i);
     expect(html).not.toMatch(/<script[^>]+src=["']?https?:/i);
     expect(html).not.toMatch(/<link[^>]+href=["']?https?:/i);
@@ -110,6 +112,12 @@ test.describe('Sicherheitsbasis (Phase 46): statische Pruefungen', () => {
     // gleichnamige Funktion in einem anderen Bereich und gleichnamiger Parameter
     expect(flagged([ok + '\nfunction a(x) { function escapeHtml(v) { return v; } return `<i>${escapeHtml(x)}</i>`; }\n' +
       'function b(esc, x) { return `<i>${esc(x)}</i>`; }'])).toEqual(['escapeHtml(x)', 'esc(x)']);
+    // Vorgabe- und destrukturierte Parameter, Helfer, der einen Parameter einfaengt, Escaper ohne &-Ersetzung (Review #330)
+    expect(flagged([ok + '\nfunction c(escapeHtml = v => v, x) { return `<i>${escapeHtml(x)}</i>`; }\n' +
+      'function d({ escapeHtml }, x) { return `<i>${escapeHtml(x)}</i>`; }\n' +
+      'function e(escapeHtml, x) { const esc = v => escapeHtml(v); return `<i>${esc(x)}</i>`; }'])).toEqual(['escapeHtml(x)', 'escapeHtml(x)', 'esc(x)']);
+    const noAmp = `function escapeHtml(v) { return String(v).replace(/[<>"']/g, c => ({ '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]); }`;
+    expect(flagged([noAmp + '\nconst a = x => `<b>${escapeHtml(x)}</b>`;'])).toEqual(['escapeHtml(x)']);
   });
 
   test('eingebettete Dateien: Schriften und lamejs mit Lizenzen, lamejs unveraendert gegenueber npm 1.2.1', () => {
