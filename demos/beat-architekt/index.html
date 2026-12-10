@@ -659,8 +659,9 @@ body::before {
 #galleryDialog h2{margin:0 0 4px;font-size:15px;color:var(--text)}
 #galleryDialog .gal-dlg-nav{display:flex;gap:8px;justify-content:flex-end;padding:0 16px 14px}
 #galleryDialog .gal-dlg-nav button{padding:6px 12px;background:var(--bg-card);border:1px solid var(--border);color:var(--text);border-radius:4px;cursor:pointer;font-size:11px}
-/* Werkzeug-Dock: alle runden Rand-Buttons gesammelt in einem Menue (unten rechts) */
-#toolDockBtn{position:fixed;bottom:20px;right:20px;height:50px;padding:0 18px;border-radius:25px;background:var(--bg-card);border:2px solid var(--cyan);color:var(--cyan);font:600 13px 'Outfit',sans-serif;display:flex;align-items:center;gap:8px;cursor:pointer;z-index:10001;box-shadow:var(--glow-cyan)}
+/* Werkzeug-Dock: alle runden Rand-Buttons gesammelt in einem Menue (unten rechts). Der Knopf liegt wie die
+   frueheren Rand-Toggles (899) unter den Panels (ab 900): ein offenes Panel bleibt ganz bedienbar (Codex, #329). */
+#toolDockBtn{position:fixed;bottom:20px;right:20px;height:50px;padding:0 18px;border-radius:25px;background:var(--bg-card);border:2px solid var(--cyan);color:var(--cyan);font:600 13px 'Outfit',sans-serif;display:flex;align-items:center;gap:8px;cursor:pointer;z-index:899;box-shadow:var(--glow-cyan)}
 #toolDockBtn:hover{background:var(--bg-card-hover)}
 #toolDockBtn .tdc{font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--text-dim)}
 #toolDockMenu{position:fixed;bottom:80px;right:20px;width:min(360px,calc(100vw - 40px));max-height:min(70vh,560px);overflow-y:auto;background:var(--bg-secondary);border:1px solid var(--border);border-radius:var(--radius);padding:12px;z-index:10002;box-shadow:0 20px 60px rgba(0,0,0,0.5)}

@@ -136,6 +136,27 @@ test.describe('Werkzeug-Dock', () => {
     await expect(page.locator('#dockTwinBtn')).toHaveAttribute('data-clicks', '1');
     await expect(page.locator('#privacyPanel')).toBeHidden();
   });
+
+  // Codex zu #329: der Dock-Knopf lag ueber offenen Panels unten rechts (Remix, KI-Mix) und schluckte deren Klicks
+  test('offene Panels unten rechts liegen ueber dem Dock-Knopf und bleiben bedienbar', async ({ app, page }) => {
+    await app.load();
+    await openTool(page, '#remixToggleBtn');
+    await expect(page.locator('#remixPanel')).toBeVisible();
+    const btn = page.locator('#remixPanel [data-click="exportRemixPresetsJSON"]');
+    await btn.scrollIntoViewIfNeeded();
+    const hit = await btn.evaluate(b => {
+      const r = b.getBoundingClientRect(), dock = document.getElementById('toolDockBtn').getBoundingClientRect();
+      const overlap = !(r.right <= dock.left || r.left >= dock.right || r.bottom <= dock.top || r.top >= dock.bottom);
+      // jeder Punkt des Knopfs, der im Dock-Bereich liegt, muss den Knopf selbst treffen
+      const pts = [[r.left + 2, r.top + 2], [r.right - 2, r.top + 2], [r.left + 2, r.bottom - 2], [r.right - 2, r.bottom - 2], [(r.left + r.right) / 2, (r.top + r.bottom) / 2]];
+      return { overlap, misses: pts.filter(([x, y]) => !b.contains(document.elementFromPoint(x, y))).length };
+    });
+    expect(hit.overlap).toBe(true);          // der Fall aus dem Befund liegt wirklich vor
+    expect(hit.misses).toBe(0);
+    await page.keyboard.press('Escape');
+    await expect(page.locator('#remixPanel')).toBeHidden();
+    await expect(page.locator('#toolDockBtn')).toBeVisible();
+  });
 });
 
 test.describe('Galerie-Dialog: Einblendung', () => {
