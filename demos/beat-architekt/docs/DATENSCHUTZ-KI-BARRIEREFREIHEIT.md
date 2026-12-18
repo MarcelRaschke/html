@@ -1,6 +1,6 @@
 # Beat Architekt: Datenschutz, KI-Transparenz, Barrierefreiheit
 
-Stand: 2026-12-10 (Phase 50). Abnahme: `tests/specs/16-compliance-a11y.spec.js`, Video und iXML `tests/specs/23-ki-kennzeichnung-video.spec.js`, Sicherheit `tests/specs/19-security.spec.js`.
+Stand: 2026-12-18 (Phase 48). Abnahme: `tests/specs/16-compliance-a11y.spec.js`, Video und iXML `tests/specs/23-ki-kennzeichnung-video.spec.js`, Sicherheit `tests/specs/19-security.spec.js`, Cloud Sync `tests/specs/24-cloud-sync.spec.js`.
 
 Dieses Dokument beschreibt den technischen Stand der Demo. Es ist keine Rechtsberatung; die Einordnung nach DSGVO, revDSG und EU AI Act ist vor einem produktiven Einsatz durch die verantwortliche Stelle zu pruefen.
 
@@ -16,16 +16,24 @@ Massgeblich ist die Konstante `DATA_REGISTRY` in `index.html`. Der Test prueft, 
 | localStorage | `aiProxyUrl` | Adresse des eigenen KI-Proxys (Phase 49) | Konfiguration |
 | localStorage | `firebaseApiKey` | Schluessel des eigenen Firebase-Projekts | Zugangsdaten (geheim) |
 | localStorage | `firebaseProjectId`, `firebaseAuthDomain` | Cloud-Sync-Konfiguration | Konfiguration |
-| localStorage | `cloudSyncEnabled` | Cloud Sync ein/aus | Einstellung |
+| localStorage | `firebaseRegion` | Region der eigenen Firestore-Datenbank, Grundlage der Drittland-Angabe (Phase 48) | Konfiguration |
+| localStorage | `firebaseEmulatorHost` | lokaler Firebase-Emulator fuer die Entwicklung, nur 127.0.0.1 oder localhost (Phase 48) | Konfiguration |
+| localStorage | `cloudSyncEnabled` | Einwilligung in Cloud Sync | Einstellung |
+| localStorage | `cloudSyncDeletes` | geloeschte Patterns, deren Loeschung noch in die Cloud muss (nur ID und Revision) | Technisch |
 | localStorage | `remixPresets` | Remix-Presets | Inhalt |
 | localStorage | `phase34Setlist` | letzte KI-Setlist | Inhalt, KI-generiert |
 | localStorage | `beatArchitekt.privacyLog` | Loeschnachweis ohne Inhalte | Nachweis |
 | sessionStorage | `baCollabIds` | Technische Client-ID je Live-Raum (Phase 41), zufaellig, endet mit dem Tab | Technisch |
 | sessionStorage | `aiProxyAuth` | Anmeldung am eigenen KI-Proxy (Basic-Auth), endet mit dem Tab | Zugangsdaten (geheim) |
+| sessionStorage | `firebase:authUser:*` | Anmeldung am eigenen Firebase-Projekt (E-Mail, uid, ID- und Refresh-Token), vom SDK geschrieben, endet mit dem Tab (Phase 48) | Zugangsdaten (geheim) |
 | IndexedDB `iVDJBeatArchitekt` | `patterns` | Pattern-Bibliothek inkl. KI-Herkunft | Inhalt |
 | IndexedDB `iVDJBeatArchitekt` | `automation` | Automationskurven, Modulationsmatrix | Inhalt |
+| IndexedDB `firebase-heartbeat-database` | (SDK) | Datum der letzten Nutzung je Tag, als Header an Firebase; nur nach Anmeldung (Phase 48) | Technisch |
+| IndexedDB `firebaseLocalStorageDb` | (SDK) | Anmeldespeicher des SDK; bei Persistenz `SESSION` leer (Phase 48) | Technisch |
 
 Seit Phase 47 entfallen die Workspaces aus Phase 33. Ihre Schluessel `collaborationWorkspaces`, `collaborationVersions` und `collaborationActivityLog` (Mitgliedernamen, Kommentare, Aktivitaetsprotokoll) loescht die Anwendung beim naechsten Start einmalig (`RETIRED_STORAGE_KEYS`); sie stehen nicht mehr im Verzeichnis.
+
+Patterns tragen seit Phase 48 das Feld `cloud` (`rev`, `lastModified` der zuletzt abgeglichenen Fassung); daran erkennt der Abgleich lokale Aenderungen und Konflikte.
 
 Seit Phase 49 liegt kein Anthropic-Schluessel mehr im Browser. Frueher gespeicherte Schluessel (`anthropicApiKey`, `claudeApiKey`) loescht die Anwendung beim naechsten Start einmalig und weist sichtbar darauf hin (Statusmeldung, `role="status"`). Der Schluessel liegt nur noch auf dem eigenen KI-Proxy (`deploy/ipfs/ai-proxy.cjs`, Abnahme `tests/specs/22-ki-proxy.spec.js`).
 
@@ -37,11 +45,11 @@ Nicht verwendet: Cookies, Cache Storage, Tracking oder Analyse durch Dritte (sta
 |---|---|---|
 | Eigener KI-Proxy (Phase 49); dahinter Anthropic PBC (`api.anthropic.com`, USA) als Auftragsverarbeiter | Prompt-Text, beim Remix zusaetzlich das aktuelle Pattern; der Proxy protokolliert nur Zeit, Status, Modell und Token-Zahlen | nur Klick auf Generate bzw. Remix mit eigener Proxy-Adresse und Anmeldung; nur https, http nur zu 127.0.0.1 und localhost |
 | Andere Tabs dieses Browsers (BroadcastChannel, gleiche Origin) | Live-Raum: Anzeigename, Rolle, Grid-Aenderungen, Tempo, Swing, KI-Herkunft des Patterns, Kommentare | nur nach Erstellen oder Betreten eines Live-Raums; verlaesst den Browser nicht |
-| Google Firebase (eigenes Projekt) | Pattern-Daten | nur bei aktiviertem Cloud Sync mit eigener Konfiguration; seit Phase 46 wird das SDK nicht geladen, Cloud Sync ist bis Phase 48 inaktiv |
+| Google Firebase (eigenes Projekt: Firestore und Firebase Authentication, Phase 48) | Patterns (Grid, Tempo, Swing, Name, KI-Herkunft), E-Mail-Adresse und Passwort zur Anmeldung, technische Angaben des SDK (Version, Heartbeat) | nur nach Einwilligung im Cloud-Sync-Dialog und Anmeldung mit eigener Konfiguration; vorher laedt die Seite das SDK nicht und sendet nichts an Google (im Test geprueft) |
 | Eigener IPFS-Proxy (Kubo hinter Reverse Proxy mit Anmeldung, Phase 44) | Release-Paket: Audio, Cover, Metadaten (Titel, Kuenstlername, ISRC), Pruefsummen | nur Klick auf Veroeffentlichen mit eigener Adresse und eigenen Zugangsdaten; nur https, http nur zu 127.0.0.1 und localhost |
 | Live-Visuals-Bridge (eigener Rechner, Phase 43) | Beat-Zeiten, Onsets, Pegel, Tempo; keine Personendaten | nur nach Verbinden mit Token; ws:// nur zu 127.0.0.1 und localhost, entfernt nur wss:// |
 
-Drittlanduebermittlung in die USA: Art. 44 ff. DSGVO bzw. Art. 16 revDSG sind von der verantwortlichen Stelle zu pruefen. Fuer den KI-Proxy ist Anthropic Auftragsverarbeiter (Art. 28 DSGVO / Art. 9 revDSG); der Vertrag dazu ist Sache der Betreiberin des Proxys. Modell (Standard `claude-opus-5-5`), Denkaufwand und Token-Obergrenze setzt der Proxy. Mit eingeschalteten Server-Fallbacks (Standard) kann Anthropic bei Ueberlast ein anderes Claude-Modell verwenden; die Herkunftsangabe eines Patterns nennt das Modell aus der Antwort. Daten im eigenen Firebase-Projekt werden durch die lokale Loeschung nicht entfernt. Inhalte im IPFS-Netz sind oeffentlich abrufbar, solange ein Knoten sie bereithaelt; die lokale Loeschung entfernt sie nicht.
+Drittlanduebermittlung in die USA: Art. 44 ff. DSGVO bzw. Art. 16 revDSG sind von der verantwortlichen Stelle zu pruefen. Fuer den KI-Proxy ist Anthropic Auftragsverarbeiter (Art. 28 DSGVO / Art. 9 revDSG); der Vertrag dazu ist Sache der Betreiberin des Proxys. Modell (Standard `claude-opus-5-5`), Denkaufwand und Token-Obergrenze setzt der Proxy. Mit eingeschalteten Server-Fallbacks (Standard) kann Anthropic bei Ueberlast ein anderes Claude-Modell verwenden; die Herkunftsangabe eines Patterns nennt das Modell aus der Antwort. Firebase (Phase 48): Rechtsgrundlage ist die Einwilligung (Art. 6 Abs. 1 lit. a DSGVO), Google ist Auftragsverarbeiter des eigenen Projekts. Das Drittland haengt von der Region der Firestore-Datenbank ab: `europe-west6` (Zuerich, empfohlen) keines, EU-Regionen EU/EWR (aus Schweizer Sicht angemessen nach Anhang 1 DSV), US-Regionen USA. Firebase Authentication (E-Mail-Adresse, Passwort-Hash) verarbeitet Google unabhaengig von der Region auch in den USA. Das Datenregister setzt die Angabe aus der im Dialog gewaehlten Region; Einrichtung und Rules in `deploy/firebase/README.md`. Inhalte im IPFS-Netz sind oeffentlich abrufbar, solange ein Knoten sie bereithaelt; die lokale Loeschung entfernt sie nicht.
 
 Bis Phase 45 gingen bei jedem Start ohne Anlass Anfragen und damit die IP-Adresse an Google Fonts (fonts.googleapis.com, fonts.gstatic.com), gstatic.com (Firebase-SDK) und jsDelivr (TF.js, onnxruntime), beim MP3-Export zusaetzlich an jsDelivr (lamejs). Seit Phase 46 entfallen alle diese Abrufe.
 
@@ -53,6 +61,8 @@ Panel "Datenschutz & KI-Transparenz" (Schild-Symbol, rechte Leiste), Schaltflaec
 - `sessionStorage[]`: wie `localStorage[]`, fuer den aktuellen Tab.
 - `indexedDB[].stores[]`: alle Datensaetze je Store mit Anzahl.
 - `foreignLocalStorageKeys`: Schluessel anderer Anwendungen derselben Origin (nur Namen, keine Werte).
+- `sdkIndexedDB[]`: ob die Datenbanken des Firebase-SDK vorhanden sind (Phase 48).
+- `cloudSync`: Einwilligung, angemeldetes Konto, Region, Drittland, letzter Abgleich, Status, Anzahl abgeglichener Patterns und offener Loeschungen (Phase 48).
 - `transfers`, `notStored`, `aiTransparency` (Systeme und Herkunft des aktuellen Patterns).
 
 Zugangsdaten werden standardmaessig geschwaerzt (`[geschwaerzt: N Zeichen]`). Im Klartext nur nach Aktivieren der Option "Zugangsdaten ... mitexportieren"; die Datei ist dann wie ein Passwort zu behandeln.
@@ -61,10 +71,11 @@ Zugangsdaten werden standardmaessig geschwaerzt (`[geschwaerzt: N Zeichen]`). Im
 
 Schaltflaeche "Alle lokalen Daten loeschen", zweistufig im Panel (kein Browser-Dialog). Ablauf von `privacyDelete()`:
 
-1. Alle registrierten localStorage-Schluessel entfernen; fremde Schluessel derselben Origin bleiben unberuehrt. Einen offenen Live-Raum verlassen und die Raum-ID aus der Adresse nehmen (sonst tritt die Seite nach dem Neuladen wieder bei), dann die registrierten sessionStorage-Schluessel dieses Tabs entfernen.
-2. IndexedDB-Verbindung schliessen und `iVDJBeatArchitekt` mit `indexedDB.deleteDatabase` loeschen. Offene Verbindungen in anderen Tabs blockieren das; der Nachweis vermerkt dann `blocked`/`deleted: false` und `complete: false`.
-3. Loeschnachweis `beatArchitekt.privacyLog` schreiben: Zeitpunkt, entfernte Schluessel, Ergebnis je Datenbank, keine Inhalte.
-4. Seite neu laden, damit kein Zustand im Speicher zurueckgeschrieben wird.
+1. Nur wenn "Auch Cloud-Daten loeschen" gewaehlt ist (Phase 48), zuerst die Cloud-Loeschung: erneute Anmeldung mit Passwort, alle Dokumente unter `users/{uid}/patterns` loeschen, dann das Konto. Scheitert das (falsches Passwort, keine Verbindung), wird auch lokal nichts geloescht und die Meldung nennt den Grund. Danach wird das SDK beendet, `firebase:authUser:*` entfernt und die SDK-Datenbanken geloescht; solange das geladene SDK sie offen haelt, schliesst der naechste Seitenstart die Loeschung ab (`sdkCleanupPending`).
+2. Alle registrierten localStorage-Schluessel entfernen; fremde Schluessel derselben Origin bleiben unberuehrt. Einen offenen Live-Raum verlassen und die Raum-ID aus der Adresse nehmen (sonst tritt die Seite nach dem Neuladen wieder bei), dann die registrierten sessionStorage-Schluessel dieses Tabs entfernen.
+3. IndexedDB-Verbindung schliessen und `iVDJBeatArchitekt` mit `indexedDB.deleteDatabase` loeschen. Offene Verbindungen in anderen Tabs blockieren das; der Nachweis vermerkt dann `blocked`/`deleted: false` und `complete: false`.
+4. Loeschnachweis `beatArchitekt.privacyLog` schreiben: Zeitpunkt, entfernte Schluessel, Ergebnis je Datenbank, Ergebnis der Cloud-Loeschung (Anzahl Patterns, Konto), keine Inhalte.
+5. Seite neu laden, damit kein Zustand im Speicher zurueckgeschrieben wird.
 
 Der Test belegt: Nach dem Neuladen liegen nur der Nachweis und der fremde Schluessel im Speicher, die neu angelegte Datenbank ist leer, der Nachweis enthaelt keinen Schluesselwert.
 
@@ -182,7 +193,7 @@ Selbst gehostete Dateien:
 
 ## 5. Offene Punkte
 
-1. Erledigt mit Phase 49: Der Anthropic-Schluessel liegt nur noch auf dem eigenen KI-Proxy; im Browser stehen Adresse (localStorage) und Anmeldung fuer die Sitzung (sessionStorage, im Export geschwaerzt). Der Firebase-Schluessel liegt weiter im localStorage (Phase 48).
+1. Erledigt mit Phase 49: Der Anthropic-Schluessel liegt nur noch auf dem eigenen KI-Proxy; im Browser stehen Adresse (localStorage) und Anmeldung fuer die Sitzung (sessionStorage, im Export geschwaerzt). Der Firebase-API-Schluessel liegt im localStorage; er identifiziert nur das Projekt, den Zugriff regeln Anmeldung und Rules (Phase 48, Beschraenkung auf HTTP-Referrer in `deploy/firebase/README.md`).
 2. Erledigt mit Phase 49: Der Proxy sendet `anthropic-version: 2026-10-21`; der Browser spricht Anthropic nicht mehr direkt an.
 3. Erledigt mit Phase 50: Der Video-Export traegt Einblendung und Matroska-Tags (2.5), WAV zusaetzlich iXML. Das Audio-Wasserzeichen ist bewertet und bewusst nicht umgesetzt (2.6). Die Stem-Trennung baut Phase 52 neu; ihre Exporte laufen ueber denselben gekennzeichneten WAV-Encoder.
 4. Bildschirmleser-Test mit NVDA/VoiceOver steht aus; axe deckt nur automatisch pruefbare Kriterien ab. Umsetzung: Phase 53.

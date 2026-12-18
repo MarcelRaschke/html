@@ -81,10 +81,11 @@ async function seedData(page) {
   await configureAiProxy(page);
   await page.evaluate(async () => {
     setAIMixBalanceProfile('neutral');
-    // Phase 47: statt der entfernten Workspaces die Cloud-Sync-Einstellungen (ohne Verbindung bleibt der Abgleich aus)
+    // Phase 47: statt der entfernten Workspaces die Cloud-Sync-Einstellungen (Phase 48: ohne Anmeldung kein Abgleich)
+    showCloudSyncSettings();
     document.getElementById('firebaseProjectId').value = 'demo-projekt';
+    document.getElementById('firebaseRegion').value = 'europe-west6';
     closeCloudSyncModal();
-    enableCloudSync(false);
     generateSetlist();
     if (typeof collabCreateRoom === 'function') collabCreateRoom('Datenschutz-Test');
     if (!db) await initDB();
@@ -117,6 +118,9 @@ test.describe('Datenschutz, KI-Transparenz, Barrierefreiheit (Phase 45)', () => 
     const opens = [...src.matchAll(/indexedDB\.open\(\s*([^,)]+)/g)].map(m => m[1]);
     expect(opens).toEqual(['DB_NAME']);
     expect(registry.indexedDB.map(d => d.name)).toEqual(['iVDJBeatArchitekt']);
+    // Phase 48: Datenbanken und Sitzungsschluessel des Firebase-SDK sind registriert (das SDK oeffnet sie selbst)
+    expect(registry.sdkIndexedDB.map(d => d.name)).toEqual(['firebase-heartbeat-database', 'firebaseLocalStorageDb']);
+    expect(registry.sessionStorage.find(e => e.key === 'firebase:authUser:')).toMatchObject({ prefix: true, secret: true });
   });
 
   test('Datenexport: vollstaendig, Zugangsdaten standardmaessig geschwaerzt, opt-in im Klartext', async ({ app }) => {

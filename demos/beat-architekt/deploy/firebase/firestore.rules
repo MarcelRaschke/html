@@ -1,0 +1,50 @@
+rules_version = '2';
+
+// Beat Architekt, Cloud Sync (Phase 48): Firestore Security Rules fuer das eigene Firebase-Projekt.
+//
+// Datenmodell: users/{uid}/patterns/{patternId}
+//   name          Pattern-Name (Anzeige), leer bei geloeschten Patterns
+//   data          das Pattern als JSON-Text (Grid, Tempo, Swing, KI-Herkunft ...), leer bei geloeschten Patterns
+//   rev           Revisionsnummer: 1 beim Anlegen, danach genau +1 je Aenderung (Konflikterkennung in der App)
+//   lastModified  Zeitstempel der Aenderung auf dem Geraet (ISO 8601, nur Anzeige)
+//   deleted       true: auf einem Geraet geloescht (Grabstein ohne Inhalt, damit andere Geraete nachziehen)
+//   updatedAt     Serverzeit der Aenderung
+//
+// Lesen und Schreiben nur im eigenen Pfad der angemeldeten uid. Alles andere ist gesperrt.
+// Die Tests in test/rules.test.cjs pruefen jede Regel gegen den Firestore-Emulator.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    match /users/{uid}/patterns/{patternId} {
+      function isOwner() {
+        return request.auth != null && request.auth.uid == uid;
+      }
+
+      function validId() {
+        return patternId.size() <= 100 && patternId.matches('^[A-Za-z0-9_.-]+$');
+      }
+
+      function validShape(d) {
+        return d.keys().hasOnly(['name', 'data', 'rev', 'lastModified', 'deleted', 'updatedAt'])
+          && d.keys().hasAll(['name', 'data', 'rev', 'lastModified', 'deleted', 'updatedAt'])
+          && d.name is string && d.name.size() <= 200
+          && d.data is string && d.data.size() <= 900000
+          && d.rev is int
+          && d.lastModified is string && d.lastModified.size() <= 40
+          && d.deleted is bool
+          && d.updatedAt == request.time
+          && (!d.deleted || (d.data == '' && d.name == ''));
+      }
+
+      allow get, list: if isOwner();
+      allow create: if isOwner() && validId() && validShape(request.resource.data) && request.resource.data.rev == 1;
+      allow update: if isOwner() && validShape(request.resource.data) && request.resource.data.rev == resource.data.rev + 1;
+      // Endgueltiges Loeschen nur durch die Person selbst (Datenschutz-Panel: Cloud-Daten und Konto loeschen)
+      allow delete: if isOwner();
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
