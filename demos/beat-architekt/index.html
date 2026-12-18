@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <!-- Phase 46: Content-Security-Policy. Die sha256-Werte sind die Hashes der beiden Inline-Skripte; nach jeder Skript-Aenderung: node demos/beat-architekt/tools/csp-hash.cjs --write -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' blob: 'sha256-zG/eaXxAx1EU1q4oA/W9saI0LHtJiXcyOt6hcWsFIyc=' 'sha256-kHhqpnVseaI6foxQ8/iYar4zoqvgw4+9KDz48etDJSY='; worker-src blob:; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob:; media-src 'self' data: blob:; connect-src 'self' https: wss: ws://localhost:* ws://127.0.0.1:* http://localhost:* http://127.0.0.1:*; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' blob: 'sha256-XQ3avodQTxNB8W0or7qhT9Yvl9HcvWVvukmvEKWE6G8=' 'sha256-pzw/GpNjGzwwYrDAu21vx78r+eKpr4I4tSgRJhedIjE='; worker-src blob:; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob:; media-src 'self' data: blob:; connect-src 'self' https: wss: ws://localhost:* ws://127.0.0.1:* http://localhost:* http://127.0.0.1:*; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>DJ Jesse Jay — Beat Architekt | AI v2.0</title>
 <link rel="icon" type="image/png" href="assets/djjj-favicon.png">
@@ -675,7 +675,8 @@ button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-vis
 @media (prefers-reduced-motion: reduce){*,::before,::after{animation-duration:0.01ms!important;animation-iteration-count:1!important;transition-duration:0.01ms!important;scroll-behavior:auto!important}}
 </style>
 <!-- Phase 7 Cloud Sync: das Firebase-SDK wurde hier bei jedem Start von gstatic.com geladen. Seit Phase 46
-     kein Fremdabruf beim Start; Phase 48 laedt ein selbst gehostetes SDK erst nach ausdruecklicher Aktivierung. -->
+     kein Fremdabruf beim Start; seit Phase 48 laedt loadFirebaseSdk() das mitgelieferte SDK (assets/vendor, SRI)
+     erst nach ausdruecklicher Einwilligung im Cloud-Sync-Dialog. -->
 
 <!-- Toggle Video Export Panel Button -->
 <style>
@@ -995,7 +996,7 @@ button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-vis
           <span style="font-size:12px;color:var(--cyan);font-weight:600">📚 Pattern Library</span>
           <span id="aiPatternBadge" class="ai-badge" role="status" hidden></span>
           <button id="cloudSyncToggle" class="ai-pat-btn" style="font-size:10px;padding:4px 8px" title="Configure cloud sync" data-click="showCloudSyncSettings">☁️ Cloud Sync</button>
-          <span id="syncStatusBadge" class="sync-badge offline" style="display:none;font-size:10px;padding:2px 6px;border-radius:4px;margin-left:4px">
+          <span id="syncStatusBadge" class="sync-badge offline" role="status" aria-live="polite" style="display:none;font-size:10px;padding:2px 6px;border-radius:4px;margin-left:4px">
             <span id="syncStatusText">✗ Offline</span>
           </span>
           <input type="text" id="patternNameInput" placeholder="Pattern name..." style="padding:4px 8px;background:var(--bg-secondary);color:var(--text-primary);border:1px solid var(--border);border-radius:4px;font-size:11px;flex:1">
@@ -1801,14 +1802,19 @@ const DATA_REGISTRY = {
     { key: 'firebaseApiKey', purpose: 'API-Schluessel des eigenen Firebase-Projekts (Cloud Sync)', category: 'Zugangsdaten', secret: true },
     { key: 'firebaseProjectId', purpose: 'Firebase-Projekt fuer Cloud Sync', category: 'Konfiguration', secret: false },
     { key: 'firebaseAuthDomain', purpose: 'Firebase-Auth-Domain fuer Cloud Sync', category: 'Konfiguration', secret: false },
-    { key: 'cloudSyncEnabled', purpose: 'Cloud Sync ein/aus', category: 'Einstellung', secret: false },
+    { key: 'firebaseRegion', purpose: 'Region der eigenen Firestore-Datenbank (Angabe fuer das Datenregister, Phase 48)', category: 'Konfiguration', secret: false },
+    { key: 'firebaseEmulatorHost', purpose: 'Lokaler Firebase-Emulator fuer die Entwicklung (127.0.0.1 oder localhost, Phase 48)', category: 'Konfiguration', secret: false },
+    { key: 'cloudSyncEnabled', purpose: 'Einwilligung in die Uebermittlung an Firebase und Cloud Sync ein/aus (Phase 48)', category: 'Einstellung', secret: false },
+    { key: 'cloudSyncDeletes', purpose: 'Geloeschte Patterns, deren Loeschung noch in die Cloud muss (nur Pattern-ID und Revision)', category: 'Technisch', secret: false },
     { key: 'remixPresets', purpose: 'Gespeicherte Remix-Presets', category: 'Inhalt', secret: false },
     { key: 'phase34Setlist', purpose: 'Letzte KI-Setlist', category: 'Inhalt, KI-generiert', secret: false },
     { key: PRIVACY_LOG_KEY, purpose: 'Loeschnachweis (Zeitpunkt und Umfang, keine Inhalte)', category: 'Nachweis', secret: false, retainedAfterDelete: true }
   ],
   sessionStorage: [
     { key: 'baCollabIds', purpose: 'Technische Client-ID je Live-Raum (zufaellig, kein Name); gilt nur fuer diesen Tab und endet mit ihm', category: 'Technisch', secret: false },
-    { key: 'aiProxyAuth', purpose: 'Anmeldung am eigenen KI-Proxy (Benutzer und Passwort als Basic-Auth); gilt nur fuer diesen Tab und endet mit ihm', category: 'Zugangsdaten', secret: true }
+    { key: 'aiProxyAuth', purpose: 'Anmeldung am eigenen KI-Proxy (Benutzer und Passwort als Basic-Auth); gilt nur fuer diesen Tab und endet mit ihm', category: 'Zugangsdaten', secret: true },
+    // Phase 48: vom Firebase-SDK geschrieben (Schluessel firebase:authUser:<API-Schluessel>:beat-architekt), Persistenz SESSION
+    { key: 'firebase:authUser:', prefix: true, purpose: 'Anmeldung am eigenen Firebase-Projekt (E-Mail, uid, ID- und Refresh-Token), vom Firebase-SDK geschrieben; gilt nur fuer diesen Tab und endet mit ihm', category: 'Zugangsdaten', secret: true }
   ],
   indexedDB: [
     { name: DB_NAME, stores: [
@@ -1816,15 +1822,20 @@ const DATA_REGISTRY = {
       { name: AUTOMATION_STORE, purpose: 'Automationskurven und Modulationsmatrix' }
     ] }
   ],
+  // Phase 48: Datenbanken, die das Firebase-SDK nach dem Laden selbst anlegt (nicht von Beat Architekt geoeffnet)
+  sdkIndexedDB: [
+    { name: 'firebase-heartbeat-database', purpose: 'Firebase-SDK: Datum der letzten Nutzung je Tag (Heartbeat), wird als Header an Firebase gesendet; keine Inhalte' },
+    { name: 'firebaseLocalStorageDb', purpose: 'Firebase-SDK: Anmeldespeicher; bei der Persistenz SESSION leer, die Anmeldung liegt im sessionStorage' }
+  ],
   transfers: [
     { recipient: 'Eigener KI-Proxy (deploy/ipfs/ai-proxy.cjs, Adresse frei waehlbar); dahinter Anthropic PBC (api.anthropic.com, USA) als Auftragsverarbeiter', data: 'Prompt-Text; beim Remix zusaetzlich das aktuelle Pattern. Der Proxy gibt beides an Anthropic weiter; er protokolliert nur Zeit, Status, Modell und Token-Zahlen, keine Inhalte', trigger: 'Nur bei Klick auf Generate bzw. Remix mit eigener Proxy-Adresse und Anmeldung', legalBasis: 'Art. 6 Abs. 1 lit. b DSGVO / Art. 31 Abs. 1 revDSG (Anfrage der Person); Auftragsverarbeitung Art. 28 DSGVO / Art. 9 revDSG', thirdCountry: 'USA (Art. 44 ff. DSGVO / Art. 16 revDSG beachten)', note: 'Der Anthropic-Schluessel liegt nur auf dem Proxy, nie im Browser. Modell, Denkaufwand und Token-Obergrenze setzt der Proxy; bei Ueberlast kann Anthropic serverseitig ein anderes Claude-Modell verwenden, die Herkunftsangabe nennt dann dieses. Nur https, http nur fuer 127.0.0.1 und localhost.' },
     { recipient: 'Andere Tabs dieses Browsers (BroadcastChannel, gleiche Origin)', data: 'Live-Raum: Anzeigename, Rolle, Grid-Aenderungen, Tempo, Swing, KI-Herkunft des Patterns, Kommentare', trigger: 'Nur nach Erstellen oder Betreten eines Live-Raums', legalBasis: 'keine Uebermittlung an Dritte; die Daten verlassen den Browser nicht', thirdCountry: 'keine' },
-    { recipient: 'Google Firebase (eigenes Projekt der Person)', data: 'Pattern-Daten', trigger: 'Nur bei aktiviertem Cloud Sync mit eigener Konfiguration', legalBasis: 'Art. 6 Abs. 1 lit. b DSGVO / Art. 31 Abs. 1 revDSG', thirdCountry: 'abhaengig von der Projektregion', note: 'Daten im eigenen Firebase-Projekt werden durch die lokale Loeschung nicht entfernt. Seit Phase 46 wird das Firebase-SDK nicht mehr geladen; Cloud Sync ist bis Phase 48 inaktiv.' },
+    { recipient: 'Google Firebase (eigenes Projekt der Person: Firestore und Firebase Authentication)', data: 'Patterns (Grid, Tempo, Swing, Name, KI-Herkunft), E-Mail-Adresse und Passwort zur Anmeldung, technische Angaben des SDK (Version, Heartbeat)', trigger: 'Nur nach Einwilligung im Cloud-Sync-Dialog und Anmeldung mit eigener Konfiguration; ohne beides laedt die Seite das Firebase-SDK nicht', legalBasis: 'Art. 6 Abs. 1 lit. a DSGVO (Einwilligung) / Art. 6 Abs. 6 und Art. 31 Abs. 1 revDSG; Google als Auftragsverarbeiter des eigenen Projekts (Art. 28 DSGVO / Art. 9 revDSG)', get thirdCountry() { return cloudThirdCountry(); }, note: 'Ablage unter users/{uid}/patterns; die Rules (deploy/firebase/firestore.rules) lassen nur die eigene uid zu. Die Loeschung im Datenschutz-Panel entfernt auf Wunsch alle Cloud-Patterns und das Firebase-Konto. Nur https; http nur zum lokalen Emulator (127.0.0.1, localhost).' },
     { recipient: 'Eigener IPFS-Proxy (Kubo hinter Reverse Proxy mit Authentifizierung, Adresse frei waehlbar)', data: 'Release-Paket: Audiodateien, Cover, Metadaten (Titel, Kuenstlername, ISRC), Pruefsummen', trigger: 'Nur bei Klick auf Veroeffentlichen mit eigener Proxy-Adresse und eigenen Zugangsdaten', legalBasis: 'Art. 6 Abs. 1 lit. b DSGVO / Art. 31 Abs. 1 revDSG (Anfrage der Person)', thirdCountry: 'abhaengig vom Standort des eigenen Knotens', note: 'Inhalte im IPFS-Netz sind oeffentlich abrufbar, solange ein Knoten sie bereithaelt; die lokale Loeschung entfernt sie nicht. Nur https, http nur fuer 127.0.0.1 und localhost.' },
     { recipient: 'Live-Visuals-Bridge (eigener Rechner, Phase 43)', data: 'Beat-Zeiten, Onsets, Pegel und Tempo; keine Personendaten', trigger: 'Nur nach Klick auf Verbinden mit Token der Bridge', legalBasis: 'keine Uebermittlung an Dritte; ws:// nur zu 127.0.0.1 und localhost, entfernt nur wss://', thirdCountry: 'keine' }
   ],
   // Phase 46: beim Start geht keine Anfrage an fremde Origins; Schriften und der MP3-Encoder liegen in der eigenen Origin
-  startupRequests: 'nur die eigene Origin (Seite, Schriften und Bilder aus assets/); lamejs erst beim ersten MP3-Export, ebenfalls aus der eigenen Origin',
+  startupRequests: 'nur die eigene Origin (Seite, Schriften und Bilder aus assets/); lamejs erst beim ersten MP3-Export, das Firebase-SDK erst nach Einwilligung in Cloud Sync, beide ebenfalls aus der eigenen Origin',
   notStored: ['Cookies', 'Cache Storage', 'Tracking oder Analyse durch Dritte', 'Abrufe fremder Server beim Start (Schriften und Bibliotheken liegen bei der Anwendung)']
 };
 
@@ -1854,6 +1865,21 @@ function dismissAiKeyNotice() {
   const box = document.getElementById('aiKeyRetiredNotice');
   if (box) box.hidden = true;
 }
+
+// Phase 48: Rest der Loeschung nach dem Neuladen: vom Firebase-SDK blockierte Datenbanken entfernen und den Nachweis ergaenzen
+async function privacyResumeSdkCleanup() {
+  let log = null;
+  try { log = JSON.parse(localStorage.getItem(PRIVACY_LOG_KEY) || 'null'); } catch (e) { log = null; }
+  if (!log || !log.sdkCleanupPending || !Array.isArray(log.sdkIndexedDB)) return log;
+  const results = [];
+  for (const d of log.sdkIndexedDB) results.push(d.deleted ? d : { ...(await privacyDeleteDatabase(d.name)), completedAt: new Date().toISOString() });
+  log.sdkIndexedDB = results;
+  log.complete = log.indexedDB.every(d => d.deleted) && results.every(d => d.deleted);
+  if (results.every(d => d.deleted)) delete log.sdkCleanupPending;
+  try { localStorage.setItem(PRIVACY_LOG_KEY, JSON.stringify(log)); } catch (e) { /* Speicher gesperrt */ }
+  return log;
+}
+privacyResumeSdkCleanup();
 
 function privacyRegisteredKeys() {
   return new Set(DATA_REGISTRY.localStorage.map(e => e.key));
@@ -1887,13 +1913,20 @@ async function privacyCollect({ includeSecrets = false } = {}) {
     return { key: entry.key, purpose: entry.purpose, category: entry.category, secret: entry.secret, present: raw !== null, bytes: raw === null ? 0 : raw.length, value };
   });
   const sessionEntries = DATA_REGISTRY.sessionStorage.map(entry => {
-    let raw = null;
-    try { raw = sessionStorage.getItem(entry.key); } catch (e) { /* Speicher gesperrt */ }
-    let value = raw;
+    // Phase 48: Eintraege mit prefix fassen alle passenden Schluessel zusammen (das Firebase-SDK haengt API-Schluessel und App-Namen an)
+    let found = [];
+    try {
+      found = entry.prefix
+        ? Object.keys(sessionStorage).filter(k => k.startsWith(entry.key)).sort().map(k => [k, sessionStorage.getItem(k)])
+        : [[entry.key, sessionStorage.getItem(entry.key)]].filter(([, v]) => v !== null);
+    } catch (e) { /* Speicher gesperrt */ }
+    const bytes = found.reduce((n, [, v]) => n + v.length, 0);
+    const parse = raw => { try { return JSON.parse(raw); } catch (e) { return raw; } };
+    let value = null;
     // Phase 49: Zugangsdaten im sessionStorage (KI-Proxy) wie im localStorage schwaerzen
-    if (raw !== null && entry.secret && !includeSecrets) value = `[geschwaerzt: ${raw.length} Zeichen]`;
-    else if (raw !== null) { try { value = JSON.parse(raw); } catch (e) { value = raw; } }
-    return { key: entry.key, purpose: entry.purpose, category: entry.category, secret: entry.secret, present: raw !== null, bytes: raw === null ? 0 : raw.length, value };
+    if (found.length && entry.secret && !includeSecrets) value = `[geschwaerzt: ${bytes} Zeichen]`;
+    else if (found.length) value = entry.prefix ? Object.fromEntries(found.map(([k, v]) => [k, parse(v)])) : parse(found[0][1]);
+    return { key: entry.prefix ? entry.key + '*' : entry.key, purpose: entry.purpose, category: entry.category, secret: entry.secret, present: found.length > 0, bytes, value };
   });
   let foreignKeys = [];
   try { foreignKeys = Object.keys(localStorage).filter(k => !registered.has(k)).sort(); } catch (e) { /* Speicher gesperrt */ }
@@ -1906,6 +1939,10 @@ async function privacyCollect({ includeSecrets = false } = {}) {
     }
     indexed.push({ name: dbEntry.name, stores });
   }
+  // Phase 48: vom Firebase-SDK angelegte Datenbanken (nur Vorhandensein; Inhalte gehoeren dem SDK)
+  let existing = null;
+  try { existing = new Set((await indexedDB.databases()).map(d => d.name)); } catch (e) { existing = null; }
+  const sdkIndexed = DATA_REGISTRY.sdkIndexedDB.map(d => ({ name: d.name, purpose: d.purpose, present: existing ? existing.has(d.name) : null }));
   return {
     schema: PRIVACY_EXPORT_SCHEMA,
     exportedAt: new Date().toISOString(),
@@ -1915,6 +1952,8 @@ async function privacyCollect({ includeSecrets = false } = {}) {
     localStorage: localEntries,
     sessionStorage: sessionEntries,
     indexedDB: indexed,
+    sdkIndexedDB: sdkIndexed,
+    cloudSync: cloudSyncExport(),
     foreignLocalStorageKeys: foreignKeys,
     transfers: DATA_REGISTRY.transfers,
     notStored: DATA_REGISTRY.notStored,
@@ -1941,7 +1980,7 @@ async function privacyExport({ includeSecrets = false } = {}) {
   return data;
 }
 
-function privacyDeleteDatabase(name) {
+function privacyDeleteDatabase(name, timeoutMs = 5000) {
   return new Promise(resolve => {
     let blocked = false;
     let done = false;
@@ -1952,7 +1991,7 @@ function privacyDeleteDatabase(name) {
       req.onerror = () => finish(false, String(req.error));
       req.onblocked = () => { blocked = true; };
       // Offene Verbindungen in anderen Tabs blockieren die Loeschung bis zu deren Schliessen
-      setTimeout(() => finish(false, blocked ? 'blockiert durch offene Verbindung in anderem Tab' : 'Zeitueberschreitung'), 5000);
+      setTimeout(() => finish(false, blocked ? 'blockiert durch offene Verbindung in anderem Tab' : 'Zeitueberschreitung'), timeoutMs);
     } catch (err) {
       finish(false, String(err));
     }
@@ -1960,7 +1999,15 @@ function privacyDeleteDatabase(name) {
 }
 
 // Loescht alle registrierten Daten und schreibt einen Loeschnachweis ohne Inhalte.
-async function privacyDelete({ reload = true } = {}) {
+// Phase 48: mit cloudPassword zuerst alle Cloud-Patterns und das Firebase-Konto; scheitert das, bleibt lokal alles erhalten,
+// damit die Loeschung mit der Konfiguration wiederholt werden kann.
+async function privacyDelete({ reload = true, cloudPassword = null } = {}) {
+  let cloudResult = null;
+  if (cloudPassword !== null) {
+    try { cloudResult = await cloudDeleteAccount(cloudPassword); } catch (err) { return { aborted: true, error: cloudErrorText(err) }; }
+  }
+  // SDK beenden, sonst blockieren seine offenen Verbindungen das Loeschen der SDK-Datenbanken
+  await cloudShutdown();
   const removed = [];
   for (const entry of DATA_REGISTRY.localStorage) {
     try {
@@ -1977,35 +2024,37 @@ async function privacyDelete({ reload = true } = {}) {
   const removedSession = [];
   for (const entry of DATA_REGISTRY.sessionStorage) {
     try {
-      if (sessionStorage.getItem(entry.key) !== null) { sessionStorage.removeItem(entry.key); removedSession.push(entry.key); }
+      const keys = entry.prefix ? Object.keys(sessionStorage).filter(k => k.startsWith(entry.key)) : [entry.key];
+      for (const k of keys) if (sessionStorage.getItem(k) !== null) { sessionStorage.removeItem(k); removedSession.push(entry.prefix ? entry.key + '*' : k); }
     } catch (e) { /* Speicher gesperrt */ }
   }
   try { if (db) db.close(); } catch (e) { /* bereits geschlossen */ }
   db = null;
   const databases = [];
   for (const dbEntry of DATA_REGISTRY.indexedDB) databases.push(await privacyDeleteDatabase(dbEntry.name));
+  // Das Firebase-SDK schliesst seine Datenbanken auch nach app.delete() nicht; blockiert eine, schliesst der Start nach dem
+  // Neuladen die Loeschung ab (privacyResumeSdkCleanup), bevor das SDK wieder geladen werden kann
+  const sdkDatabases = await Promise.all(DATA_REGISTRY.sdkIndexedDB.map(d => privacyDeleteDatabase(d.name, 1000)
+    .then(r => (r.deleted ? r : { ...r, error: 'blockiert durch das geladene Firebase-SDK; wird beim Neuladen abgeschlossen' }))));
   const log = {
     deletedAt: new Date().toISOString(),
     localStorageKeys: removed,
     sessionStorageKeys: removedSession,
     indexedDB: databases,
-    complete: databases.every(d => d.deleted),
-    note: 'Daten in einem eigenen Firebase-Projekt muessen dort geloescht werden.'
+    sdkIndexedDB: sdkDatabases,
+    complete: databases.every(d => d.deleted) && sdkDatabases.every(d => d.deleted),
+    ...(sdkDatabases.every(d => d.deleted) ? {} : { sdkCleanupPending: true }),
+    cloud: cloudResult,
+    note: cloudResult
+      ? `Cloud: ${cloudResult.patternsDeleted} Patterns und das Firebase-Konto geloescht.`
+      : 'Cloud-Daten im eigenen Firebase-Projekt wurden nicht geloescht (dafuer "Auch Cloud-Daten loeschen" waehlen).'
   };
   try { localStorage.setItem(PRIVACY_LOG_KEY, JSON.stringify(log)); } catch (e) { /* Speicher gesperrt */ }
   if (reload) setTimeout(() => location.reload(), 50);
   return log;
 }
 
-// Phase 7: Cloud Sync (Firebase)
-let firebaseDb = null;
-let firebaseAuth = null;
-let syncEnabled = false;
-let lastSyncTime = null;
-let pendingSyncQueue = [];
-let isCurrentlySyncing = false;
-let conflictLog = [];
-let currentUserId = null;
+// Phase 7: Cloud Sync (Firebase); seit Phase 48 Zustand in cloud (Abschnitt "PHASE 48: CLOUD SYNC")
 
 // Phase 8: AI Pattern Generation, Effects Chain, MIDI
 let lastAIPrompt = null;
@@ -9716,12 +9765,8 @@ function savePattern(name, genre = 'custom') {
     req.onsuccess = () => {
       currentPatternId = pattern.id;
 
-      // Cloud Sync: upload to Firebase if enabled
-      if (syncEnabled && firebaseDb) {
-        syncPatternToCloud(pattern);
-      } else if (firebaseDb) {
-        addToPendingQueue(pattern);
-      }
+      // Phase 48: Cloud Sync gleicht kurz danach ab (nur angemeldet; sonst beim naechsten Abgleich)
+      scheduleCloudSync();
 
       // Phase 45: erst nach dem Neuladen der Bibliothek aufloesen, sonst rendern/exportieren
       // Aufrufer (saveCurrentPattern, Export) einen veralteten Stand ohne das neue Pattern
@@ -9789,21 +9834,20 @@ function deletePattern(id) {
   return new Promise((resolve, reject) => {
     const tx = db.transaction([STORE_NAME], 'readwrite');
     const store = tx.objectStore(STORE_NAME);
-    const req = store.delete(id);
-    req.onerror = () => reject(req.error);
-    req.onsuccess = () => {
-      if (currentPatternId === id) currentPatternId = null;
-      Promise.resolve(loadPatternLibrary()).catch(err => console.warn('Pattern-Bibliothek nicht lesbar:', err && err.message || err));
-
-      // Cloud Sync: delete from Firebase if connected
-      if (firebaseDb && currentUserId) {
-        firebaseDb.collection('patterns').doc(id).delete().catch(err => {
-          console.error('Cloud delete error:', err);
-        });
-      }
-
-      resolve();
+    // Phase 48: war das Pattern schon in der Cloud, merkt sich der Abgleich die Loeschung (Grabstein fuer andere Geraete)
+    const getReq = store.get(id);
+    getReq.onsuccess = () => {
+      const rec = getReq.result;
+      const req = store.delete(id);
+      req.onerror = () => reject(req.error);
+      req.onsuccess = () => {
+        if (currentPatternId === id) currentPatternId = null;
+        if (rec && rec.cloud) cloudQueueDeletion(id, rec.cloud.rev);
+        Promise.resolve(loadPatternLibrary()).catch(err => console.warn('Pattern-Bibliothek nicht lesbar:', err && err.message || err));
+        resolve();
+      };
     };
+    getReq.onerror = () => reject(getReq.error);
   });
 }
 
@@ -9823,131 +9867,556 @@ function loadPatternLibrary() {
   });
 }
 
-// === PHASE 7: CLOUD SYNC ENGINE ===
+// === PHASE 48: CLOUD SYNC MIT EIGENEM FIREBASE-PROJEKT ===
+// Phase 7 hat nie synchronisiert (Stub ohne SDK). Jetzt:
+// - Firebase-SDK (Compat-Build 13.5.1, nur App, Auth, Firestore) liegt unter assets/vendor und wird mit SRI geladen,
+//   erst nach ausdruecklicher Einwilligung im Cloud-Sync-Dialog. Ohne Einwilligung und Konfiguration geht kein Abruf an Google.
+// - Anmeldung mit E-Mail und Passwort am eigenen Projekt: dieselbe uid auf jedem Geraet. Die Sitzung gilt nur fuer diesen Tab
+//   (Persistenz SESSION, wie die Anmeldung am KI-Proxy); das Passwort wird nie gespeichert.
+// - Daten unter users/{uid}/patterns/{id}, Rules in deploy/firebase/firestore.rules (nur die eigene uid).
+// - Konflikte erkennt eine Revisionsnummer je Pattern in einer Firestore-Transaktion, nicht die Uhr der Geraete. Bei gleichzeitiger
+//   Aenderung bleibt die Cloud-Fassung unter der ID, die lokale wird als Kopie "Name (Konflikt Datum)" gespeichert und hochgeladen.
+// - Loeschen hinterlaesst einen Grabstein ohne Inhalt (deleted: true), damit andere Geraete das Pattern ebenfalls entfernen.
+const FIREBASE_SDK_VERSION = '13.5.1';
+// Pfade und SRI (sha384) pflegt tools/firebase-vendor.cjs --write; --check vergleicht mit dem npm-Paket in deploy/firebase
+const FIREBASE_SDK_FILES = Object.freeze([
+  { src: 'assets/vendor/firebase-13.5.1/firebase-app-compat.js', integrity: 'sha384-+qAK62g9QN3/svEPVxD7iHwif8nebCQV1sf/iTpd2MAi6+M44jT/dtvLhVKmWuwg' },
+  { src: 'assets/vendor/firebase-13.5.1/firebase-auth-compat.js', integrity: 'sha384-K+SxO5bp1Ly6lZn4IFTEJfX5qYj0HF1mKtpUWL7YolF8aUpkBaOIiYnzqd8CGtcT' },
+  { src: 'assets/vendor/firebase-13.5.1/firebase-firestore-compat.js', integrity: 'sha384-1D+psA9+eBh0sZb1dZzMtrc8jF+cpBwReO4zJHZjsV8DapiJu8UfYWk9i47mMDeo' }
+]);
+const CLOUD_APP_NAME = 'beat-architekt';
+const CLOUD_PATTERN_MAX = 900000; // Zeichen JSON je Pattern (Firestore-Dokumente: hoechstens 1 MiB; die Rules pruefen dieselbe Grenze)
+const CLOUD_EMULATOR_PORTS = Object.freeze({ auth: 9099, firestore: 8080 }); // wie deploy/firebase/firebase.json
+const CLOUD_EMULATOR_HOSTS = Object.freeze(['127.0.0.1', 'localhost']);    // gleiche Liste wie connect-src der CSP
+const CLOUD_DELETES_KEY = 'cloudSyncDeletes';
+const CLOUD_SESSION_PREFIX = 'firebase:authUser:';
+// Region der Firestore-Datenbank (beim Anlegen im eigenen Projekt gewaehlt); bestimmt das Drittland im Datenregister
+const FIREBASE_REGIONS = Object.freeze({
+  'europe-west6': { label: 'Zürich (europe-west6), empfohlen', thirdCountry: 'keine (Schweiz)' },
+  'europe-west3': { label: 'Frankfurt (europe-west3)', thirdCountry: 'EU/EWR (Deutschland); aus Schweizer Sicht angemessen (Anhang 1 DSV)' },
+  'europe-west1': { label: 'Belgien (europe-west1)', thirdCountry: 'EU/EWR (Belgien); aus Schweizer Sicht angemessen (Anhang 1 DSV)' },
+  'europe-west4': { label: 'Niederlande (europe-west4)', thirdCountry: 'EU/EWR (Niederlande); aus Schweizer Sicht angemessen (Anhang 1 DSV)' },
+  'eur3': { label: 'Europa, mehrere Regionen (eur3)', thirdCountry: 'EU/EWR (Belgien, Niederlande); aus Schweizer Sicht angemessen (Anhang 1 DSV)' },
+  'us-central1': { label: 'USA (us-central1)', thirdCountry: 'USA (Art. 44 ff. DSGVO / Art. 16 revDSG beachten)' },
+  'nam5': { label: 'USA, mehrere Regionen (nam5)', thirdCountry: 'USA (Art. 44 ff. DSGVO / Art. 16 revDSG beachten)' }
+});
+const CLOUD_AUTH_NOTE = 'Firebase Authentication (E-Mail-Adresse, Passwort-Hash) verarbeitet Google unabhaengig von der Firestore-Region, auch in den USA.';
 
-function syncPatternToCloud(pattern) {
-  if (!firebaseDb || !currentUserId || isCurrentlySyncing) return;
+const cloud = {
+  app: null, auth: null, store: null, user: null, configKey: '', unsubscribe: null,
+  state: 'off', detail: '', lastSyncAt: null, lastResult: null, conflicts: [],
+  running: null, again: false, timer: null, signingIn: false
+};
 
-  isCurrentlySyncing = true;
-  updateSyncStatusBadge('syncing');
-
-  const cloudPattern = {
-    ...pattern,
-    userId: currentUserId,
-    lastModified: new Date().toISOString()
+function cloudConfig() {
+  const get = k => { try { return (localStorage.getItem(k) || '').trim(); } catch (e) { return ''; } };
+  return {
+    apiKey: get('firebaseApiKey'),
+    projectId: get('firebaseProjectId'),
+    authDomain: get('firebaseAuthDomain'),
+    region: get('firebaseRegion'),
+    emulatorHost: get('firebaseEmulatorHost')
   };
-
-  firebaseDb.collection('patterns').doc(pattern.id).set(cloudPattern, { merge: true })
-    .then(() => {
-      isCurrentlySyncing = false;
-      updateSyncStatusBadge('synced');
-      lastSyncTime = new Date();
-
-      const queueIndex = pendingSyncQueue.findIndex(p => p.id === pattern.id);
-      if (queueIndex !== -1) {
-        pendingSyncQueue.splice(queueIndex, 1);
-        savePendingSyncQueue();
-      }
-    })
-    .catch(err => {
-      isCurrentlySyncing = false;
-      console.error('Sync error:', err);
-
-      if (err.code === 'permission-denied') {
-        updateSyncStatusBadge('offline');
-        syncEnabled = false;
-      } else {
-        addToPendingQueue(pattern);
-        updateSyncStatusBadge('offline');
-      }
-    });
 }
 
-function loadPatternsFromCloud() {
-  if (!firebaseDb || !currentUserId) return Promise.reject('Not authenticated');
-
-  return firebaseDb.collection('patterns')
-    .where('userId', '==', currentUserId)
-    .get()
-    .then(snapshot => {
-      const cloudPatterns = [];
-      snapshot.forEach(doc => {
-        cloudPatterns.push(doc.data());
-      });
-
-      cloudPatterns.forEach(cloudPattern => {
-        const localPattern = patternLibrary.find(p => p.id === cloudPattern.id);
-        if (localPattern) {
-          const resolved = resolveConflict(localPattern, cloudPattern);
-          const idx = patternLibrary.findIndex(p => p.id === cloudPattern.id);
-          patternLibrary[idx] = resolved;
-        } else {
-          patternLibrary.push(cloudPattern);
-        }
-      });
-
-      patternLibrary.sort((a, b) => new Date(b.created) - new Date(a.created));
-      lastSyncTime = new Date();
-      updateSyncStatusBadge('synced');
-      renderPatternLibrary();
-      return cloudPatterns;
-    })
-    .catch(err => {
-      console.error('Cloud fetch error:', err);
-      throw err;
-    });
+function cloudConfigProblem(c) {
+  if (!c.apiKey || !c.projectId) return 'API-Schlüssel und Projekt-ID eintragen';
+  if (!/^[A-Za-z0-9_-]{6,100}$/.test(c.apiKey)) return 'API-Schlüssel ungültig';
+  if (!/^[a-z0-9][a-z0-9-]{4,28}[a-z0-9]$/.test(c.projectId)) return 'Projekt-ID ungültig (6 bis 30 Zeichen: a-z, 0-9, -)';
+  if (c.authDomain && !/^[a-z0-9.-]{3,253}$/.test(c.authDomain)) return 'Auth-Domain ungültig';
+  if (c.region && !FIREBASE_REGIONS[c.region]) return 'Region unbekannt';
+  if (c.emulatorHost && !CLOUD_EMULATOR_HOSTS.includes(c.emulatorHost)) return 'Emulator nur auf 127.0.0.1 oder localhost';
+  return '';
 }
 
-function resolveConflict(localPattern, remotePattern) {
-  const localTime = new Date(localPattern.lastModified || 0);
-  const remoteTime = new Date(remotePattern.lastModified || 0);
+function cloudThirdCountry() {
+  const c = cloudConfig();
+  if (c.emulatorHost) return 'keine (lokaler Firebase-Emulator)';
+  const r = FIREBASE_REGIONS[c.region];
+  return (r ? r.thirdCountry : 'unbekannt: Region der Firestore-Datenbank im Cloud-Sync-Dialog angeben') + '. ' + CLOUD_AUTH_NOTE;
+}
 
-  const resolved = remoteTime > localTime ? remotePattern : localPattern;
+let firebaseSdkLoading = null;
+function loadFirebaseSdk() {
+  if (window.firebase && window.firebase.auth && window.firebase.firestore) return Promise.resolve(window.firebase);
+  if (!firebaseSdkLoading) {
+    // nacheinander: Auth und Firestore erweitern das globale firebase aus firebase-app-compat.js
+    firebaseSdkLoading = FIREBASE_SDK_FILES.reduce((chain, f) => chain.then(() => new Promise((resolve, reject) => {
+      const s = document.createElement('script');
+      s.src = f.src;
+      s.integrity = f.integrity;
+      s.crossOrigin = 'anonymous';
+      s.onload = resolve;
+      s.onerror = () => reject(new Error(`Firebase-SDK nicht ladbar oder verändert (${f.src})`));
+      document.head.appendChild(s);
+    })), Promise.resolve()).then(() => {
+      if (!window.firebase || !window.firebase.auth || !window.firebase.firestore) throw new Error('Firebase-SDK nicht initialisiert');
+      return window.firebase;
+    }).catch(err => { firebaseSdkLoading = null; throw err; });
+  }
+  return firebaseSdkLoading;
+}
 
-  conflictLog.push({
+const CLOUD_ERRORS = {
+  'auth/invalid-credential': 'E-Mail oder Passwort falsch',
+  'auth/invalid-login-credentials': 'E-Mail oder Passwort falsch',
+  'auth/wrong-password': 'E-Mail oder Passwort falsch',
+  'auth/user-not-found': 'E-Mail oder Passwort falsch',
+  'auth/email-already-in-use': 'für diese E-Mail gibt es schon ein Konto, bitte anmelden',
+  'auth/weak-password': 'Passwort zu schwach',
+  'auth/invalid-email': 'E-Mail-Adresse ungültig',
+  'auth/operation-not-allowed': 'Anmeldung mit E-Mail und Passwort ist im Firebase-Projekt nicht aktiviert',
+  'auth/invalid-api-key': 'API-Schlüssel ungültig',
+  'auth/api-key-not-valid.-please-pass-a-valid-api-key.': 'API-Schlüssel ungültig',
+  'auth/network-request-failed': 'keine Verbindung zu Firebase',
+  'auth/too-many-requests': 'zu viele Versuche, bitte später erneut',
+  'auth/requires-recent-login': 'bitte erneut anmelden',
+  'auth/user-disabled': 'Konto gesperrt',
+  'auth/user-token-expired': 'Anmeldung abgelaufen, bitte erneut anmelden',
+  'permission-denied': 'Zugriff verweigert (sind die Rules aus deploy/firebase/firestore.rules eingespielt?)',
+  'unauthenticated': 'nicht angemeldet',
+  'unavailable': 'Firestore nicht erreichbar (offline?)',
+  'deadline-exceeded': 'Zeitüberschreitung bei Firestore',
+  'failed-precondition': 'Firestore-Datenbank im Projekt nicht angelegt',
+  'not-found': 'Firestore-Datenbank nicht gefunden',
+  'resource-exhausted': 'Kontingent des Firebase-Projekts erschöpft'
+};
+function cloudErrorText(err) {
+  if (err && err.code && CLOUD_ERRORS[err.code]) return CLOUD_ERRORS[err.code];
+  return String((err && err.message) || err || 'unbekannter Fehler').slice(0, 160);
+}
+
+// Statusanzeige folgt nur echten Ereignissen: Anmeldung, Abgleich, Fehler. "Synchronisiert" nur nach einem gelungenen Abgleich.
+const CLOUD_BADGE_CLASS = { off: 'offline', disconnected: 'offline', connecting: 'syncing', syncing: 'syncing', synced: 'synced', conflict: 'conflict', error: 'offline' };
+function cloudStatusText() {
+  const time = cloud.lastSyncAt ? cloud.lastSyncAt.toLocaleTimeString('de-CH') : '';
+  switch (cloud.state) {
+    case 'off': return 'Cloud Sync aus';
+    case 'disconnected': return '✗ Nicht verbunden' + (cloud.detail ? `: ${cloud.detail}` : '');
+    case 'connecting': return '⏳ Verbinde …';
+    case 'syncing': return '⏳ Synchronisiere …';
+    case 'synced': return `✓ Synchronisiert ${time}` + (cloud.detail ? ` · ${cloud.detail}` : '');
+    case 'conflict': return `⚠ Synchronisiert ${time} · ${cloud.detail}`;
+    case 'error': return `✗ Fehler: ${cloud.detail}`;
+    default: return cloud.state;
+  }
+}
+function setCloudStatus(state, detail = '') {
+  cloud.state = state;
+  cloud.detail = detail;
+  const text = cloudStatusText();
+  const badge = document.getElementById('syncStatusBadge');
+  if (badge) {
+    badge.style.display = state === 'off' ? 'none' : 'inline-block';
+    badge.className = `sync-badge ${CLOUD_BADGE_CLASS[state] || 'offline'}`;
+  }
+  const t = document.getElementById('syncStatusText');
+  if (t) t.textContent = text;
+  const m = document.getElementById('cloudSyncStatus');
+  if (m) m.textContent = text;
+  const acc = document.getElementById('cloudAccount');
+  if (acc) acc.textContent = cloud.user ? `Angemeldet für diese Sitzung: ${cloud.user.email || cloud.user.uid}` : 'Nicht angemeldet';
+}
+
+async function cloudShutdown() {
+  clearTimeout(cloud.timer);
+  cloud.timer = null;
+  if (cloud.unsubscribe) { try { cloud.unsubscribe(); } catch (e) { /* bereits abgemeldet */ } }
+  const app = cloud.app;
+  Object.assign(cloud, { app: null, auth: null, store: null, user: null, configKey: '', unsubscribe: null });
+  if (app) { try { await app.delete(); } catch (e) { /* bereits beendet */ } }
+}
+
+// Laedt das SDK (einmal) und verbindet mit dem eigenen Projekt; meldet sich nicht an
+async function initCloudSync(config = cloudConfig()) {
+  const problem = cloudConfigProblem(config);
+  if (problem) return { success: false, error: problem };
+  const key = JSON.stringify([config.apiKey, config.projectId, config.authDomain, config.emulatorHost]);
+  if (cloud.app && cloud.configKey === key) return { success: true };
+  await cloudShutdown();
+  let fb;
+  try { fb = await loadFirebaseSdk(); } catch (err) { return { success: false, error: err.message }; }
+  try {
+    const app = fb.initializeApp({ apiKey: config.apiKey, projectId: config.projectId, authDomain: config.authDomain || `${config.projectId}.firebaseapp.com` }, CLOUD_APP_NAME);
+    const auth = app.auth();
+    if (config.emulatorHost) auth.useEmulator(`http://${config.emulatorHost}:${CLOUD_EMULATOR_PORTS.auth}`, { disableWarnings: true });
+    await auth.setPersistence(fb.auth.Auth.Persistence.SESSION);
+    const store = app.firestore();
+    if (config.emulatorHost) store.useEmulator(config.emulatorHost, CLOUD_EMULATOR_PORTS.firestore);
+    Object.assign(cloud, { app, auth, store, configKey: key, user: auth.currentUser });
+    cloud.unsubscribe = auth.onAuthStateChanged(user => {
+      cloud.user = user || null;
+      if (user) { if (!cloud.signingIn) cloudSyncNow(); }
+      else if (cloud.state !== 'off') setCloudStatus('disconnected', 'nicht angemeldet');
+    });
+    return { success: true };
+  } catch (err) {
+    await cloudShutdown();
+    return { success: false, error: cloudErrorText(err) };
+  }
+}
+
+// Beim Start: nur mit Einwilligung und einer Sitzung aus diesem Tab; sonst kein Abruf und ehrlicher Status
+function cloudSyncStartup() {
+  let enabled = false;
+  try { enabled = localStorage.getItem('cloudSyncEnabled') === 'true'; } catch (e) { /* Speicher gesperrt */ }
+  if (!enabled) { setCloudStatus('off'); return; }
+  const config = cloudConfig();
+  const problem = cloudConfigProblem(config);
+  if (problem) { setCloudStatus('disconnected', problem); return; }
+  if (!cloudHasSession()) { setCloudStatus('disconnected', 'nicht angemeldet'); return; }
+  setCloudStatus('connecting');
+  initCloudSync(config).then(r => { if (!r.success) setCloudStatus('disconnected', r.error); });
+}
+
+function cloudHasSession() {
+  try { return Object.keys(sessionStorage).some(k => k.startsWith(CLOUD_SESSION_PREFIX)); } catch (e) { return false; }
+}
+
+function cloudFormValue(id) { const el = document.getElementById(id); return el ? String(el.value || '').trim() : ''; }
+
+async function cloudSignIn(create = false) {
+  saveCloudConfigFromForm();
+  const consent = document.getElementById('cloudSyncConsent');
+  const pwInput = document.getElementById('cloudPassword');
+  const email = cloudFormValue('cloudEmail');
+  const password = pwInput ? pwInput.value : '';
+  const config = cloudConfig();
+  const problem = cloudConfigProblem(config)
+    || (!consent || !consent.checked ? 'bitte zuerst die Einwilligung zur Übermittlung an Google bestätigen' : '')
+    || (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ? 'E-Mail-Adresse ungültig' : '')
+    || (!password ? 'Passwort fehlt' : '')
+    || (create && password.length < 12 ? 'Passwort zu kurz (mindestens 12 Zeichen)' : '');
+  if (problem) {
+    if (cloud.user) setCloudStatus(cloud.state, cloud.detail);
+    const m = document.getElementById('cloudSyncStatus');
+    if (m) m.textContent = `✗ ${problem}`;
+    return { ok: false, error: problem };
+  }
+  if (pwInput) pwInput.value = '';
+  setCloudStatus('connecting');
+  cloud.signingIn = true;
+  try {
+    const init = await initCloudSync(config);
+    if (!init.success) throw new Error(init.error);
+    const cred = create
+      ? await cloud.auth.createUserWithEmailAndPassword(email, password)
+      : await cloud.auth.signInWithEmailAndPassword(email, password);
+    cloud.user = cred.user;
+    try { localStorage.setItem('cloudSyncEnabled', 'true'); } catch (e) { /* Speicher gesperrt */ }
+    const result = await cloudSyncNow();
+    return { ...result, uid: cloud.user ? cloud.user.uid : null };
+  } catch (err) {
+    setCloudStatus('disconnected', cloudErrorText(err));
+    return { ok: false, error: cloudErrorText(err) };
+  } finally {
+    cloud.signingIn = false;
+  }
+}
+function cloudSignUp() { return cloudSignIn(true); }
+
+// Abmelden widerruft auch die Einwilligung fuer diesen Browser; die Konfiguration bleibt gespeichert
+async function cloudSignOut() {
+  try { if (cloud.auth) await cloud.auth.signOut(); } catch (e) { /* bereits abgemeldet */ }
+  await cloudShutdown();
+  try { localStorage.setItem('cloudSyncEnabled', 'false'); } catch (e) { /* Speicher gesperrt */ }
+  const consent = document.getElementById('cloudSyncConsent');
+  if (consent) consent.checked = false;
+  setCloudStatus('off');
+}
+
+function scheduleCloudSync() {
+  if (!cloud.user) return;
+  clearTimeout(cloud.timer);
+  cloud.timer = setTimeout(() => { cloud.timer = null; cloudSyncNow(); }, 400);
+}
+
+// Ein Abgleich zur Zeit; waehrend eines Laufs angestossene Abgleiche laufen danach einmal mit
+function cloudSyncNow() {
+  if (!cloud.store || !cloud.user) {
+    setCloudStatus('disconnected', cloud.app ? 'nicht angemeldet' : (cloudConfigProblem(cloudConfig()) || 'nicht angemeldet'));
+    return Promise.resolve({ ok: false, error: 'nicht angemeldet' });
+  }
+  if (cloud.running) { cloud.again = true; return cloud.running; }
+  cloud.running = (async () => {
+    let result;
+    let rounds = 0;
+    do {
+      cloud.again = false;
+      result = await cloudSyncOnce();
+      rounds++;
+    } while (cloud.again && result.ok && rounds < 5);
+    return result;
+  })().finally(() => { cloud.running = null; });
+  return cloud.running;
+}
+
+function cloudPatternsRef() {
+  return cloud.store.collection('users').doc(cloud.user.uid).collection('patterns');
+}
+
+// ---- lokale Pattern-Bibliothek (IndexedDB) ----
+function cloudReadLocal() {
+  return new Promise((resolve, reject) => {
+    if (!db) return resolve([]);
+    const req = db.transaction([STORE_NAME], 'readonly').objectStore(STORE_NAME).getAll();
+    req.onsuccess = () => resolve(req.result || []);
+    req.onerror = () => reject(req.error);
+  });
+}
+function cloudLocalWrite(fn) {
+  return new Promise((resolve, reject) => {
+    if (!db) return reject(new Error('Pattern-Bibliothek nicht geöffnet'));
+    const tx = db.transaction([STORE_NAME], 'readwrite');
+    fn(tx.objectStore(STORE_NAME));
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error);
+    tx.onabort = () => reject(tx.error || new Error('abgebrochen'));
+  });
+}
+const cloudPutLocal = pattern => cloudLocalWrite(store => store.put(pattern));
+const cloudDeleteLocal = id => cloudLocalWrite(store => store.delete(id)).then(() => { if (currentPatternId === id) currentPatternId = null; });
+// Nur die Cloud-Basis setzen: eine lokale Aenderung waehrend des Hochladens bleibt erhalten und gilt danach als ungesichert
+function cloudMarkSynced(id, rev, lastModified) {
+  return cloudLocalWrite(store => {
+    const req = store.get(id);
+    req.onsuccess = () => { if (req.result) store.put({ ...req.result, cloud: { rev, lastModified } }); };
+  });
+}
+
+function cloudIsDirty(p) { return !p.cloud || p.cloud.lastModified !== (p.lastModified ?? null); }
+function cloudSerialize(p) { const { cloud: _base, ...rest } = p; return JSON.stringify(rest); }
+function cloudParse(id, r) {
+  if (!r || r.deleted || typeof r.data !== 'string') return null;
+  let p;
+  try { p = JSON.parse(r.data); } catch (e) { return null; }
+  if (!p || typeof p !== 'object' || Array.isArray(p) || !p.grid || typeof p.grid !== 'object') return null;
+  p.id = id;
+  p.cloud = { rev: r.rev, lastModified: p.lastModified ?? null };
+  return p;
+}
+function cloudNewPatternId() { return Date.now() + '_' + Math.random().toString(36).substr(2, 9); }
+
+function cloudPendingDeletes() {
+  try { const v = JSON.parse(localStorage.getItem(CLOUD_DELETES_KEY) || '[]'); return Array.isArray(v) ? v : []; } catch (e) { return []; }
+}
+function cloudSavePendingDeletes(list) {
+  try {
+    if (list.length) localStorage.setItem(CLOUD_DELETES_KEY, JSON.stringify(list));
+    else localStorage.removeItem(CLOUD_DELETES_KEY);
+  } catch (e) { /* Speicher gesperrt */ }
+}
+// Merkt eine Loeschung (nur Pattern-ID und Revision) bis zum naechsten Abgleich
+function cloudQueueDeletion(id, rev) {
+  const list = cloudPendingDeletes().filter(d => d.id !== id);
+  list.push({ id, rev });
+  cloudSavePendingDeletes(list);
+  scheduleCloudSync();
+}
+
+function cloudTombstone(rev) {
+  return { name: '', data: '', rev, lastModified: new Date().toISOString(), deleted: true, updatedAt: firebase.firestore.FieldValue.serverTimestamp() };
+}
+
+async function cloudPushDeletion(del) {
+  const ref = cloudPatternsRef().doc(del.id);
+  return cloud.store.runTransaction(async tx => {
+    const snap = await tx.get(ref);
+    if (!snap.exists || snap.data().deleted) return 'gone';
+    if (snap.data().rev !== del.rev) return 'changed';
+    tx.set(ref, cloudTombstone(del.rev + 1));
+    return 'deleted';
+  });
+}
+
+// Konflikt: das Pattern wurde lokal und in der Cloud seit dem letzten Abgleich geaendert. Beide Fassungen bleiben erhalten.
+async function resolveConflict(localPattern, remote) {
+  const at = new Date();
+  const entry = {
     patternId: localPattern.id,
-    localModified: localPattern.lastModified,
-    remoteModified: remotePattern.lastModified,
-    resolved: resolved.lastModified,
-    timestamp: new Date().toISOString()
-  });
-
-  return resolved;
-}
-
-function syncPendingQueue() {
-  if (pendingSyncQueue.length === 0) {
-    updateSyncStatusBadge('synced');
-    return;
+    name: localPattern.name,
+    localModified: localPattern.lastModified ?? null,
+    remoteRev: remote.rev,
+    remoteModified: remote.lastModified ?? null,
+    at: at.toISOString()
+  };
+  if (remote.deleted) {
+    // anderswo geloescht, hier geaendert: die lokale Fassung bleibt und wird als naechste Revision hochgeladen
+    await cloudPutLocal({ ...localPattern, cloud: { rev: remote.rev, lastModified: null } });
+    entry.result = 'auf anderem Gerät gelöscht, hier geändert: lokale Fassung wiederhergestellt';
+  } else {
+    const stamp = at.toLocaleString('de-CH', { dateStyle: 'short', timeStyle: 'short' });
+    const copy = { ...localPattern, id: cloudNewPatternId(), name: `${String(localPattern.name || 'Pattern').slice(0, 160)} (Konflikt ${stamp})`, lastModified: at.toISOString() };
+    delete copy.cloud;
+    await cloudPutLocal(copy);
+    const remotePattern = cloudParse(localPattern.id, remote);
+    if (remotePattern) await cloudPutLocal(remotePattern);
+    entry.copyId = copy.id;
+    entry.copyName = copy.name;
+    entry.result = 'Cloud-Fassung unter der ID behalten, lokale Fassung als Kopie gespeichert';
   }
-
-  const itemsToSync = [...pendingSyncQueue];
-  updateSyncStatusBadge('syncing');
-
-  itemsToSync.forEach(pattern => {
-    syncPatternToCloud(pattern);
-  });
+  cloud.conflicts.push(entry);
+  if (cloud.conflicts.length > 50) cloud.conflicts.shift();
+  return entry;
 }
 
-function addToPendingQueue(pattern) {
-  if (pendingSyncQueue.find(p => p.id === pattern.id)) return;
-
-  pendingSyncQueue.push(pattern);
-  if (pendingSyncQueue.length > 100) {
-    pendingSyncQueue.shift();
+// Laedt ein lokal geaendertes Pattern hoch. Geschrieben wird nur, wenn die Cloud noch auf der bekannten Revision steht.
+async function syncPatternToCloud(pattern) {
+  const ref = cloudPatternsRef().doc(pattern.id);
+  const base = pattern.cloud ? pattern.cloud.rev : 0;
+  const data = cloudSerialize(pattern);
+  if (data.length > CLOUD_PATTERN_MAX) return 'too-large';
+  let outcome;
+  try {
+    outcome = await cloud.store.runTransaction(async tx => {
+      const snap = await tx.get(ref);
+      const remote = snap.exists ? snap.data() : null;
+      if (remote && remote.rev !== base) return { conflict: remote };
+      const rev = remote ? base + 1 : 1;
+      tx.set(ref, {
+        name: String(pattern.name || '').slice(0, 200),
+        data,
+        rev,
+        lastModified: String(pattern.lastModified || '').slice(0, 40),
+        deleted: false,
+        updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+      });
+      return { rev };
+    });
+  } catch (err) {
+    // Eine gleichzeitige Aenderung auf einem anderen Geraet weist die Regel rev == alt + 1 ab: neu lesen und als Konflikt behandeln
+    if (err && (err.code === 'permission-denied' || err.code === 'aborted')) {
+      const snap = await ref.get();
+      if (snap.exists && snap.data().rev !== base) { await resolveConflict(pattern, snap.data()); return 'conflict'; }
+    }
+    throw err;
   }
-  savePendingSyncQueue();
+  if (outcome.conflict) { await resolveConflict(pattern, outcome.conflict); return 'conflict'; }
+  await cloudMarkSynced(pattern.id, outcome.rev, pattern.lastModified ?? null);
+  return 'uploaded';
 }
 
-function savePendingSyncQueue() {
-  if (!db) return;
+// Uebernimmt neue Revisionen aus der Cloud: neue Patterns, Aenderungen, Loeschungen; Konflikte bei lokal ungesicherten Aenderungen
+async function loadPatternsFromCloud() {
+  const stats = { downloaded: 0, deleted: 0, conflicts: 0, invalid: 0 };
+  const snap = await cloudPatternsRef().get();
+  const locals = new Map((await cloudReadLocal()).map(p => [p.id, p]));
+  const pending = new Set(cloudPendingDeletes().map(d => d.id));
+  for (const doc of snap.docs) {
+    const id = doc.id;
+    const r = doc.data();
+    if (pending.has(id)) continue;
+    const local = locals.get(id);
+    if (!local) {
+      if (r.deleted) continue;
+      const p = cloudParse(id, r);
+      if (p) { await cloudPutLocal(p); stats.downloaded++; } else stats.invalid++;
+      continue;
+    }
+    const base = local.cloud ? local.cloud.rev : 0;
+    if (r.rev <= base) continue;
+    if (cloudIsDirty(local)) { await resolveConflict(local, r); stats.conflicts++; }
+    else if (r.deleted) { await cloudDeleteLocal(id); stats.deleted++; }
+    else {
+      const p = cloudParse(id, r);
+      if (p) { await cloudPutLocal(p); stats.downloaded++; } else stats.invalid++;
+    }
+  }
+  return stats;
+}
 
-  const tx = db.transaction([STORE_NAME], 'readwrite');
-  const store = tx.objectStore(STORE_NAME);
+async function cloudSyncOnce() {
+  setCloudStatus('syncing');
+  const stats = { uploaded: 0, downloaded: 0, deleted: 0, conflicts: 0, invalid: 0, tooLarge: [] };
+  try {
+    if (!db) await initDB();
+    // 1. ausstehende Loeschungen zuerst, sonst kaeme das Pattern beim Abgleich zurueck
+    for (const del of cloudPendingDeletes()) {
+      const r = await cloudPushDeletion(del);
+      if (r === 'deleted') stats.deleted++;
+      if (r === 'changed') {
+        stats.conflicts++;
+        cloud.conflicts.push({ patternId: del.id, at: new Date().toISOString(), result: 'hier gelöscht, auf anderem Gerät geändert: geänderte Fassung wiederhergestellt' });
+      }
+      cloudSavePendingDeletes(cloudPendingDeletes().filter(d => d.id !== del.id));
+    }
+    // 2. Cloud -> lokal
+    const pulled = await loadPatternsFromCloud();
+    stats.downloaded += pulled.downloaded;
+    stats.deleted += pulled.deleted;
+    stats.conflicts += pulled.conflicts;
+    stats.invalid += pulled.invalid;
+    // 3. lokal -> Cloud: alles Ungesicherte, auch Konfliktkopien aus Schritt 2
+    for (const p of await cloudReadLocal()) {
+      if (!cloudIsDirty(p)) continue;
+      const r = await syncPatternToCloud(p);
+      if (r === 'uploaded') stats.uploaded++;
+      else if (r === 'too-large') stats.tooLarge.push(p.name);
+      else if (r === 'conflict') { stats.conflicts++; cloud.again = true; }
+    }
+    await Promise.resolve(loadPatternLibrary());
+    renderPatternLibrary();
+    cloud.lastSyncAt = new Date();
+    cloud.lastResult = { at: cloud.lastSyncAt.toISOString(), ok: true, ...stats };
+    const notes = [];
+    if (stats.tooLarge.length) notes.push(`${stats.tooLarge.length} Pattern zu gross für die Cloud`);
+    if (stats.invalid) notes.push(`${stats.invalid} ungültige Cloud-Einträge übersprungen`);
+    if (stats.conflicts) setCloudStatus('conflict', [`${stats.conflicts} Konflikt${stats.conflicts === 1 ? '' : 'e'}: beide Fassungen behalten`, ...notes].join(' · '));
+    else setCloudStatus('synced', notes.join(' · '));
+    return { ok: true, ...stats };
+  } catch (err) {
+    console.warn('Cloud Sync:', err);
+    const text = cloudErrorText(err);
+    cloud.lastResult = { at: new Date().toISOString(), ok: false, error: text };
+    setCloudStatus('error', text);
+    return { ok: false, error: text };
+  }
+}
 
-  pendingSyncQueue.forEach(pattern => {
-    store.put(pattern);
-  });
+// Datenschutz: alle Cloud-Patterns der uid und das Firebase-Konto loeschen (frische Anmeldung mit Passwort noetig)
+async function cloudDeleteAccount(password) {
+  if (!cloud.user || !cloud.store) throw new Error('für die Cloud-Löschung zuerst in Cloud Sync anmelden');
+  if (!password) throw new Error('Passwort für die Cloud-Löschung fehlt');
+  const user = cloud.user;
+  await user.reauthenticateWithCredential(firebase.auth.EmailAuthProvider.credential(user.email, password));
+  const snap = await cloudPatternsRef().get();
+  let deleted = 0;
+  for (let i = 0; i < snap.docs.length; i += 400) {
+    const batch = cloud.store.batch();
+    const chunk = snap.docs.slice(i, i + 400);
+    chunk.forEach(d => batch.delete(d.ref));
+    await batch.commit();
+    deleted += chunk.length;
+  }
+  await user.delete();
+  await cloudShutdown();
+  return { patternsDeleted: deleted, accountDeleted: true };
+}
+
+// Sync-Status fuer den Datenexport (Art. 15 DSGVO / Art. 25 revDSG)
+function cloudSyncExport() {
+  const c = cloudConfig();
+  let enabled = false;
+  try { enabled = localStorage.getItem('cloudSyncEnabled') === 'true'; } catch (e) { /* Speicher gesperrt */ }
+  return {
+    enabled,
+    configured: !cloudConfigProblem(c),
+    projectId: c.projectId || null,
+    region: c.region || null,
+    emulator: c.emulatorHost || null,
+    thirdCountry: cloudThirdCountry(),
+    sdk: { version: FIREBASE_SDK_VERSION, loaded: !!(window.firebase && window.firebase.firestore) },
+    signedIn: !!cloud.user,
+    email: cloud.user ? cloud.user.email : null,
+    uid: cloud.user ? cloud.user.uid : null,
+    cloudPath: cloud.user ? `users/${cloud.user.uid}/patterns` : null,
+    status: cloud.state,
+    statusText: cloudStatusText(),
+    lastSyncAt: cloud.lastSyncAt ? cloud.lastSyncAt.toISOString() : null,
+    lastResult: cloud.lastResult,
+    pendingDeletions: cloudPendingDeletes().length,
+    conflicts: cloud.conflicts.slice()
+  };
 }
 
 function exportPatternAsJSON(id) {
@@ -10353,6 +10822,7 @@ function importPatternJSON(file) {
         const pattern = JSON.parse(e.target.result);
         pattern.id = Date.now() + '_' + Math.random().toString(36).substr(2, 9);
         pattern.lastModified = new Date().toISOString();
+        delete pattern.cloud; // Phase 48: Cloud-Basis gehoert zum Original, die Kopie ist neu
 
         const tx = db.transaction([STORE_NAME], 'readwrite');
         const store = tx.objectStore(STORE_NAME);
@@ -10360,6 +10830,7 @@ function importPatternJSON(file) {
         req.onsuccess = () => {
           // erst nach dem Neuladen aufloesen, sonst rendert handleImport() die alte Liste;
           // ein Lesefehler geht an handleImport() (Meldung) statt als Erfolg durch
+          scheduleCloudSync();
           Promise.resolve(loadPatternLibrary()).then(() => resolve(pattern.id), err => reject('gespeichert, aber Bibliothek nicht lesbar: ' + (err && err.message || err)));
         };
         req.onerror = () => reject(req.error);
@@ -10685,21 +11156,8 @@ initDB().then(() => {
   // Phase 10: Initialize Remix Presets from localStorage
   initRemixPresets();
 
-  // Cloud Sync: load saved credentials if available
-  const savedApiKey = localStorage.getItem('firebaseApiKey');
-  const savedProjectId = localStorage.getItem('firebaseProjectId');
-  const savedAuthDomain = localStorage.getItem('firebaseAuthDomain');
-  const wasSyncEnabled = localStorage.getItem('cloudSyncEnabled') === 'true';
-
-  if (savedApiKey && savedProjectId) {
-    initCloudSync(savedApiKey, savedProjectId, savedAuthDomain).then(result => {
-      if (result.success && wasSyncEnabled) {
-        setTimeout(() => enableCloudSync(true), 500);
-      }
-    }).catch(err => {
-      console.log('Cloud Sync initialization failed:', err);
-    });
-  }
+  // Phase 48: Cloud Sync nur mit Einwilligung und bestehender Sitzung dieses Tabs; sonst kein Abruf an Google
+  cloudSyncStartup();
 }).catch(err => console.log('Pattern library unavailable:', err));
 
 // === CLOUD SYNC SETTINGS MANAGEMENT ===
@@ -10707,14 +11165,19 @@ function showCloudSyncSettings() {
   const modal = document.getElementById('cloudSyncModal');
   if (!modal) return;
 
-  const apiKeyInput = document.getElementById('firebaseApiKey');
-  const projectIdInput = document.getElementById('firebaseProjectId');
-  const authDomainInput = document.getElementById('firebaseAuthDomain');
-
-  // Load saved values
-  apiKeyInput.value = localStorage.getItem('firebaseApiKey') || '';
-  projectIdInput.value = localStorage.getItem('firebaseProjectId') || '';
-  authDomainInput.value = localStorage.getItem('firebaseAuthDomain') || '';
+  const c = cloudConfig();
+  document.getElementById('firebaseApiKey').value = c.apiKey;
+  document.getElementById('firebaseProjectId').value = c.projectId;
+  document.getElementById('firebaseAuthDomain').value = c.authDomain;
+  document.getElementById('firebaseRegion').value = FIREBASE_REGIONS[c.region] ? c.region : '';
+  document.getElementById('firebaseEmulatorHost').value = c.emulatorHost;
+  // Phase 48: Passwort nie zurueck ins Feld; die Einwilligung gilt, solange Cloud Sync eingeschaltet ist
+  document.getElementById('cloudPassword').value = '';
+  let enabled = false;
+  try { enabled = localStorage.getItem('cloudSyncEnabled') === 'true'; } catch (e) { /* Speicher gesperrt */ }
+  document.getElementById('cloudSyncConsent').checked = enabled;
+  if (cloud.user && cloud.user.email) document.getElementById('cloudEmail').value = cloud.user.email;
+  setCloudStatus(cloud.state, cloud.detail);
   // Phase 49: Proxy-Adresse vorbelegen; Benutzer und Passwort nie zurueck ins Feld
   document.getElementById('aiProxyUrlInput').value = localStorage.getItem(AI_PROXY_URL_KEY) || '';
   document.getElementById('aiProxyUserInput').value = '';
@@ -10724,109 +11187,54 @@ function showCloudSyncSettings() {
   modal.style.display = 'flex';
 }
 
+// Phase 48: Firebase-Konfiguration aus dem Dialog speichern (leere Felder entfernen den Eintrag).
+// Jeder Schluessel steht woertlich im Quelltext, damit die Pruefung des Datenregisters (Spec 16) ihn findet.
+function saveCloudConfigFromForm() {
+  const val = id => { const el = document.getElementById(id); return el ? String(el.value || '').trim() : null; };
+  try {
+    const apiKey = val('firebaseApiKey'), projectId = val('firebaseProjectId'), authDomain = val('firebaseAuthDomain');
+    const region = val('firebaseRegion'), emulator = val('firebaseEmulatorHost');
+    if (apiKey !== null) { if (apiKey) localStorage.setItem('firebaseApiKey', apiKey); else localStorage.removeItem('firebaseApiKey'); }
+    if (projectId !== null) { if (projectId) localStorage.setItem('firebaseProjectId', projectId); else localStorage.removeItem('firebaseProjectId'); }
+    if (authDomain !== null) { if (authDomain) localStorage.setItem('firebaseAuthDomain', authDomain); else localStorage.removeItem('firebaseAuthDomain'); }
+    if (region !== null) { if (region) localStorage.setItem('firebaseRegion', region); else localStorage.removeItem('firebaseRegion'); }
+    if (emulator !== null) { if (emulator) localStorage.setItem('firebaseEmulatorHost', emulator); else localStorage.removeItem('firebaseEmulatorHost'); }
+  } catch (e) { /* Speicher gesperrt */ }
+}
+
+// Knopf "Jetzt synchronisieren": eingetragene Konfiguration zuerst speichern
+function cloudSyncFromDialog() {
+  saveCloudConfigFromForm();
+  return cloudSyncNow();
+}
+
 function closeCloudSyncModal() {
   const modal = document.getElementById('cloudSyncModal');
-
-  // Save API keys to localStorage
-  const apiKeyInput = document.getElementById('firebaseApiKey');
-  const projectIdInput = document.getElementById('firebaseProjectId');
-  const authDomainInput = document.getElementById('firebaseAuthDomain');
-
-  if (apiKeyInput.value) localStorage.setItem('firebaseApiKey', apiKeyInput.value);
-  if (projectIdInput.value) localStorage.setItem('firebaseProjectId', projectIdInput.value);
-  if (authDomainInput.value) localStorage.setItem('firebaseAuthDomain', authDomainInput.value);
+  saveCloudConfigFromForm();
+  const pw = document.getElementById('cloudPassword');
+  if (pw) pw.value = '';
   // Phase 49: ungueltige Proxy-Angaben nicht stillschweigend verwerfen; der Dialog bleibt mit Hinweis offen
   const problem = saveAiProxySettings();
   if (problem) { renderAiProxyStatus(`✗ ${problem}`); document.getElementById('aiProxyUrlInput').focus(); return; }
   if (modal) modal.style.display = 'none';
 }
 
-function testCloudConnection() {
-  const apiKeyInput = document.getElementById('firebaseApiKey');
-  const projectIdInput = document.getElementById('firebaseProjectId');
-  const authDomainInput = document.getElementById('firebaseAuthDomain');
-
-  if (!apiKeyInput.value || !projectIdInput.value) {
-    alert('Please enter Firebase API Key and Project ID');
-    return;
-  }
-
-  // Phase 46: das Firebase-SDK wird nicht geladen (Phase 48 bringt es selbst gehostet zurueck); keine Erfolgsmeldung
-  alert('Firebase-Konfiguration gespeichert. Cloud Sync ist in dieser Version nicht verfuegbar (Firebase-SDK wird erst mit Phase 48 wieder geladen); Patterns werden nicht synchronisiert.');
-  closeCloudSyncModal();
-}
-
-function clearCloudCredentials() {
+async function clearCloudCredentials() {
   if (!confirm('Clear all Cloud Sync credentials? This will disable syncing.')) return;
 
-  localStorage.removeItem('firebaseApiKey');
-  localStorage.removeItem('firebaseProjectId');
-  localStorage.removeItem('firebaseAuthDomain');
-  localStorage.removeItem('cloudSyncEnabled');
+  const keys = ['firebaseApiKey', 'firebaseProjectId', 'firebaseAuthDomain', 'firebaseRegion', 'firebaseEmulatorHost', 'cloudSyncEnabled'];
+  keys.forEach(k => localStorage.removeItem(k));
   localStorage.removeItem(AI_PROXY_URL_KEY);
   try { sessionStorage.removeItem(AI_PROXY_AUTH_KEY); } catch (e) { /* Speicher gesperrt */ }
+  // Phase 48: von Firebase abmelden und das SDK beenden; cloudSignOut() schreibt cloudSyncEnabled, danach wieder entfernen
+  await cloudSignOut();
+  localStorage.removeItem('cloudSyncEnabled');
 
-  firebaseDb = null;
-  firebaseAuth = null;
-  syncEnabled = false;
-
-  document.getElementById('firebaseApiKey').value = '';
-  document.getElementById('firebaseProjectId').value = '';
-  document.getElementById('firebaseAuthDomain').value = '';
-  document.getElementById('aiProxyUrlInput').value = '';
-  document.getElementById('aiProxyUserInput').value = '';
-  document.getElementById('aiProxyPasswordInput').value = '';
+  ['firebaseApiKey', 'firebaseProjectId', 'firebaseAuthDomain', 'firebaseRegion', 'firebaseEmulatorHost', 'cloudEmail', 'cloudPassword',
+    'aiProxyUrlInput', 'aiProxyUserInput', 'aiProxyPasswordInput'].forEach(id => { const el = document.getElementById(id); if (el) el.value = ''; });
 
   alert('Credentials cleared. Cloud Sync disabled.');
   closeCloudSyncModal();
-}
-
-// === CLOUD SYNC FUNCTIONS (Phase 7) ===
-async function initCloudSync(apiKey, projectId, authDomain) {
-  try {
-    // Check if Firebase SDK is available
-    if (typeof firebase === 'undefined') {
-      console.log('Firebase SDK not loaded. Cloud Sync requires Firebase setup.');
-      return { success: false, error: 'Firebase SDK not loaded' };
-    }
-
-    currentUserId = 'anonymous_' + Date.now() + '_' + Math.random().toString(36).substr(2, 9);
-    return { success: true };
-  } catch (err) {
-    console.error('Cloud Sync init error:', err);
-    return { success: false, error: err.message };
-  }
-}
-
-// Phase 47: "synced" nur mit bestehender Verbindung (firebaseDb); ohne SDK bleibt der Abgleich aus
-function enableCloudSync(enabled) {
-  const connected = !!enabled && typeof firebaseDb !== 'undefined' && !!firebaseDb;
-  syncEnabled = connected;
-  localStorage.setItem('cloudSyncEnabled', connected ? 'true' : 'false');
-  updateSyncStatusBadge(connected ? 'synced' : 'offline');
-  if (enabled && !connected) {
-    const text = document.getElementById('syncStatusText');
-    if (text) text.textContent = '✗ Cloud Sync nicht verfuegbar';
-  }
-  return connected;
-}
-
-function updateSyncStatusBadge(status) {
-  const badge = document.getElementById('syncStatusBadge');
-  if (!badge) return;
-
-  badge.style.display = 'inline-block';
-  badge.className = `sync-badge ${status}`;
-
-  const statusText = {
-    synced: '✓ Synced',
-    syncing: '⏳ Syncing...',
-    offline: '✗ Offline',
-    conflict: '⚠️ Conflict'
-  };
-
-  const text = document.getElementById('syncStatusText');
-  if (text) text.textContent = statusText[status] || 'Unknown';
 }
 
 // === PHASE 9: AI REMIX GENERATOR ===
@@ -11182,6 +11590,7 @@ async function applyRemixToBatch() {
     tx.oncomplete = () => {
       updateRemixStatus('success', `✓ Applied to ${results.success} pattern${results.success !== 1 ? 's' : ''}`);
       Promise.resolve(loadPatternLibrary()).catch(err => console.warn('Pattern-Bibliothek nicht lesbar:', err && err.message || err));
+      scheduleCloudSync(); // Phase 48
 
       pushUndoState(`Batch remix to ${results.success} pattern${results.success !== 1 ? 's' : ''}`);
 
@@ -11766,25 +12175,55 @@ function toggleVideoExportVisualizer(analyzer) {
 
 <!-- Cloud Sync Settings Modal -->
 <div id="cloudSyncModal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.7);z-index:1000;align-items:center;justify-content:center;backdrop-filter:blur(5px)">
-  <div style="background:var(--bg-card);border:1px solid var(--border);padding:24px;border-radius:12px;max-width:400px;width:90%;box-shadow:0 20px 60px rgba(0,0,0,0.5)">
+  <div style="background:var(--bg-card);border:1px solid var(--border);padding:24px;border-radius:12px;max-width:420px;width:90%;max-height:92vh;overflow-y:auto;box-shadow:0 20px 60px rgba(0,0,0,0.5)">
     <h2 style="color:var(--cyan);margin-bottom:16px;font-size:18px">☁️ Cloud Sync Settings</h2>
-    <p style="color:var(--text-secondary);font-size:12px;margin-bottom:16px">Enable multi-device pattern synchronization via Firebase Firestore. No signup required!</p>
-    <p id="cloudSyncUnavailable" role="note" style="color:var(--gold);font-size:11px;margin-bottom:16px">Derzeit nicht verfuegbar: das Firebase-SDK wird seit Phase 46 nicht mehr geladen, Patterns werden nicht synchronisiert. Die Firebase-Felder werden nur gespeichert. Der KI-Proxy unten funktioniert unabhängig davon.</p>
+    <!-- Phase 48: Cloud Sync mit dem eigenen Firebase-Projekt (Anleitung: deploy/firebase/README.md) -->
+    <p style="color:var(--text-secondary);font-size:12px;margin-bottom:8px">Patterns über Geräte abgleichen: mit dem eigenen Firebase-Projekt (Firestore, Anmeldung mit E-Mail und Passwort). Ohne Einwilligung lädt die Seite nichts von Firebase.</p>
+    <p id="cloudSyncStatus" role="status" aria-live="polite" style="color:var(--text-primary);font-size:11px;margin-bottom:12px;min-height:14px">Cloud Sync aus</p>
 
-    <div style="margin-bottom:12px">
-      <label style="display:block;font-size:11px;color:var(--text-dim);margin-bottom:4px">API Key (from Firebase Console)</label>
-      <input id="firebaseApiKey" type="password" placeholder="Your Firebase API Key" style="width:100%;padding:8px;background:var(--bg-secondary);color:var(--text-primary);border:1px solid var(--border);border-radius:4px;font-size:11px;font-family:monospace">
-    </div>
+    <fieldset style="margin-bottom:12px;border:none;padding:0">
+      <legend style="font-size:11px;color:var(--cyan);margin-bottom:6px">Firebase-Projekt</legend>
+      <label for="firebaseApiKey" style="display:block;font-size:11px;color:var(--text-dim);margin-bottom:4px">API Key (from Firebase Console)</label>
+      <input id="firebaseApiKey" type="password" autocomplete="off" spellcheck="false" placeholder="Web-API-Schlüssel des Projekts" style="width:100%;padding:8px;background:var(--bg-secondary);color:var(--text-primary);border:1px solid var(--border);border-radius:4px;font-size:11px;font-family:monospace;margin-bottom:8px">
+      <label for="firebaseProjectId" style="display:block;font-size:11px;color:var(--text-dim);margin-bottom:4px">Project ID</label>
+      <input id="firebaseProjectId" type="text" autocomplete="off" spellcheck="false" placeholder="z. B. beat-architekt-sync" style="width:100%;padding:8px;background:var(--bg-secondary);color:var(--text-primary);border:1px solid var(--border);border-radius:4px;font-size:11px;margin-bottom:8px">
+      <label for="firebaseAuthDomain" style="display:block;font-size:11px;color:var(--text-dim);margin-bottom:4px">Auth Domain (optional)</label>
+      <input id="firebaseAuthDomain" type="text" autocomplete="off" spellcheck="false" placeholder="e.g., yourproject.firebaseapp.com" style="width:100%;padding:8px;background:var(--bg-secondary);color:var(--text-primary);border:1px solid var(--border);border-radius:4px;font-size:11px;margin-bottom:8px">
+      <label for="firebaseRegion" style="display:block;font-size:11px;color:var(--text-dim);margin-bottom:4px">Region der Firestore-Datenbank (für das Datenregister)</label>
+      <select id="firebaseRegion" style="width:100%;padding:8px;background:var(--bg-secondary);color:var(--text-primary);border:1px solid var(--border);border-radius:4px;font-size:11px;margin-bottom:8px">
+        <option value="">unbekannt</option>
+        <option value="europe-west6">Zürich (europe-west6), empfohlen</option>
+        <option value="europe-west3">Frankfurt (europe-west3)</option>
+        <option value="europe-west1">Belgien (europe-west1)</option>
+        <option value="europe-west4">Niederlande (europe-west4)</option>
+        <option value="eur3">Europa, mehrere Regionen (eur3)</option>
+        <option value="us-central1">USA (us-central1)</option>
+        <option value="nam5">USA, mehrere Regionen (nam5)</option>
+      </select>
+      <label for="firebaseEmulatorHost" style="display:block;font-size:11px;color:var(--text-dim);margin-bottom:4px">Lokaler Emulator (nur Entwicklung)</label>
+      <input id="firebaseEmulatorHost" type="text" autocomplete="off" spellcheck="false" placeholder="leer lassen, oder 127.0.0.1" style="width:100%;padding:8px;background:var(--bg-secondary);color:var(--text-primary);border:1px solid var(--border);border-radius:4px;font-size:11px">
+    </fieldset>
 
-    <div style="margin-bottom:12px">
-      <label style="display:block;font-size:11px;color:var(--text-dim);margin-bottom:4px">Project ID</label>
-      <input id="firebaseProjectId" type="text" placeholder="Your Firebase Project ID" style="width:100%;padding:8px;background:var(--bg-secondary);color:var(--text-primary);border:1px solid var(--border);border-radius:4px;font-size:11px">
-    </div>
-
-    <div style="margin-bottom:16px">
-      <label style="display:block;font-size:11px;color:var(--text-dim);margin-bottom:4px">Auth Domain (optional)</label>
-      <input id="firebaseAuthDomain" type="text" placeholder="e.g., yourproject.firebaseapp.com" style="width:100%;padding:8px;background:var(--bg-secondary);color:var(--text-primary);border:1px solid var(--border);border-radius:4px;font-size:11px">
-    </div>
+    <fieldset style="margin-bottom:12px;border:none;padding:0">
+      <legend style="font-size:11px;color:var(--cyan);margin-bottom:6px">Anmeldung</legend>
+      <label for="cloudEmail" style="display:block;font-size:11px;color:var(--text-dim);margin-bottom:4px">E-Mail</label>
+      <input id="cloudEmail" type="email" autocomplete="username" spellcheck="false" style="width:100%;padding:8px;background:var(--bg-secondary);color:var(--text-primary);border:1px solid var(--border);border-radius:4px;font-size:11px;margin-bottom:8px">
+      <label for="cloudPassword" style="display:block;font-size:11px;color:var(--text-dim);margin-bottom:4px">Passwort (neues Konto: mindestens 12 Zeichen)</label>
+      <input id="cloudPassword" type="password" autocomplete="current-password" style="width:100%;padding:8px;background:var(--bg-secondary);color:var(--text-primary);border:1px solid var(--border);border-radius:4px;font-size:11px;margin-bottom:8px">
+      <label style="display:flex;gap:6px;align-items:flex-start;font-size:10px;color:var(--text-secondary);line-height:1.4;margin-bottom:8px">
+        <input type="checkbox" id="cloudSyncConsent" style="margin-top:2px">
+        <span>Ich willige ein, dass meine Patterns und meine E-Mail-Adresse an Google (Firebase, mein eigenes Projekt) übermittelt werden. Firestore speichert in der gewählten Region, Firebase Authentication verarbeitet auch in den USA. Widerruf: Abmelden; Löschung der Cloud-Daten im Datenschutz-Panel.</span>
+      </label>
+      <div style="display:flex;gap:6px;flex-wrap:wrap">
+        <button class="ai-pat-btn" data-click="cloudSignIn" style="flex:1;padding:8px">Anmelden</button>
+        <button class="ai-pat-btn" data-click="cloudSignUp" style="flex:1;padding:8px">Konto anlegen</button>
+      </div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px">
+        <button class="ai-pat-btn" data-click="cloudSyncFromDialog" style="flex:1;padding:8px">Jetzt synchronisieren</button>
+        <button class="ai-pat-btn" data-click="cloudSignOut" style="flex:1;padding:8px">Abmelden</button>
+      </div>
+      <p id="cloudAccount" style="color:var(--text-dim);font-size:10px;margin-top:6px">Nicht angemeldet</p>
+    </fieldset>
 
     <hr style="border:none;border-top:1px solid var(--border);margin:16px 0">
 
@@ -11802,7 +12241,6 @@ function toggleVideoExportVisualizer(analyzer) {
     </fieldset>
 
     <div style="display:flex;gap:8px;margin-bottom:16px">
-      <button class="ai-pat-btn" data-click="testCloudConnection" style="flex:1;padding:8px">🔗 Test Connection</button>
       <button class="ai-pat-btn" data-click="closeCloudSyncModal" style="flex:1;padding:8px">✕ Cancel</button>
     </div>
 
@@ -11810,7 +12248,7 @@ function toggleVideoExportVisualizer(analyzer) {
       <button class="ai-pat-btn" data-click="clearCloudCredentials" style="flex:1;padding:8px;background:rgba(255,51,85,0.1);border-color:var(--red);color:var(--red)">🗑️ Clear Credentials</button>
     </div>
 
-    <p style="color:var(--text-dim);font-size:10px;margin-top:16px;line-height:1.4">Need help? Create a free Firebase project at firebase.google.com and enable Firestore Database + Anonymous Auth.</p>
+    <p style="color:var(--text-dim);font-size:10px;margin-top:16px;line-height:1.4">Eigenes Firebase-Projekt: Firestore-Datenbank (Region europe-west6, Zürich) und Anmeldung mit E-Mail/Passwort aktivieren, Rules aus deploy/firebase/firestore.rules einspielen. Schritt für Schritt in deploy/firebase/README.md.</p>
   </div>
 </div>
 
@@ -12824,7 +13262,7 @@ function toggleVideoExportVisualizer(analyzer) {
 <!-- Phase 45: Datenschutz & KI-Transparenz (DSGVO/revDSG, EU AI Act Art. 50) -->
 <div id="privacyPanel" style="position:fixed;bottom:200px;right:80px;width:480px;background:var(--bg-card);border:1px solid rgba(255,204,0,0.45);border-radius:12px;padding:16px;box-shadow:0 20px 60px rgba(0,0,0,0.5);z-index:902;max-height:calc(100vh - 220px);overflow-y:auto;display:none">
   <h2 id="privacyPanelTitle" style="font-size:13px;font-weight:700;color:#ffd84d;margin:0 0 10px">Datenschutz &amp; KI-Transparenz</h2>
-  <p style="font-size:10px;color:var(--text-secondary);margin:0 0 10px;line-height:1.5">Beat Architekt speichert Daten ausschliesslich lokal in diesem Browser. Übermittlungen an Dritte erfolgen nur auf eigene Auslösung (KI-Generate/Remix mit eigenem Schlüssel, Cloud Sync mit eigenem Projekt).</p>
+  <p style="font-size:10px;color:var(--text-secondary);margin:0 0 10px;line-height:1.5">Beat Architekt speichert Daten ausschliesslich lokal in diesem Browser. Übermittlungen an Dritte erfolgen nur auf eigene Auslösung (KI-Generate/Remix über den eigenen KI-Proxy, Cloud Sync mit eigenem Firebase-Projekt nach Einwilligung).</p>
 
   <h3 style="font-size:11px;color:var(--text-primary);margin:12px 0 6px">Verzeichnis lokal gespeicherter Daten</h3>
   <div id="privacyInventory" tabindex="0" role="region" aria-label="Verzeichnis lokal gespeicherter Daten" style="font-size:10px;max-height:220px;overflow-y:auto;border:1px solid var(--border);border-radius:6px;padding:6px"></div>
@@ -12839,6 +13277,14 @@ function toggleVideoExportVisualizer(analyzer) {
   <button id="privacyExportBtn" data-click="privacyExportFromUI" style="width:100%;padding:8px;background:rgba(0,240,255,0.1);border:1px solid rgba(0,240,255,0.4);color:var(--cyan);border-radius:6px;cursor:pointer;font-size:11px;font-weight:600">Alle Daten als JSON exportieren</button>
 
   <h3 style="font-size:11px;color:var(--text-primary);margin:12px 0 6px">Löschung</h3>
+  <!-- Phase 48: auf Wunsch auch die Cloud-Daten (alle Patterns der uid) und das Firebase-Konto; verlangt das Passwort -->
+  <label style="display:flex;gap:6px;align-items:center;font-size:10px;color:var(--text-secondary);margin-bottom:6px">
+    <input type="checkbox" id="privacyDeleteCloud" data-change="privacyCloudToggle" data-change-args='["$checked"]'> Auch Cloud-Daten löschen: alle Patterns im eigenen Firebase-Projekt und das Firebase-Konto
+  </label>
+  <div id="privacyCloudPasswordRow" hidden style="margin-bottom:6px">
+    <label for="privacyCloudPassword" style="display:block;font-size:10px;color:var(--text-secondary);margin-bottom:3px">Passwort des Firebase-Kontos (Bestätigung der Löschung)</label>
+    <input id="privacyCloudPassword" type="password" autocomplete="current-password" style="width:100%;padding:6px;background:var(--bg-secondary);color:var(--text-primary);border:1px solid var(--border);border-radius:4px;font-size:11px">
+  </div>
   <div style="display:flex;gap:6px">
     <button id="privacyDeleteBtn" data-click="privacyDeleteFromUI" style="flex:1;padding:8px;background:rgba(255,51,85,0.12);border:1px solid var(--red);color:#ff8095;border-radius:6px;cursor:pointer;font-size:11px;font-weight:600">Alle lokalen Daten löschen</button>
     <button id="privacyDeleteCancelBtn" data-click="privacyDeleteCancel" hidden style="padding:8px;background:rgba(100,120,140,0.1);border:1px solid var(--border);color:var(--text-secondary);border-radius:6px;cursor:pointer;font-size:11px">Abbrechen</button>
@@ -15849,7 +16295,11 @@ async function renderPrivacyPanel() {
   data.localStorage.forEach(e => row(`localStorage: ${e.key}`, e.purpose, e.category + (e.secret ? ' (geheim)' : ''), e.present ? `gespeichert, ${e.bytes} Zeichen` : 'leer'));
   data.sessionStorage.forEach(e => row(`sessionStorage: ${e.key}`, e.purpose, e.category, e.present ? `gespeichert, ${e.bytes} Zeichen` : 'leer'));
   data.indexedDB.forEach(d => d.stores.forEach(s => row(`IndexedDB: ${d.name}/${s.name}`, s.purpose, 'Inhalt', s.available ? `${s.count} Eintraege` : 'nicht verfuegbar')));
+  data.sdkIndexedDB.forEach(d => row(`IndexedDB: ${d.name}`, d.purpose, 'Technisch (Firebase-SDK)', d.present === null ? 'unbekannt' : (d.present ? 'vorhanden' : 'nicht vorhanden')));
   inv.appendChild(table);
+  // Phase 48: Cloud-Sync-Status, Ablageort und Drittland
+  const cs = data.cloudSync;
+  inv.appendChild(privacyEl('div', `Cloud Sync: ${cs.statusText}${cs.signedIn ? ` · ${cs.cloudPath} im Projekt ${cs.projectId}` : ''} · Drittland: ${cs.thirdCountry}`, 'margin-top:6px;color:var(--text-secondary)'));
   inv.appendChild(privacyEl('div', `Nicht verwendet: ${data.notStored.join(', ')}.`, 'margin-top:6px;color:var(--text-secondary)'));
   data.transfers.forEach(t => inv.appendChild(privacyEl('div', `Uebermittlung an ${t.recipient}: ${t.data}. ${t.trigger}.`, 'margin-top:4px;color:var(--text-secondary)')));
   if (data.foreignLocalStorageKeys.length) {
@@ -15863,7 +16313,7 @@ async function renderPrivacyPanel() {
   if (last) {
     let log = null;
     try { log = JSON.parse(localStorage.getItem(PRIVACY_LOG_KEY) || 'null'); } catch (e) { log = null; }
-    last.textContent = log ? `Letzte Loeschung: ${new Date(log.deletedAt).toLocaleString()} · ${log.localStorageKeys.length} Schluessel · IndexedDB ${log.complete ? 'geloescht' : 'nicht vollstaendig geloescht'}` : '';
+    last.textContent = log ? `Letzte Loeschung: ${new Date(log.deletedAt).toLocaleString()} · ${log.localStorageKeys.length} Schluessel · IndexedDB ${log.complete ? 'geloescht' : 'nicht vollstaendig geloescht'}${log.cloud ? ` · Cloud: ${log.cloud.patternsDeleted} Patterns und Firebase-Konto geloescht` : ''}` : '';
   }
 }
 
@@ -15890,22 +16340,47 @@ function privacyDeleteCancel() {
   if (status) status.textContent = 'Löschung abgebrochen.';
 }
 
+function privacyCloudToggle(checked) {
+  const row = document.getElementById('privacyCloudPasswordRow');
+  if (row) row.hidden = !checked;
+  if (!checked) { const pw = document.getElementById('privacyCloudPassword'); if (pw) pw.value = ''; }
+}
+
 // Zweistufige Bestaetigung im Panel (kein blockierender confirm()-Dialog)
 async function privacyDeleteFromUI() {
   const btn = document.getElementById('privacyDeleteBtn');
   const cancel = document.getElementById('privacyDeleteCancelBtn');
   const status = document.getElementById('privacyStatus');
+  const withCloud = !!(document.getElementById('privacyDeleteCloud') || {}).checked;
+  const pwInput = document.getElementById('privacyCloudPassword');
+  if (withCloud && !cloud.user) {
+    if (status) status.textContent = 'Für die Cloud-Löschung zuerst in ☁️ Cloud Sync anmelden.';
+    return null;
+  }
+  if (withCloud && !(pwInput && pwInput.value)) {
+    if (status) status.textContent = 'Für die Cloud-Löschung das Passwort des Firebase-Kontos eingeben.';
+    return null;
+  }
   if (Date.now() > privacyDeleteArmedUntil) {
     privacyDeleteArmedUntil = Date.now() + 10000;
     if (btn) btn.textContent = 'Endgültig löschen (erneut klicken)';
     if (cancel) cancel.hidden = false;
-    if (status) status.textContent = 'Löscht Pattern-Bibliothek, Automation, Einstellungen, Zugangsdaten und Kollaborationsdaten unwiderruflich. Vorher exportieren?';
+    if (status) status.textContent = 'Löscht Pattern-Bibliothek, Automation, Einstellungen, Zugangsdaten und Kollaborationsdaten unwiderruflich'
+      + (withCloud ? `, dazu alle Cloud-Patterns und das Firebase-Konto ${cloud.user.email || ''}` : '') + '. Vorher exportieren?';
     return null;
   }
   privacyDeleteArmedUntil = 0;
   if (btn) btn.disabled = true;
-  if (status) status.textContent = 'Lösche lokale Daten …';
-  return privacyDelete({ reload: true });
+  if (status) status.textContent = withCloud ? 'Lösche Cloud-Daten und Firebase-Konto …' : 'Lösche lokale Daten …';
+  const password = withCloud ? pwInput.value : null;
+  if (pwInput) pwInput.value = '';
+  const result = await privacyDelete({ reload: true, cloudPassword: password });
+  if (result && result.aborted) {
+    if (btn) { btn.disabled = false; btn.textContent = 'Alle lokalen Daten löschen'; }
+    if (cancel) cancel.hidden = true;
+    if (status) status.textContent = `Cloud-Löschung fehlgeschlagen: ${result.error}. Lokal wurde nichts gelöscht.`;
+  }
+  return result;
 }
 
 function initPrivacyPanel() {

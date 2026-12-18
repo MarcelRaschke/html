@@ -118,13 +118,14 @@ test.describe('Phase 47: Laufzeit', () => {
 
   test('Cloud Sync ohne Verbindung meldet nicht "synced"', async ({ app, page }) => {
     await app.load();
-    const r = await page.evaluate(() => {
-      const ok = enableCloudSync(true);
+    const r = await page.evaluate(async () => {
+      const result = await cloudSyncNow();
       const badge = document.getElementById('syncStatusBadge');
-      return { ok, cls: badge.className, text: document.getElementById('syncStatusText').textContent,
-        stored: localStorage.getItem('cloudSyncEnabled'), syncEnabled };
+      return { result, cls: badge.className, text: document.getElementById('syncStatusText').textContent,
+        stored: localStorage.getItem('cloudSyncEnabled'), signedIn: !!cloud.user };
     });
-    expect(r).toEqual({ ok: false, cls: 'sync-badge offline', text: '✗ Cloud Sync nicht verfuegbar', stored: 'false', syncEnabled: false });
+    // Phase 48: ohne Anmeldung kein Abgleich; der Status sagt ehrlich "nicht verbunden"
+    expect(r).toEqual({ result: { ok: false, error: 'nicht angemeldet' }, cls: 'sync-badge offline', text: '✗ Nicht verbunden: API-Schlüssel und Projekt-ID eintragen', stored: null, signedIn: false });
   });
 
   test('Effekte: wirksame Fassung haelt effectsParams aktuell und nimmt Reverb-Automation auf', async ({ app, page }) => {

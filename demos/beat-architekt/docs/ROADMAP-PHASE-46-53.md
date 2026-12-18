@@ -140,7 +140,16 @@ Abnahme:
 - Ohne Konfiguration zeigt das Netzwerkprotokoll keinen Abruf zu Google-Domains.
 - Ein neuer CI-Job startet den Emulator.
 
-Stand: offen. Fuer den Betrieb braucht es ein eigenes Firebase-Projekt; Repo und CI kommen ohne aus.
+Stand: umgesetzt (2026-12-18), Abnahme `tests/specs/24-cloud-sync.spec.js` und `deploy/firebase/test/rules.test.cjs`. Fuer den Betrieb braucht es ein eigenes Firebase-Projekt; Repo und CI kommen ohne aus. Festlegungen und Abweichungen, nach Abstimmung:
+
+- Anmeldung mit E-Mail und Passwort statt anonym: Eine anonyme uid gilt nur in einem Browser, ein Abgleich zwischen Geraeten waere damit nicht moeglich. Ein neues Konto braucht ein Passwort mit mindestens 12 Zeichen.
+- Die Sitzung gilt nur fuer den Tab (`SESSION`-Persistenz). Ein neuer Tab oder Browserstart verlangt eine neue Anmeldung; im Speicher bleibt keine dauerhafte Anmeldung.
+- Der Code aus Phase 7 wird nicht wiederbelebt, sondern ersetzt: Revisionen je Pattern (`rev`, in den Rules genau +1 je Aenderung), Abgleich in drei Schritten (Loeschungen, Laden, Hochladen) und Transaktionen. Ein gleichzeitiger Schreibvorgang scheitert an den Rules und wird als Konflikt behandelt.
+- Konflikt: Beide Fassungen bleiben. Die Cloud-Fassung behaelt die ID, die lokale wird als Kopie "Name (Konflikt Datum)" gespeichert und hochgeladen. Geloescht auf einem Geraet und geaendert auf einem anderen ergibt die Wiederherstellung der lokalen Fassung.
+- Loeschung lokal: Grabstein in der Cloud (ohne Inhalt), andere Geraete ziehen nach. Loeschung im Datenschutz-Panel: auf Wunsch alle Cloud-Patterns und das Firebase-Konto, nach erneuter Passworteingabe; scheitert die Cloud, wird lokal nichts geloescht.
+- SDK: Compat-Build 13.5.1 (App, Auth, Firestore) unter `assets/vendor/firebase-13.5.1/`, SRI sha384, geladen erst nach Einwilligung und Anmeldung. `tools/firebase-vendor.cjs` prueft die Dateien gegen das npm-Paket.
+- Region: Auswahl im Dialog (Zuerich empfohlen); `DATA_REGISTRY` nennt das Drittland je nach Region und den Hinweis, dass Firebase Authentication auch in den USA verarbeitet.
+- CI: Job "Cloud Sync (Firebase-Emulator)" mit Java 25 (firebase-tools 16) fuehrt Rules-Tests und Spec 24 aus und bricht ab, wenn ein Emulator-Test uebersprungen wurde.
 
 ### Phase 49: KI-Proxy
 

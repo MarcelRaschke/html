@@ -184,17 +184,17 @@ test.describe('Sicherheitsbasis (Phase 46): Laufzeit unter CSP', () => {
     await expect.poll(() => app.errors.filter(e => /CSP-Verletzung \(Worker\)/.test(e)).length).toBe(1);
   });
 
-  test('Cloud Sync: Dialog weist auf fehlendes Firebase-SDK hin, kein Erfolg wird gemeldet', async ({ app, page }) => {
-    app.allowErrors(/^dialog: Firebase-Konfiguration gespeichert\. Cloud Sync ist in dieser Version nicht verfuegbar/);
+  // Phase 48: Cloud Sync ist echt (Spec 24); ohne Anmeldung meldet der Dialog keinen Erfolg und laedt kein SDK
+  test('Cloud Sync: ohne Anmeldung kein Erfolg, kein Firebase-SDK', async ({ app, page }) => {
     await app.load();
     await app.openBeatArchitekt();
     await page.click('#cloudSyncToggle');
-    await expect(page.locator('#cloudSyncUnavailable')).toBeVisible();
-    await page.fill('#firebaseApiKey', 'test-key');
+    await expect(page.locator('#cloudSyncStatus')).toHaveText('Cloud Sync aus');
+    await expect(page.locator('#cloudSyncModal')).not.toContainText('No signup required');
+    await page.fill('#firebaseApiKey', 'test-key-123');
     await page.fill('#firebaseProjectId', 'test-projekt');
-    await page.click('#cloudSyncModal button:has-text("Test")');
-    await expect.poll(() => app.errors.filter(e => /nicht verfuegbar/.test(e)).length).toBe(1);
-    expect(app.errors.some(e => /successful|will sync/i.test(e))).toBe(false);
+    await page.getByRole('button', { name: 'Jetzt synchronisieren', exact: true }).click();
+    await expect(page.locator('#cloudSyncStatus')).toHaveText('✗ Nicht verbunden: nicht angemeldet');
     expect(await page.evaluate(() => typeof firebase)).toBe('undefined');
   });
 

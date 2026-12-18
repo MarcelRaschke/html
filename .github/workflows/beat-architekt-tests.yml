@@ -2,6 +2,7 @@ name: Beat Architekt Tests
 
 # Phase 36: Browser-Abnahmetests der Beat-Architekt-Demo (Playwright + Chromium, ffmpeg fuer die Format-Pruefung, xmllint fuer DDEX ERN 4.3,
 # Kubo fuer die IPFS-Auslieferung). Phase 44: zusaetzlich der IPFS-Knoten aus deploy/ipfs mit Docker Compose und Portscan.
+# Phase 48: Cloud Sync gegen den Firebase Local Emulator.
 # Laeuft nur, wenn sich die Demo, ihre Tests oder dieser Workflow aendern.
 on:
   pull_request:
@@ -48,6 +49,10 @@ jobs:
       # Phase 46: die CSP im Meta-Tag traegt die SHA-256 der Inline-Skripte; ohne Pakete, scheitert sofort bei Abweichung
       - name: CSP-Hashes pruefen
         run: node ../tools/csp-hash.cjs --check
+
+      # Phase 48: SRI des mitgelieferten Firebase-SDK (ohne npm-Paket; den Byte-Vergleich macht der Job cloud-sync)
+      - name: Firebase-SDK pruefen
+        run: node ../tools/firebase-vendor.cjs --check
 
       - name: Abhaengigkeiten installieren
         run: npm ci
@@ -145,6 +150,86 @@ jobs:
             fi
             echo "- \`beat-architekt-testbericht-${{ github.run_id }}-${{ github.run_attempt }}\`: Playwright-HTML-Bericht, JUnit-XML, Testausgaben"
           } >> "$GITHUB_STEP_SUMMARY"
+
+  # Phase 48, Cloud Sync: Rules-Tests und Browser-Abnahme (Spec 24) gegen den Firebase Local Emulator (Auth, Firestore).
+  # Kein Firebase-Projekt, keine Zugangsdaten; der Emulator laeuft nur auf 127.0.0.1.
+  cloud-sync:
+    name: Cloud Sync (Firebase-Emulator)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: demos/beat-architekt/deploy/firebase
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: |
+            demos/beat-architekt/deploy/firebase/package-lock.json
+            demos/beat-architekt/tests/package-lock.json
+
+      # firebase-tools 16: der Firestore-Emulator braucht Java 21 oder neuer
+      - uses: actions/setup-java@03ad4de0992f5dab5e18fcb136590ce7c4a0ac95 # v5.6.0
+        with:
+          distribution: temurin
+          java-version: '25'
+
+      # Emulator-JARs; firebase-tools laedt sie selbst, der Cache spart nur den Download
+      - name: Emulator-Cache
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: ~/.cache/firebase/emulators
+          key: firebase-emulators-${{ runner.os }}-${{ hashFiles('demos/beat-architekt/deploy/firebase/package-lock.json') }}
+
+      - name: Abhaengigkeiten installieren (Firebase)
+        run: npm ci
+
+      - name: Abhaengigkeiten installieren (Tests)
+        working-directory: demos/beat-architekt/tests
+        run: npm ci
+
+      # mitgeliefertes SDK byte-gleich mit dem npm-Paket, SRI in index.html stimmt
+      - name: Firebase-SDK pruefen
+        run: node ../../tools/firebase-vendor.cjs --check
+
+      - name: Chromium installieren
+        working-directory: demos/beat-architekt/tests
+        run: npx playwright install --with-deps chromium
+
+      - name: Rules-Tests und Spec 24 gegen den Emulator
+        run: >-
+          npx firebase emulators:exec --project demo-beat-architekt --only auth,firestore
+          "node --test test/rules.test.cjs && cd ../../tests && npx playwright test specs/24-cloud-sync.spec.js"
+        env:
+          CI: 'true'
+
+      # Die Emulator-Tests ueberspringen sich ohne Emulator; hier darf nichts uebersprungen sein
+      - name: Nichts uebersprungen
+        working-directory: demos/beat-architekt/tests
+        run: |
+          set -euo pipefail
+          f=reports/junit.xml
+          tests=$(grep -o 'tests="[0-9]*"' "$f" | head -1 | tr -dc 0-9)
+          skipped=$(grep -o 'skipped="[0-9]*"' "$f" | head -1 | tr -dc 0-9)
+          echo "Spec 24: $tests Tests, $skipped uebersprungen"
+          test "$tests" -ge 5
+          test "$skipped" = 0
+
+      - name: Testbericht hochladen
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: beat-architekt-cloud-sync-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            demos/beat-architekt/tests/playwright-report
+            demos/beat-architekt/tests/reports
+            demos/beat-architekt/tests/test-results
+            demos/beat-architekt/deploy/firebase/*-debug.log
+          if-no-files-found: warn
+          retention-days: 14
 
   # Phase 44, Abnahme am echten Aufbau: Compose-Stack starten, von der Host-Adresse scannen (5001 und 8080 geschlossen,
   # nur der Proxy offen), ein Paket ueber den Proxy veroeffentlichen und ueber das Gateway mit stimmender SHA-256 zuruecklesen.

@@ -20,6 +20,17 @@ Voraussetzungen: Node 20 oder neuer, fuer `07-delivery-encoder` zusaetzlich `ffm
 
 `15-ipfs-delivery` startet einen echten Kubo-Knoten (IPFS). `kubo.js` laedt dafuer Kubo v0.32.1 von den GitHub-Releases, prueft die SHA-512 gegen den Wert in der Datei und entpackt nach `tests/.cache/` (nicht im Repository). Mit `KUBO_BIN=/pfad/zu/ipfs` laesst sich ein vorhandenes Programm verwenden. Ohne Netz wird die Spec lokal uebersprungen; in CI ist sie Pflicht.
 
+`24-cloud-sync` braucht fuer den Hauptteil den Firebase Local Emulator (Auth 127.0.0.1:9099, Firestore 127.0.0.1:8080, Java 21 oder neuer). Ohne Emulator laufen nur die Pruefungen ohne Firebase; die Emulator-Tests werden uebersprungen. Mit Emulator:
+
+```bash
+cd demos/beat-architekt/deploy/firebase
+npm ci
+npx firebase emulators:exec --project demo-beat-architekt --only auth,firestore \
+  "node --test test/rules.test.cjs && cd ../../tests && npx playwright test specs/24-cloud-sync.spec.js"
+```
+
+In CI laeuft das im eigenen Job "Cloud Sync (Firebase-Emulator)"; dort schlaegt der Lauf fehl, wenn ein Test uebersprungen wurde.
+
 Der Testserver (`serve.js`) liefert das Demo-Verzeichnis auf `http://127.0.0.1:8090/` aus. Der Port laesst sich mit `BA_TEST_PORT` aendern; ein bereits laufender Server wird lokal wiederverwendet.
 
 ## Aufbau
@@ -49,6 +60,7 @@ Der Testserver (`serve.js`) liefert das Demo-Verzeichnis auf `http://127.0.0.1:8
 | `21-attrappen` | Keine Attrappen (Phase 47): keine doppelte Funktionsdeklaration auf oberster Ebene beider Inline-Skripte (acorn, mit Selbsttest), entfernte Attrappen (Stem-Trennung, Release-Planung, Phase-33-Workspaces) und unbelegte Angaben (Voice, Haptik, WebRTC, Prozentwerte, "6.5K", "Zero Dependencies") nicht mehr im Quelltext; frischer Start mit allen Panels ohne Netzvorgang zeigt kein "delivered", "Synced" oder "separated"; Hero-Zahlen aus `features` und `AI_SYSTEMS`; Cloud Sync ohne Verbindung bleibt "nicht verfuegbar"; Effekte halten `effectsParams` aktuell und nehmen Reverb-Automation auf; Altdaten der Workspaces werden beim Start geloescht; Kommentar ohne Live-Raum legt nichts ab |
 | `22-ki-proxy` | KI-Proxy (Phase 49) mit Attrappe der Messages-API: nur `POST /v1/messages` mit Anmeldung (401, 404, 405, 415), nur `messages`, `max_tokens` und `system` (400 fuer Modell, Stream, Temperatur, Tools, zu grosses `max_tokens`), 413 fuer grosse Bodies; der Proxy setzt Schluessel, `anthropic-version`, Modell und Denkaufwand, mit und ohne Server-Fallbacks; Kontingent je Minute und Tag, Sperre nach 10 Fehlversuchen; Protokoll ohne Prompt, Schluessel, Passwort und IP; unsichere Konfiguration bricht den Start ab. App: Generate und Remix ueber den Proxy (Denkblock vor Text, Herkunft mit Modell aus der Antwort), der Schluessel in keiner Anfrage, keinem Speicher und keinem Export, Anmeldung im Export geschwaerzt; Verweigerung, 401 und ungueltige Adresse verstaendlich gemeldet; alter Schluessel wird einmal geloescht, mit Hinweis |
 | `23-ki-kennzeichnung-video` | KI-Kennzeichnung Video und WAV (Phase 50): KI-Pattern ab der Mitte der Video-Aufnahme ergibt Matroska-Tags `COMMENT`, `AI_GENERATED`, `AI_PROVENANCE` (ffprobe und mkvinfo), vollstaendig dekodierbare Datei mit Bild- und Opus-Spur, Einblendung erst ab dem KI-Inhalt und dann in jedem Frame (Pixelpruefung des Streifens); Video ohne KI ohne Tags und Einblendung; Remux einer Live-WebM mit unbekannten Groessen und eigenen Tags (Tags bleiben, Pakete unveraendert); WAV mit KI traegt iXML (wohlgeformt, escaped), ohne KI keinen iXML-Chunk |
+| `24-cloud-sync` | Cloud Sync (Phase 48): ohne Einwilligung und Anmeldung kein Abruf an Google und kein Firebase-SDK, ehrlicher Status; veraendertes SDK scheitert an SRI mit klarer Meldung. Gegen den Emulator: Hochladen in einem Browserkontext, Laden in einem zweiten, Anmeldung bleibt nur im Tab (Neuladen ja, neuer Tab nein), Export mit Sync-Status und geschwaerzter Anmeldung; gleichzeitige Aenderung ergibt Konflikt mit beiden Fassungen (Cloud unter der ID, lokale als Kopie); Loeschung als Grabstein, zweites Geraet zieht nach; Datenschutz-Loeschung mit falschem Passwort bricht ab und loescht nichts, mit richtigem Passwort sind Patterns und Konto weg. Rules-Tests (`deploy/firebase/test/rules.test.cjs`): fremde uid, ohne Anmeldung, fremder Pfad, Revisionen, Form und Groesse, ID-Format, Grabstein, gleichzeitige Transaktionen |
 
 Jeder Test schlaegt zusaetzlich fehl, wenn auf der Seite unerwartete Fehler oder Konsolenfehler auftreten (Fixture `app` in `helpers.js`). Erwartete Fehler meldet ein Test ausdruecklich mit `app.allowErrors(/.../)`. Da der Browser jede CSP-Verletzung als Konsolenfehler meldet, ist damit jeder Spec zugleich ein Test auf "keine CSP-Verletzung". Die Fixture setzt dazu fuer den ganzen Browser-Kontext einen `securitypolicyviolation`-Listener (auch zweite Tabs) und stellt ihn dem Quelltext von Worker- und Worklet-Blobs voran.
 

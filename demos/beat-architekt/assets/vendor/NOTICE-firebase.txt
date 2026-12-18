@@ -1,0 +1,31 @@
+Firebase JavaScript SDK 13.5.1 (Compat-Build: App, Authentication, Cloud Firestore)
+
+Dateien unter firebase-13.5.1/, unveraendert aus dem npm-Paket firebase@13.5.1:
+
+  firebase-app-compat.js        SHA-256 b25844a79541101c28cdff8c66d5e1c8ea238c2c479f3558508320d44cd272d5
+  firebase-auth-compat.js       SHA-256 0edbe63117ec2ee666146cad7080cf80d311785ca14ac83538cb23d2ced1ce99
+  firebase-firestore-compat.js  SHA-256 4c406524998d190cbf0f6433ce330e5582ef38ac6367c97b735a80a466c175cd
+
+Quelle:   https://www.npmjs.com/package/firebase/v/13.5.1
+          https://github.com/firebase/firebase-js-sdk
+Herkunft und Pruefung: deploy/firebase/package.json (gepinnte Version), tools/firebase-vendor.cjs --check
+          (byte-gleich mit dem npm-Paket, SRI sha384 in index.html)
+
+Lizenz
+------
+Copyright Google LLC. Lizenziert unter der Apache License, Version 2.0
+(beigelegt: LICENSE-Apache-2.0.txt). Die Pakete @firebase/app, @firebase/app-compat,
+@firebase/auth, @firebase/auth-compat, @firebase/firestore, @firebase/firestore-compat,
+@firebase/component, @firebase/util, @firebase/logger und @firebase/webchannel-wrapper
+stehen unter Apache-2.0.
+
+In den Buendeln enthalten sind ausserdem:
+  idb 7.1.1     ISC   (Jake Archibald)
+  tslib 2.9.1   0BSD  (Microsoft Corp.)
+  re2js 2.11.0  MIT   (Oleksii Vasyliev)
+
+Verwendung in Beat Architekt
+----------------------------
+Das SDK wird erst geladen, wenn die Person im Cloud-Sync-Dialog in die Uebermittlung an
+Firebase einwilligt und sich am eigenen Firebase-Projekt anmeldet (Phase 48). Ohne
+Einwilligung laedt die Seite keine dieser Dateien und stellt keine Verbindung zu Google her.
