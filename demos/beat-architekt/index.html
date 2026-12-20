@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <!-- Phase 46: Content-Security-Policy. Die sha256-Werte sind die Hashes der beiden Inline-Skripte; nach jeder Skript-Aenderung: node demos/beat-architekt/tools/csp-hash.cjs --write -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' blob: 'sha256-XQ3avodQTxNB8W0or7qhT9Yvl9HcvWVvukmvEKWE6G8=' 'sha256-pzw/GpNjGzwwYrDAu21vx78r+eKpr4I4tSgRJhedIjE='; worker-src blob:; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob:; media-src 'self' data: blob:; connect-src 'self' https: wss: ws://localhost:* ws://127.0.0.1:* http://localhost:* http://127.0.0.1:*; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' blob: 'wasm-unsafe-eval' 'sha256-wUH7OH6IZxX0KEc3wFj+IfcTI0LoDHud0wD14xUhn/U=' 'sha256-jmeZpR5epwnJAh6+VIbixgo5NaYy3ZCbmLy87U1uMjk='; worker-src blob:; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob:; media-src 'self' data: blob:; connect-src 'self' https: wss: ws://localhost:* ws://127.0.0.1:* http://localhost:* http://127.0.0.1:*; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>DJ Jesse Jay — Beat Architekt | AI v2.0</title>
 <link rel="icon" type="image/png" href="assets/djjj-favicon.png">
@@ -1688,7 +1688,9 @@ const AI_SYSTEMS = {
   pattern: { generator: 'Beat Architekt KI-Pattern-Generator', method: 'llm-prompt-v2', model: 'claude-opus-5-5', provider: 'Eigener KI-Proxy (Auftragsverarbeiter: Anthropic PBC, USA)', dataFlow: 'Prompt-Text ueber den eigenen KI-Proxy an Anthropic' },
   remix: { generator: 'Beat Architekt KI-Remix', method: 'llm-remix-v2', model: 'claude-opus-5-5', provider: 'Eigener KI-Proxy (Auftragsverarbeiter: Anthropic PBC, USA)', dataFlow: 'Prompt-Text und aktuelles Pattern ueber den eigenen KI-Proxy an Anthropic' },
   mix: { generator: 'Beat Architekt KI-Mix-Analyse', method: 'rule-based-spectral-v1', model: null, provider: 'lokal im Browser', dataFlow: 'keine Uebermittlung' },
-  setlist: { generator: 'Beat Architekt KI-Setlist-Kurator', method: 'heuristic-camelot-v1', model: null, provider: 'lokal im Browser', dataFlow: 'keine Uebermittlung' }
+  setlist: { generator: 'Beat Architekt KI-Setlist-Kurator', method: 'heuristic-camelot-v1', model: null, provider: 'lokal im Browser', dataFlow: 'keine Uebermittlung' },
+  // Phase 52: neuronale Stem-Trennung (HTDemucs, Meta, MIT-Lizenz); das Modell laeuft im Browser, das Audio verlaesst das Geraet nicht
+  stems: { generator: 'Beat Architekt Stem-Trennung', method: 'htdemucs-onnx-v1', model: 'htdemucs (Meta, Checkpoint 955717e8)', provider: 'lokal im Browser', dataFlow: 'keine Uebermittlung' }
 };
 
 // Herkunftsnachweis fuer einen KI-erzeugten Inhalt. editedByUser dokumentiert eine spaetere
@@ -1835,8 +1837,8 @@ const DATA_REGISTRY = {
     { recipient: 'Live-Visuals-Bridge (eigener Rechner, Phase 43)', data: 'Beat-Zeiten, Onsets, Pegel und Tempo; keine Personendaten', trigger: 'Nur nach Klick auf Verbinden mit Token der Bridge', legalBasis: 'keine Uebermittlung an Dritte; ws:// nur zu 127.0.0.1 und localhost, entfernt nur wss://', thirdCountry: 'keine' }
   ],
   // Phase 46: beim Start geht keine Anfrage an fremde Origins; Schriften und der MP3-Encoder liegen in der eigenen Origin
-  startupRequests: 'nur die eigene Origin (Seite, Schriften und Bilder aus assets/); lamejs erst beim ersten MP3-Export, das Firebase-SDK erst nach Einwilligung in Cloud Sync, beide ebenfalls aus der eigenen Origin',
-  notStored: ['Cookies', 'Cache Storage', 'Tracking oder Analyse durch Dritte', 'Abrufe fremder Server beim Start (Schriften und Bibliotheken liegen bei der Anwendung)']
+  startupRequests: 'nur die eigene Origin (Seite, Schriften und Bilder aus assets/); lamejs erst beim ersten MP3-Export, das Firebase-SDK erst nach Einwilligung in Cloud Sync, Modell und ONNX Runtime der Stem-Trennung erst nach Klick auf Trennen, alle ebenfalls aus der eigenen Origin',
+  notStored: ['Cookies', 'Cache Storage', 'Tracking oder Analyse durch Dritte', 'Abrufe fremder Server beim Start (Schriften und Bibliotheken liegen bei der Anwendung)', 'Stem-Trennung: Audio, Zwischenergebnisse und Stems bleiben im Arbeitsspeicher, es wird nichts gespeichert und nichts uebertragen']
 };
 
 // Phase 47: Schluessel entfernter Funktionen (Phase-33-Workspaces). Sie werden beim Start einmal geloescht und
@@ -13071,6 +13073,37 @@ function toggleVideoExportVisualizer(analyzer) {
   <div style="font-size:8px;color:var(--text-secondary);margin-top:8px">OSC: /ba/bands, /ba/onset/kick|snare|hat, /ba/beat, /ba/beat/tick, /ba/bpm, /ba/loudness, /ba/audio-latency, /ba/ts, /ba/latency. Ereignisse kommen um die Ausgabe-Latenz vor dem hoerbaren Ton an. TouchDesigner-Netz: <code>bridge/touchdesigner/build_beat_architekt_osc.py</code>.</div>
 </div>
 
+<!-- Phase 52: Stem-Trennung (HTDemucs im Browser) -->
+<div id="stemPanel" style="position:fixed;bottom:20px;right:80px;width:440px;background:var(--bg-card);border:1px solid rgba(0,240,200,0.4);border-radius:12px;padding:16px;box-shadow:0 20px 60px rgba(0,0,0,0.5);z-index:900;max-height:calc(100vh - 60px);overflow-y:auto;display:none">
+  <div style="font-size:13px;font-weight:700;color:#00f0c8;margin-bottom:6px">Stem-Trennung (Phase 52)</div>
+  <div style="font-size:9px;color:var(--text-secondary);margin-bottom:10px">Trennt eine Audiodatei in Drums, Bass, Rest und Vocals. Modell: HTDemucs von Meta (MIT-Lizenz), ausgeführt im Browser mit ONNX Runtime Web. Die Datei verlässt dein Gerät nicht, es wird nichts gespeichert. Die Ergebnisse tragen die KI-Kennzeichnung (EU AI Act Art. 50).</div>
+  <label for="stemFile" style="display:block;font-size:10px;color:var(--text-secondary);margin-bottom:3px">Audiodatei (bis 8 Minuten)</label>
+  <input id="stemFile" type="file" accept="audio/*" style="width:100%;margin-bottom:8px;font-size:10px;color:var(--text)">
+  <label for="stemBackend" style="display:block;font-size:10px;color:var(--text-secondary);margin-bottom:3px">Rechenweg</label>
+  <select id="stemBackend" style="width:100%;padding:6px;margin-bottom:8px;background:var(--bg-input);border:1px solid var(--border);color:var(--text);border-radius:4px;font-size:10px">
+    <option value="auto">Automatisch (WebGPU, wenn vorhanden)</option>
+    <option value="webgpu">WebGPU</option>
+    <option value="cpu">CPU (WASM, langsam)</option>
+  </select>
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:8px">
+    <button id="stemStartBtn" type="button" data-click="stemStart" style="padding:7px;background:rgba(0,240,200,0.2);border:1px solid rgba(0,240,200,0.6);color:#bffcf0;border-radius:4px;cursor:pointer;font-size:10px;font-weight:600">Trennen</button>
+    <button id="stemAbortBtn" type="button" data-click="stemAbort" disabled style="padding:7px;background:rgba(100,120,140,0.1);border:1px solid var(--border);color:var(--text-secondary);border-radius:4px;cursor:pointer;font-size:10px;font-weight:600">Abbrechen</button>
+  </div>
+  <div id="stemNotice" role="status" hidden style="margin-bottom:8px;padding:8px;border:1px solid var(--gold);border-radius:6px;font-size:10px;line-height:1.4">
+    <div id="stemNoticeText"></div>
+    <button id="stemCpuBtn" type="button" data-click="stemStartCpu" hidden style="margin-top:6px;padding:6px 8px;background:rgba(255,204,0,0.15);border:1px solid var(--gold);color:var(--text);border-radius:4px;cursor:pointer;font-size:10px;font-weight:600">Auf der CPU trennen (langsam)</button>
+  </div>
+  <div id="stemProgress" role="progressbar" aria-label="Fortschritt der Stem-Trennung" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" style="height:6px;background:rgba(100,100,100,0.2);border-radius:3px;margin-bottom:6px"><div style="height:6px;width:0%;background:#00f0c8;border-radius:3px"></div></div>
+  <div id="stemStatus" role="status" aria-live="polite" style="font-size:10px;margin-bottom:8px">bereit</div>
+  <div id="stemResults" hidden>
+    <div id="stemResultList" style="margin-bottom:6px"></div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px">
+      <button type="button" data-click="stemDownloadAll" style="padding:7px;background:rgba(0,240,200,0.2);border:1px solid rgba(0,240,200,0.6);color:#bffcf0;border-radius:4px;cursor:pointer;font-size:10px;font-weight:600">Alle Stems als ZIP</button>
+      <button type="button" data-click="stemClearResults" style="padding:7px;background:rgba(100,120,140,0.1);border:1px solid var(--border);color:var(--text-secondary);border-radius:4px;cursor:pointer;font-size:10px;font-weight:600">Ergebnis verwerfen</button>
+    </div>
+  </div>
+</div>
+
 <!-- Phase 34: Setlist Intelligence Panel -->
 <div id="phase34SetlistPanel" style="position:fixed;bottom:200px;right:80px;width:460px;background:var(--bg-card);border:1px solid rgba(0,170,255,0.35);border-radius:12px;padding:16px;box-shadow:0 20px 60px rgba(0,0,0,0.5);z-index:901;max-height:calc(100vh - 220px);overflow-y:auto;display:none">
   <div style="font-size:13px;font-weight:700;color:rgba(0,170,255,1);margin-bottom:10px">🎧 Setlist Intelligence &amp; Rekordbox Bridge (Phase 34 / 42)</div>
@@ -15722,6 +15755,518 @@ async function decodeForAnalysis(file) {
   return { channels: chans, sampleRate: buf.sampleRate, duration: buf.duration };
 }
 
+// ============================================================================================================
+// PHASE 52: ECHTE STEM-TRENNUNG (HTDemucs von Meta, ONNX Runtime Web, lokal im Browser)
+// Das Modell (deploy/stems/export_htdemucs.py) enthaelt nur den neuronalen Kern. STFT und ISTFT laufen hier in JavaScript
+// im Worker (stw*), Schritt fuer Schritt wie deploy/stems/stems_ref.py. Audio, Zwischenergebnisse und Stems bleiben im
+// Arbeitsspeicher dieses Tabs; es wird nichts gespeichert und nichts uebertragen. Modell und ONNX Runtime kommen erst nach
+// Klick auf "Trennen" aus der eigenen Origin und werden vor der Nutzung gegen SHA-256 bzw. SRI geprueft.
+// Zuordnung der Dateien: node tools/stem-assets.cjs --fetch (Modell als GitHub-Release-Asset, ONNX Runtime aus npm).
+// ============================================================================================================
+const STEM_ORT_VERSION = '1.31.1';
+const STEM_ORT_FILES = Object.freeze({
+  js: { src: 'assets/vendor/onnxruntime-web-1.31.1/ort.webgpu.min.js', integrity: 'sha384-vdDj+w5K0qlH8UgWJk1y/VQKvheIizpzLGonwCzeCc+ch0GiyjYbnJQvPvRKkbxn' },
+  mjs: { src: 'assets/vendor/onnxruntime-web-1.31.1/ort-wasm-simd-threaded.asyncify.mjs', integrity: 'sha384-MZXSqYGZtrCJ8cYZ26C4RYRYYoYtDVV2GnAEL1cLiD+oOr3MrUSe3Hur4S7NidC1' },
+  wasm: { src: 'assets/vendor/onnxruntime-web-1.31.1/ort-wasm-simd-threaded.asyncify.wasm', integrity: 'sha384-Da9/alSN2rEHI5XIgPPOp70/HfJ82/URSSpUwy1h4UmGMPkJtb6PoMwvcBHy5h8P' }
+});
+const STEM_MODEL = Object.freeze({
+  src: 'assets/models/htdemucs-955717e8.onnx',
+  sha256: '37b1cae2aa02467360b4d0938d6e83a4fd0a5c533d0f885a8409ca3ca8220e01',
+  bytes: 90561750,
+  url: 'https://github.com/MarcelRaschke/html/releases/download/beat-architekt-stems-htdemucs-955717e8/htdemucs-955717e8.onnx',
+  checkpoint: '955717e8-8726e21a'
+});
+const STEM_NAMES = Object.freeze(['drums', 'bass', 'other', 'vocals']); // Reihenfolge der Modell-Ausgabe
+const STEM_LABELS = Object.freeze({ drums: 'Drums', bass: 'Bass', other: 'Rest (other)', vocals: 'Vocals' });
+const STEM_RATE = 44100, STEM_SEG = 343980, STEM_NFFT = 4096, STEM_HOP = 1024, STEM_BINS = 2048, STEM_FRAMES = 336, STEM_OVERLAP = 0.25;
+const STEM_MAX_SECONDS = 480; // 8 Minuten: Stems und Zwischenspeicher brauchen rund 1,2 GB Arbeitsspeicher
+const STEM_SEC_PER_SEGMENT_CPU = 15; // gemessen auf einem 4-Kern-Rechner ohne GPU (WASM, 1 Thread); nur Richtwert
+
+let stwTables = null, stwSession = null; // Zustand des Worker-Kerns (im Hauptthread nur fuer Tests)
+
+// ---- Worker-Kern (wird per toString in den Worker uebernommen; keine Verweise nach aussen ausser STEM_* und ort) ----
+function stwInitTables() {
+  const N = STEM_NFFT;
+  const win = new Float64Array(N), cos = new Float64Array(N / 2), sin = new Float64Array(N / 2), rev = new Uint16Array(N);
+  for (let i = 0; i < N; i++) win[i] = 0.5 - 0.5 * Math.cos(2 * Math.PI * i / N); // periodisches Hann wie torch.hann_window
+  for (let i = 0; i < N / 2; i++) { cos[i] = Math.cos(2 * Math.PI * i / N); sin[i] = -Math.sin(2 * Math.PI * i / N); }
+  const bits = Math.log2(N);
+  for (let i = 0; i < N; i++) { let r = 0; for (let b = 0; b < bits; b++) if (i & (1 << b)) r |= 1 << (bits - 1 - b); rev[i] = r; }
+  // Huellkurve der ISTFT (Summe der quadrierten Fenster ueber alle Frames, auch die vier Nullframes)
+  const n = STEM_FRAMES + 4, total = N + STEM_HOP * (n - 1), env = new Float64Array(total);
+  for (let t = 0; t < n; t++) for (let i = 0; i < N; i++) env[t * STEM_HOP + i] += win[i] * win[i];
+  return { win, cos, sin, rev, env, n, total };
+}
+
+// Radix-2-FFT in place; inverse ohne Normierung
+function stwFft(re, im, inverse) {
+  const { cos, sin, rev } = stwTables, N = STEM_NFFT;
+  for (let i = 0; i < N; i++) {
+    const j = rev[i];
+    if (j > i) { let t = re[i]; re[i] = re[j]; re[j] = t; t = im[i]; im[i] = im[j]; im[j] = t; }
+  }
+  for (let size = 2; size <= N; size <<= 1) {
+    const half = size >> 1, step = N / size;
+    for (let start = 0; start < N; start += size) {
+      for (let k = 0, w = 0; k < half; k++, w += step) {
+        const wr = cos[w], wi = inverse ? -sin[w] : sin[w];
+        const a = start + k, b = a + half;
+        const xr = re[b] * wr - im[b] * wi, xi = re[b] * wi + im[b] * wr;
+        re[b] = re[a] - xr; im[b] = im[a] - xi; re[a] += xr; im[a] += xi;
+      }
+    }
+  }
+}
+
+// numpy.pad(mode='reflect'): der Randwert wird nicht wiederholt
+function stwReflect(x, left, right) {
+  const L = x.length, out = new Float32Array(left + L + right);
+  out.set(x, left);
+  for (let i = 0; i < left; i++) out[left - 1 - i] = x[i + 1];
+  for (let j = 0; j < right; j++) out[left + L + j] = x[L - 2 - j];
+  return out;
+}
+
+// HTDemucs._spec fuer einen Kanal: x (STEM_SEG) -> Real- und Imaginaerteil (STEM_BINS x STEM_FRAMES), normiert mit 1/sqrt(NFFT)
+function stwSpec(x, outRe, outIm) {
+  const N = STEM_NFFT, H = STEM_HOP, T = STEM_FRAMES, F = STEM_BINS, tb = stwTables, L = x.length;
+  const pad = H / 2 * 3, le = Math.ceil(L / H);
+  const p = stwReflect(stwReflect(x, pad, pad + le * H - L), N / 2, N / 2);
+  const re = new Float64Array(N), im = new Float64Array(N), scale = 1 / Math.sqrt(N);
+  for (let t = 0; t < T; t++) {
+    const base = (t + 2) * H; // die ersten beiden Frames verwirft HTDemucs
+    for (let i = 0; i < N; i++) { re[i] = p[base + i] * tb.win[i]; im[i] = 0; }
+    stwFft(re, im, false);
+    for (let f = 0; f < F; f++) { outRe[f * T + t] = re[f] * scale; outIm[f * T + t] = im[f] * scale; }
+  }
+}
+
+// HTDemucs._ispec fuer einen Kanal und Stem, danach die Zeitbereichs-Ausgabe des Modells addieren (dst = ISTFT + wave)
+function stwIspec(zRe, zIm, wave, dst) {
+  const N = STEM_NFFT, H = STEM_HOP, T = STEM_FRAMES, F = STEM_BINS, tb = stwTables, L = dst.length;
+  const acc = new Float64Array(tb.total), re = new Float64Array(N), im = new Float64Array(N), gain = Math.sqrt(N) / N;
+  for (let t = 2; t < 2 + T; t++) { // Frames 0, 1 und die letzten beiden sind Null und tragen nichts bei
+    const tt = t - 2;
+    re.fill(0); im.fill(0);
+    for (let f = 0; f < F; f++) { re[f] = zRe[f * T + tt]; im[f] = zIm[f * T + tt]; }
+    for (let f = 1; f < F; f++) { re[N - f] = re[f]; im[N - f] = -im[f]; } // Hermite-Spiegel; Bin 2048 ist Null
+    stwFft(re, im, true);
+    const base = t * H;
+    for (let i = 0; i < N; i++) acc[base + i] += re[i] * gain * tb.win[i];
+  }
+  const skip = N / 2 + H / 2 * 3; // Mitte (center=True) und Auffuellung der Eingabe
+  for (let i = 0; i < L; i++) {
+    const e = tb.env[skip + i];
+    dst[i] = acc[skip + i] / (e > 1e-11 ? e : 1) + wave[i];
+  }
+}
+
+// Ein Segment: zwei Kanaele (je STEM_SEG) -> Float32Array 4 Stems x 2 Kanaele x STEM_SEG
+async function stwRunSegment(chL, chR) {
+  const SEG = STEM_SEG, plane = STEM_BINS * STEM_FRAMES;
+  const spec = new Float32Array(4 * plane), mix = new Float32Array(2 * SEG);
+  stwSpec(chL, spec.subarray(0, plane), spec.subarray(plane, 2 * plane));
+  stwSpec(chR, spec.subarray(2 * plane, 3 * plane), spec.subarray(3 * plane, 4 * plane));
+  mix.set(chL); mix.set(chR, SEG);
+  const out = await stwSession.run({
+    mix: new ort.Tensor('float32', mix, [1, 2, SEG]),
+    spec: new ort.Tensor('float32', spec, [1, 4, STEM_BINS, STEM_FRAMES])
+  });
+  const so = out.spec_out.data, wo = out.wave_out.data, res = new Float32Array(8 * SEG);
+  for (let s = 0; s < 4; s++) {
+    for (let c = 0; c < 2; c++) {
+      const base = (s * 4 + 2 * c) * plane, k = s * 2 + c;
+      stwIspec(so.subarray(base, base + plane), so.subarray(base + plane, base + 2 * plane),
+        wo.subarray(k * SEG, (k + 1) * SEG), res.subarray(k * SEG, (k + 1) * SEG));
+    }
+  }
+  return res;
+}
+
+// Ganze Datei wie demucs.apply (shifts=0, split=True, overlap=0.25): Normierung am Mono-Mittel, ueberlappende Segmente
+// mit dreieckiger Gewichtung, Randsegmente mit den Nachbarsamples aufgefuellt
+async function stwSeparate(ch, onProgress) {
+  const SEG = STEM_SEG, L = ch[0].length;
+  let sum = 0, sum2 = 0;
+  for (let i = 0; i < L; i++) { const m = (ch[0][i] + ch[1][i]) / 2; sum += m; sum2 += m * m; }
+  const mean = sum / L, std = Math.sqrt(Math.max(0, sum2 / L - mean * mean)), inv = std > 0 ? 1 / (1e-8 + std) : 1;
+  const nm = [new Float32Array(L), new Float32Array(L)];
+  for (let c = 0; c < 2; c++) for (let i = 0; i < L; i++) nm[c][i] = (ch[c][i] - mean) * inv;
+  const stride = Math.floor((1 - STEM_OVERLAP) * SEG), half = SEG >> 1, total = Math.ceil(L / stride);
+  const out = new Float32Array(8 * L), sw = new Float32Array(L), chunk = [new Float32Array(SEG), new Float32Array(SEG)];
+  let done = 0;
+  for (let off = 0; off < L; off += stride) {
+    const clen = Math.min(L - off, SEG), delta = SEG - clen, start = off - (delta >> 1);
+    const cs = Math.max(0, start), ce = Math.min(L, start + SEG);
+    for (let c = 0; c < 2; c++) { chunk[c].fill(0); chunk[c].set(nm[c].subarray(cs, ce), cs - start); }
+    const y = await stwRunSegment(chunk[0], chunk[1]);
+    const skip = delta >> 1;
+    for (let i = 0; i < clen; i++) sw[off + i] += (i < half ? i + 1 : SEG - i) / half;
+    for (let k = 0; k < 8; k++) {
+      const o = k * L + off, yo = k * SEG + skip;
+      for (let i = 0; i < clen; i++) out[o + i] += (i < half ? i + 1 : SEG - i) / half * y[yo + i];
+    }
+    done++;
+    onProgress(done, total);
+  }
+  for (let k = 0; k < 8; k++) {
+    const o = k * L;
+    for (let i = 0; i < L; i++) out[o + i] = out[o + i] / sw[i] * (std > 0 ? std : 1) + mean;
+  }
+  return out;
+}
+
+async function stwInit(m) {
+  importScripts(m.ortJs);
+  ort.env.wasm.numThreads = 1;      // ohne crossOriginIsolated gibt es keine Threads
+  ort.env.wasm.proxy = false;
+  ort.env.wasm.wasmBinary = m.wasm;  // gepruefte Bytes; keine Nachladung ueber eine URL
+  ort.env.wasm.wasmPaths = { mjs: m.ortMjs };
+  stwTables = stwInitTables();
+  const t0 = Date.now();
+  stwSession = await ort.InferenceSession.create(new Uint8Array(m.model), {
+    executionProviders: [m.backend === 'webgpu' ? 'webgpu' : 'wasm'], graphOptimizationLevel: 'all'
+  });
+  return { loadMs: Date.now() - t0, backend: m.backend };
+}
+
+function stemWorkerSource() {
+  const consts = { STEM_RATE, STEM_SEG, STEM_NFFT, STEM_HOP, STEM_BINS, STEM_FRAMES, STEM_OVERLAP };
+  return [
+    ...Object.entries(consts).map(([k, v]) => `const ${k} = ${JSON.stringify(v)};`),
+    'let stwTables = null, stwSession = null;',
+    ...[stwInitTables, stwFft, stwReflect, stwSpec, stwIspec, stwRunSegment, stwSeparate, stwInit].map(f => f.toString())
+  ].join('\n') + `
+self.onmessage = async e => {
+  const m = e.data;
+  try {
+    if (m.type === 'init') self.postMessage({ type: 'ready', ...(await stwInit(m)) });
+    else if (m.type === 'separate') {
+      const t0 = Date.now();
+      const out = await stwSeparate(m.channels, (done, total) => self.postMessage({ type: 'progress', done, total }));
+      self.postMessage({ type: 'result', buffer: out.buffer, length: m.channels[0].length, ms: Date.now() - t0 }, [out.buffer]);
+    }
+  } catch (err) { self.postMessage({ type: 'error', message: String((err && err.message) || err) }); }
+};`;
+}
+
+// ---- Hauptthread ----
+const stemState = { worker: null, busy: false, stems: null, name: '', ctx: null, playing: null, run: null, abort: null };
+const stemEl = id => document.getElementById(id);
+
+function stemError(code, message) { return Object.assign(new Error(message), { code }); }
+
+function stemSetStatus(text, kind) {
+  const el = stemEl('stemStatus');
+  if (el) { el.textContent = text; el.dataset.kind = kind || ''; el.style.color = kind === 'error' ? 'rgba(255,120,120,1)' : kind === 'warn' ? 'var(--gold)' : 'var(--text)'; }
+}
+
+function stemSetNotice(text, offerCpu) {
+  const box = stemEl('stemNotice'), msg = stemEl('stemNoticeText'), cpu = stemEl('stemCpuBtn');
+  if (!box) return;
+  box.hidden = !text;
+  msg.textContent = text || '';
+  cpu.hidden = !offerCpu;
+}
+
+function stemSetProgress(frac) {
+  const bar = stemEl('stemProgress');
+  if (!bar) return;
+  const pct = Math.max(0, Math.min(100, Math.round(frac * 100)));
+  bar.setAttribute('aria-valuenow', String(pct));
+  bar.firstElementChild.style.width = pct + '%';
+}
+
+function stemSetBusy(busy) {
+  stemState.busy = busy;
+  ['stemStartBtn', 'stemCpuBtn', 'stemFile', 'stemBackend'].forEach(id => { const el = stemEl(id); if (el) el.disabled = busy; });
+  const ab = stemEl('stemAbortBtn');
+  if (ab) ab.disabled = !busy;
+}
+
+// WebGPU zaehlt nur mit echtem Grafikadapter; ein Software-Adapter (SwiftShader, llvmpipe) rechnet auf der CPU und ist
+// deutlich langsamer als WASM
+async function stemDetectWebGpu() {
+  if (!('gpu' in navigator) || !navigator.gpu) return { ok: false, reason: 'Der Browser bietet kein WebGPU (navigator.gpu fehlt).' };
+  let adapter = null;
+  try { adapter = await navigator.gpu.requestAdapter(); } catch (e) { adapter = null; }
+  if (!adapter) return { ok: false, reason: 'WebGPU ist vorhanden, liefert aber keinen Grafikadapter (Treiber fehlt oder ist gesperrt).' };
+  const info = adapter.info || {};
+  const label = [info.vendor, info.architecture, info.description].filter(Boolean).join(' ');
+  if (adapter.isFallbackAdapter || /swiftshader|llvmpipe|software|lavapipe/i.test(label)) {
+    return { ok: false, reason: `WebGPU läuft nur über einen Software-Adapter (${label || 'Fallback'}); das ist eine Emulation auf der CPU und langsamer als WASM.` };
+  }
+  return { ok: true, label: label || 'Grafikadapter' };
+}
+
+async function stemSriOf(buf) {
+  const d = new Uint8Array(await crypto.subtle.digest('SHA-384', buf));
+  let s = '';
+  d.forEach(b => { s += String.fromCharCode(b); });
+  return 'sha384-' + btoa(s);
+}
+
+// Datei aus der eigenen Origin holen; fehlt sie (404), ist das ein eigener Fall (Installationshinweis)
+async function stemFetchBytes(src, label, onChunk) {
+  let res;
+  try { res = await fetch(src, { cache: 'no-cache' }); } catch (e) { throw stemError('network', `${label} nicht erreichbar (${src})`); }
+  if (res.status === 404) throw stemError('missing', `${label} fehlt (${src})`);
+  if (!res.ok) throw stemError('network', `${label}: HTTP ${res.status} (${src})`);
+  if (!onChunk || !res.body) return res.arrayBuffer();
+  const total = Number(res.headers.get('content-length')) || 0, parts = [], reader = res.body.getReader();
+  let got = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    parts.push(value); got += value.length;
+    onChunk(got, total);
+  }
+  const out = new Uint8Array(got);
+  let o = 0;
+  parts.forEach(p => { out.set(p, o); o += p.length; });
+  return out.buffer;
+}
+
+// Modell und ONNX Runtime laden und pruefen. Reihenfolge: zuerst das Modell (fehlt es, wird der Rest nicht geladen).
+async function stemLoadAssets() {
+  stemSetStatus('Modell wird geladen …');
+  const model = await stemFetchBytes(STEM_MODEL.src, 'Modell', (got, total) => {
+    stemSetStatus(`Modell wird geladen … ${Math.round(got / 1048576)} von ${Math.round((total || STEM_MODEL.bytes) / 1048576)} MB`);
+  });
+  stemSetStatus('Modell wird geprüft …');
+  if (model.byteLength !== STEM_MODEL.bytes || await sha256Hex(new Uint8Array(model)) !== STEM_MODEL.sha256) {
+    throw stemError('integrity', `Das Modell (${STEM_MODEL.src}) stimmt nicht mit der erwarteten Prüfsumme überein und wird nicht ausgeführt.`);
+  }
+  const ort = {};
+  for (const k of ['js', 'mjs', 'wasm']) {
+    const f = STEM_ORT_FILES[k];
+    stemSetStatus('ONNX Runtime wird geladen und geprüft …');
+    const buf = await stemFetchBytes(f.src, 'ONNX Runtime');
+    if (await stemSriOf(buf) !== f.integrity) throw stemError('integrity', `${f.src} stimmt nicht mit der erwarteten Prüfsumme überein und wird nicht ausgeführt.`);
+    ort[k] = buf;
+  }
+  return { model, ort };
+}
+
+// Datei dekodieren und auf 44,1 kHz Stereo bringen (Mono wird verdoppelt, weitere Kanaele fallen weg)
+async function stemDecode(file) {
+  const bytes = await file.arrayBuffer();
+  let buf;
+  try { buf = await new OfflineAudioContext(2, 1, STEM_RATE).decodeAudioData(bytes); }
+  catch (e) { throw stemError('decode', 'Die Datei lässt sich nicht als Audio dekodieren.'); }
+  if (buf.duration > STEM_MAX_SECONDS) {
+    throw stemError('length', `Die Datei dauert ${(buf.duration / 60).toFixed(1)} Minuten; die Obergrenze liegt bei ${STEM_MAX_SECONDS / 60} Minuten (Arbeitsspeicher).`);
+  }
+  const l = new Float32Array(buf.getChannelData(0));
+  const r = buf.numberOfChannels > 1 ? new Float32Array(buf.getChannelData(1)) : l.slice();
+  return { channels: [l, r], seconds: buf.duration };
+}
+
+function stemRunWorker(backend, assets, channels, onStatus) {
+  return new Promise((resolve, reject) => {
+    const urls = [];
+    const blobUrl = (buf, type) => { const u = URL.createObjectURL(new Blob([buf], { type })); urls.push(u); return u; };
+    const workerUrl = blobUrl(stemWorkerSource(), 'text/javascript');
+    const w = new Worker(workerUrl);
+    stemState.worker = w;
+    const finish = fn => v => { urls.forEach(u => URL.revokeObjectURL(u)); stemState.worker = null; stemState.abort = null; w.terminate(); fn(v); };
+    const ok = finish(resolve), fail = finish(reject);
+    stemState.abort = () => fail(stemError('aborted', 'Abgebrochen.'));
+    const t0 = performance.now();
+    let loadMs = 0;
+    w.onerror = e => fail(stemError('worker', `Worker-Fehler: ${e.message || 'unbekannt'}`));
+    w.onmessage = e => {
+      const m = e.data;
+      if (m.type === 'ready') {
+        loadMs = m.loadMs;
+        onStatus(`Modell geladen (${backend === 'webgpu' ? 'WebGPU' : 'CPU/WASM'}, ${(m.loadMs / 1000).toFixed(1)} s). Trennung läuft …`);
+        w.postMessage({ type: 'separate', channels }, channels.map(c => c.buffer));
+      } else if (m.type === 'progress') {
+        onStatus(null, m.done, m.total);
+      } else if (m.type === 'result') {
+        ok({ buffer: m.buffer, length: m.length, ms: m.ms, loadMs, totalMs: performance.now() - t0 });
+      } else if (m.type === 'error') {
+        fail(stemError('engine', m.message));
+      }
+    };
+    w.postMessage({ type: 'init', ortJs: blobUrl(assets.ort.js, 'text/javascript'), ortMjs: blobUrl(assets.ort.mjs, 'text/javascript'),
+      wasm: assets.ort.wasm, model: assets.model, backend }, [assets.ort.wasm, assets.model]);
+  });
+}
+
+function stemExplainError(e) {
+  if (e.code === 'missing') {
+    return { text: 'Das Modell oder die ONNX Runtime ist nicht installiert. Zum Einrichten: node demos/beat-architekt/tools/stem-assets.cjs --fetch (Modell aus dem GitHub-Release, ONNX Runtime aus npm). Details: deploy/stems/README.md.', kind: 'warn' };
+  }
+  if (e.code === 'integrity') return { text: e.message, kind: 'error' };
+  if (e.code === 'aborted') return { text: 'Abgebrochen. Es wurde nichts gespeichert.', kind: 'warn' };
+  return { text: `Fehler: ${e.message}`, kind: 'error' };
+}
+
+async function stemStart(forced) {
+  if (stemState.busy) return;
+  const file = stemEl('stemFile').files[0];
+  if (!file) { stemSetStatus('Bitte zuerst eine Audiodatei wählen.', 'warn'); return; }
+  stemSetNotice('', false);
+  const choice = forced || stemEl('stemBackend').value; // auto | webgpu | cpu
+  stemSetBusy(true);
+  try {
+    let backend = 'wasm';
+    if (choice !== 'cpu') {
+      const gpu = await stemDetectWebGpu();
+      if (!gpu.ok) {
+        stemSetNotice(`Kein nutzbares WebGPU. ${gpu.reason} Die Trennung auf der CPU ist möglich, braucht aber lange: mit einem Kern rund ${STEM_SEC_PER_SEGMENT_CPU} s je 6 s Audio, ein Titel von vier Minuten also etwa zehn Minuten. Sie startet nur auf ausdrücklichen Klick.`, true);
+        stemSetStatus('Nicht gestartet: kein WebGPU.', 'warn');
+        return;
+      }
+      backend = 'webgpu';
+    }
+    stemSetProgress(0);
+    stemClearResults();
+    stemSetStatus('Datei wird dekodiert …');
+    const { channels, seconds } = await stemDecode(file);
+    const segments = Math.ceil(channels[0].length / Math.floor((1 - STEM_OVERLAP) * STEM_SEG));
+    const assets = await stemLoadAssets();
+    stemSetStatus(`Modell wird in den ${backend === 'webgpu' ? 'Grafikspeicher' : 'Arbeitsspeicher'} geladen …`);
+    const res = await stemRunWorker(backend, assets, channels, (text, done, total) => {
+      if (text) stemSetStatus(text);
+      else { stemSetProgress(done / total); stemSetStatus(`Segment ${done} von ${total} …`); }
+    });
+    const stems = {};
+    STEM_NAMES.forEach((n, s) => {
+      stems[n] = [0, 1].map(c => new Float32Array(res.buffer, (s * 2 + c) * res.length * 4, res.length));
+    });
+    stemState.stems = stems;
+    stemState.name = file.name.replace(/\.[^.]+$/, '') || 'Titel';
+    stemState.run = { backend, audioSeconds: seconds, segments, ms: res.ms, loadMs: res.loadMs, totalMs: res.totalMs, sampleRate: STEM_RATE, length: res.length };
+    stemSetProgress(1);
+    stemRenderResults();
+    stemSetStatus(`Fertig: ${seconds.toFixed(1)} s Audio in ${(res.ms / 1000).toFixed(1)} s getrennt (${backend === 'webgpu' ? 'WebGPU' : 'CPU/WASM'}, ${segments} Segmente). Die Stems tragen die KI-Kennzeichnung.`, 'ok');
+  } catch (e) {
+    const x = stemExplainError(e);
+    stemSetStatus(x.text, x.kind);
+    stemSetProgress(0);
+  } finally {
+    stemSetBusy(false);
+  }
+}
+
+function stemStartCpu() { return stemStart('cpu'); }
+
+function stemAbort() {
+  if (stemState.abort) stemState.abort();
+}
+
+function stemClearResults() {
+  stemStopPlayback();
+  stemState.stems = null;
+  stemState.run = null;
+  stemRenderResults();
+}
+
+// ---- Wiedergabe und Export ----
+function stemStopPlayback() {
+  const p = stemState.playing;
+  if (!p) return;
+  stemState.playing = null;
+  try { p.src.stop(); } catch (e) { /* schon beendet */ }
+  stemRenderPlayState();
+}
+
+async function stemTogglePlay(name) {
+  if (!stemState.stems || !stemState.stems[name]) return;
+  const was = stemState.playing && stemState.playing.name;
+  stemStopPlayback();
+  if (was === name) return;
+  const Ctx = window.AudioContext || window.webkitAudioContext;
+  if (!stemState.ctx) stemState.ctx = new Ctx({ sampleRate: STEM_RATE });
+  await stemState.ctx.resume();
+  const [l, r] = stemState.stems[name];
+  const buf = stemState.ctx.createBuffer(2, l.length, STEM_RATE);
+  buf.copyToChannel(l, 0); buf.copyToChannel(r, 1);
+  const src = stemState.ctx.createBufferSource();
+  src.buffer = buf;
+  src.connect(stemState.ctx.destination);
+  src.onended = () => { if (stemState.playing && stemState.playing.src === src) { stemState.playing = null; stemRenderPlayState(); } };
+  src.start();
+  stemState.playing = { name, src };
+  stemRenderPlayState();
+}
+
+function stemRenderPlayState() {
+  document.querySelectorAll('#stemResultList [data-stem-play]').forEach(b => {
+    const on = !!stemState.playing && stemState.playing.name === b.dataset.stemPlay;
+    b.setAttribute('aria-pressed', String(on));
+    b.textContent = on ? 'Stopp' : 'Abspielen';
+  });
+}
+
+// Herkunft der Stems (EU AI Act Art. 50): KI-verarbeitete Audioinhalte, lokal erzeugt
+function stemProvenance() {
+  return aiProvenance('stems', { scope: 'Stem-Trennung', systems: ['stems'] });
+}
+
+function stemBufferLike(l, r) {
+  return { numberOfChannels: 2, sampleRate: STEM_RATE, length: l.length, getChannelData: c => (c === 0 ? l : r) };
+}
+
+function stemFileBase() {
+  return (stemState.name || 'Titel').replace(/[^\w.\-]+/g, '_').slice(0, 80) || 'Titel';
+}
+
+function stemWavBlob(name) {
+  const [l, r] = stemState.stems[name];
+  // Nur Titel und KI-Herkunft: die Release-Metadaten (Kuenstler, ISRC) gehoeren nicht zu einer fremden Quelldatei
+  return encodeWAV(stemBufferLike(l, r), { bitDepth: 24, metadata: { title: `${stemState.name || 'Titel'} - ${STEM_LABELS[name]}`, ai: stemProvenance() } });
+}
+
+function stemSaveBlob(blob, filename) {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = filename;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 0);
+}
+
+function stemDownload(name) {
+  if (!stemState.stems || !stemState.stems[name]) return;
+  stemSaveBlob(stemWavBlob(name), `${stemFileBase()}-${name}.wav`);
+}
+
+async function stemDownloadAll() {
+  if (!stemState.stems) return;
+  const files = [];
+  for (const name of STEM_NAMES) files.push({ name: `${stemFileBase()}-${name}.wav`, data: new Uint8Array(await stemWavBlob(name).arrayBuffer()) });
+  stemSaveBlob(buildZip(files), `${stemFileBase()}-stems.zip`);
+}
+
+function stemRenderResults() {
+  const box = stemEl('stemResults'), list = stemEl('stemResultList');
+  if (!box || !list) return;
+  list.textContent = '';
+  box.hidden = !stemState.stems;
+  if (!stemState.stems) return;
+  const btnStyle = 'padding:5px 8px;background:rgba(0,240,200,0.12);border:1px solid rgba(0,240,200,0.5);color:#bffcf0;border-radius:4px;cursor:pointer;font-size:10px;font-weight:600';
+  STEM_NAMES.forEach(name => {
+    const row = document.createElement('div');
+    row.style.cssText = 'display:flex;align-items:center;gap:6px;margin-bottom:4px';
+    const label = document.createElement('span');
+    label.textContent = STEM_LABELS[name];
+    label.style.cssText = 'flex:1;font-size:11px';
+    const play = document.createElement('button');
+    play.type = 'button'; play.style.cssText = btnStyle; play.dataset.stemPlay = name; play.textContent = 'Abspielen';
+    play.setAttribute('aria-pressed', 'false'); play.setAttribute('aria-label', `${STEM_LABELS[name]} abspielen`);
+    play.setAttribute('data-click', 'stemTogglePlay'); play.setAttribute('data-click-args', JSON.stringify([name]));
+    const dl = document.createElement('button');
+    dl.type = 'button'; dl.style.cssText = btnStyle; dl.textContent = 'WAV';
+    dl.setAttribute('aria-label', `${STEM_LABELS[name]} als WAV speichern`);
+    dl.setAttribute('data-click', 'stemDownload'); dl.setAttribute('data-click-args', JSON.stringify([name]));
+    row.append(label, play, dl);
+    list.appendChild(row);
+  });
+}
+// ============================================================================================================
+
 // ---------- Rekordbox-XML (DJ_PLAYLISTS) ----------
 // Das importierte Dokument bleibt vollstaendig erhalten; geaendert werden nur AverageBpm und Tonality (wenn sie
 // fehlen oder Ueberschreiben gewaehlt ist), TEMPO und Memory-Cue nur bei Tracks ganz ohne Beatgrid bzw. Cues.
@@ -16895,6 +17440,16 @@ document.addEventListener('DOMContentLoaded', () => {
   visualsToggleBtn.onclick = () => { const p = document.getElementById('phase43VisualsPanel'); p.style.display = p.style.display === 'none' ? 'block' : 'none'; visualsRender(); };
   document.body.appendChild(visualsToggleBtn);
   initPhase43Visuals();
+
+  // Stem-Trennung (Phase 52)
+  const stemToggleBtn = document.createElement('button');
+  stemToggleBtn.id = 'stemToggleBtn';
+  stemToggleBtn.textContent = '✂️';
+  stemToggleBtn.title = 'Stem-Trennung: Drums, Bass, Rest und Vocals lokal im Browser (Phase 52)';
+  stemToggleBtn.style.cssText = 'position:fixed;bottom:500px;right:80px;width:50px;height:50px;border-radius:50%;background:linear-gradient(135deg,rgba(0,240,200,0.2),rgba(0,240,200,0.1));border:2px solid rgba(0,240,200,0.8);color:#00f0c8;font-size:22px;cursor:pointer;z-index:10000;box-shadow:0 0 20px rgba(0,240,200,0.2)';
+  stemToggleBtn.onclick = () => { const p = document.getElementById('stemPanel'); p.style.display = p.style.display === 'none' ? 'block' : 'none'; };
+  document.body.appendChild(stemToggleBtn);
+
 
   // Remix toggle button
   // Remix toggle button

@@ -1,0 +1,15 @@
+# Phase 52: Export und Abgleich des Stem-Modells (nur Entwicklung, nicht zur Laufzeit der App).
+# Installation siehe README.md: torch/torchaudio vom CPU-Index, demucs ohne Abhaengigkeiten (--no-deps).
+--extra-index-url https://download.pytorch.org/whl/cpu
+torch==2.11.0+cpu
+torchaudio==2.11.0+cpu
+dora-search==0.1.13
+einops==0.8.2
+julius==0.2.8
+lameenc==1.9.0
+numpy==2.5.5
+omegaconf==2.4.0
+onnx==1.24.0
+onnxruntime==1.32.0
+openunmix==1.3.0
+diffq==0.2.4

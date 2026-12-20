@@ -256,7 +256,15 @@ Abnahme:
 - Die Laufzeit fuer 30 s Audio ist dokumentiert.
 - Ein Spec prueft den Hinweis ohne WebGPU.
 
-Stand: offen.
+Stand: umgesetzt (2026-12-20), Abnahme `tests/specs/25-stems.spec.js`. Modell, Export und Messung stehen in `deploy/stems/README.md`. Festlegungen und Abweichungen, nach Abstimmung:
+
+- Variante Browser: Das Audio verlaesst das Geraet nicht, es gibt keinen weiteren Dienst und keine neue Uebermittlung. Die Messung sprach nicht dagegen: ein Segment (7,8 s) braucht mit WASM und einem Thread 14,9 s, 30 s Audio 94,3 s; WebGPU ist auf der Entwicklungsmaschine ohne GPU nur ueber SwiftShader messbar (324,5 s je Segment, also keine sinnvolle Zahl). Die GPU-Laufzeit misst `tools/stem-sdr.cjs` auf dem eigenen Rechner.
+- Modell selbst exportiert: Der offizielle Meta-Checkpoint (MIT, SHA-256 festgehalten) wird mit `deploy/stems/export_htdemucs.py` ohne STFT nach ONNX gebracht (fp16-Gewichte, 90,6 MB, bitgleich reproduzierbar); STFT und ISTFT laufen in JavaScript im Worker. Abweichung zum PyTorch-Original: 9,8e-5 (Segment) und 9,4e-5 (Datei von 20 s), Grenze 1e-3.
+- Ablage als GitHub-Release-Asset, nicht im Git-Verlauf. `tools/stem-assets.cjs` holt es, prueft die SHA-256 und kopiert die ONNX Runtime (1.31.1) aus dem npm-Paket nach `assets/`; beides ist gitignoriert und wird vor der Ausfuehrung gegen SHA-256 bzw. SRI aus `index.html` geprueft.
+- Ohne WebGPU (Adapter fehlt oder nur Software wie SwiftShader) erscheint ein Hinweis; das Modell wird dann nicht geladen. Die CPU-Trennung startet nur auf Klick auf "Auf der CPU trennen (langsam)". Fehlt das Modell, steht der Installationshinweis im Panel.
+- Referenz: eine deterministisch erzeugte synthetische Mehrspur (30 s, `tests/fixtures/stem-reference.js`) in CI mit festen Schwellen (Drums 20, Bass 12, Other 4, Vocals 3 dB; gemessen 27,96 / 18,83 / 7,53 / 4,77 dB). Eigene Produktionen misst `tools/stem-sdr.cjs` lokal. Die Referenz belegt die Pipeline, nicht die Qualitaet auf Musik.
+- Die Stems tragen die Kennzeichnung (System `stems`, Methode `htdemucs-onnx-v1`) in INFO, `aipv` und iXML, auch einzeln oder als ZIP exportiert. Die CSP erhielt `'wasm-unsafe-eval'` (nur WebAssembly, kein `eval`).
+- Obergrenze 8 Minuten Audio (Arbeitsspeicher).
 
 ### Phase 53: Bildschirmleser-Test
 

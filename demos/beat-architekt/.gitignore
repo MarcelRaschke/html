@@ -1,0 +1,3 @@
+# Phase 52: grosse Dateien der Stem-Trennung, siehe tools/stem-assets.cjs
+assets/models/
+assets/vendor/onnxruntime-web-*/
