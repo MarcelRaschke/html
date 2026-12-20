@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <!-- Phase 46: Content-Security-Policy. Die sha256-Werte sind die Hashes der beiden Inline-Skripte; nach jeder Skript-Aenderung: node demos/beat-architekt/tools/csp-hash.cjs --write -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' blob: 'sha256-XQ3avodQTxNB8W0or7qhT9Yvl9HcvWVvukmvEKWE6G8=' 'sha256-pzw/GpNjGzwwYrDAu21vx78r+eKpr4I4tSgRJhedIjE='; worker-src blob:; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob:; media-src 'self' data: blob:; connect-src 'self' https: wss: ws://localhost:* ws://127.0.0.1:* http://localhost:* http://127.0.0.1:*; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' blob: 'sha256-ifbOev6QW3yWmjAo+hsBv7gKskyV2Okg8UU538LSzmo=' 'sha256-JBqRPiRLL8lueU929oCvu1ezqpVjN9r4RSfm+BfqMwA='; worker-src blob:; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob:; media-src 'self' data: blob:; connect-src 'self' https: wss: ws://localhost:* ws://127.0.0.1:* http://localhost:* http://127.0.0.1:*; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>DJ Jesse Jay — Beat Architekt | AI v2.0</title>
 <link rel="icon" type="image/png" href="assets/djjj-favicon.png">
@@ -1404,7 +1404,7 @@ button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-vis
         <div class="arch-node"><div class="an-icon">🎮</div><div class="an-label">WebMIDI</div></div>
         <div class="arch-node"><div class="an-icon">☁️</div><div class="an-label">IndexedDB</div></div>
         <div class="arch-node"><div class="an-icon">🔌</div><div class="an-label">WebSocket</div></div>
-        <div class="arch-node"><div class="an-icon">📨</div><div class="an-label">BroadcastChannel</div></div>
+        <div class="arch-node"><div class="an-icon">📨</div><div class="an-label">BroadcastChannel · Relay</div></div>
         <div class="arch-node"><div class="an-icon">🧩</div><div class="an-label">AudioWorklet</div></div>
       </div>
     </div>
@@ -1519,6 +1519,45 @@ function uiCollabJoin() {
   try { collabJoinRoom(document.getElementById('collabRoomInput').value, uiCollabName()); } catch (e) { collabSetNotice(e.message); }
 }
 function uiCollabComment() { const input = document.getElementById('commentInput'); if (collabAddComment(input.value) !== null) input.value = ''; } // Entwurf bleibt bei Ablehnung (Copilot, #331)
+
+// Phase 51: Transport ueber das eigene Relay (Geraete uebers Internet)
+function uiCollabRelaySave() {
+  const url = String(document.getElementById('collabRelayUrl').value || '').trim();
+  const token = String(document.getElementById('collabRelayToken').value || '').trim();
+  let u;
+  try { u = new URL(url); } catch { collabSetNotice('Relay-Adresse ungueltig (wss://…)'); return false; }
+  const local = ['127.0.0.1', 'localhost'].includes(u.hostname); // gleiche Liste wie connect-src der CSP
+  if (u.protocol !== 'wss:' && !(u.protocol === 'ws:' && local)) { collabSetNotice('Relay nur ueber wss:// (ws:// nur fuer 127.0.0.1 und localhost)'); return false; }
+  if (token && !/^[0-9a-f]{32,128}$/.test(token)) { collabSetNotice('Token ist ein hexadezimaler Wert (64 Zeichen)'); return false; }
+  collabRelayStore(url, token);
+  if (collabRoom.active) collabRelayAttach(collabRoom.roomId);
+  collabRenderPanel();
+  return true;
+}
+
+function uiCollabRelayConnect() { if (uiCollabRelaySave() && !collabRoom.active) collabSetNotice('Relay gespeichert; erst einen Raum erstellen oder beitreten'); }
+
+function uiCollabRelayDisconnect() {
+  collabRelayStore(document.getElementById('collabRelayUrl').value.trim(), '');
+  collabRelayDetach();
+  collabRenderPanel();
+}
+
+// Besitzer: Raum im Relay anlegen (ohne Token) und die drei Anteils-Tokens anzeigen
+function uiCollabRelayCreate() {
+  if (!collabRoom.active) { collabSetNotice('Erst einen Raum erstellen'); return false; }
+  if (!uiCollabRelaySave()) return false;
+  collabRelayAttach(collabRoom.roomId, { token: '' });
+  return true;
+}
+
+function collabRenderRelayTokens(tokens) {
+  const box = document.getElementById('collabRelayTokens');
+  if (!box) return;
+  const row = (label, key) => `<label style="display:block;font-size:9px;color:var(--text-secondary);margin-top:3px">${label}-Token (weitergeben): <input readonly value="${escapeHtml(tokens[key])}" style="width:100%;font-family:monospace;font-size:9px;user-select:all;background:var(--bg-secondary);color:var(--text);border:1px solid var(--border);border-radius:4px;padding:4px"></label>`;
+  box.innerHTML = row('Besitzer', 'owner') + row('Bearbeiter', 'editor') + row('Viewer', 'viewer');
+  box.style.display = 'block';
+}
 function uiCollabSetRole(v) { collabSetRole(this.dataset.collabRole, v); }
 function uiVisualsConnect() {
   visualsConnect(document.getElementById('visualsUrl').value.trim(), document.getElementById('visualsToken').value.trim());
@@ -1575,7 +1614,7 @@ const features = [
     id: 'collab', icon: '🌐', title: 'Live-Raum', tag: 'ACTIVE',
     status: 'active', color: 'blue',
     desc: 'Gemeinsames Bearbeiten von Grid, Tempo und Kommentaren zwischen Tabs desselben Browsers, mit Rollen je Operation.',
-    details: { 'Transport': 'BroadcastChannel', 'Reichweite': 'Tabs dieses Browsers', 'Rollen': 'Owner, Admin, Editor, Viewer', 'Audio/Video': 'nein' }
+    details: { 'Transport': 'BroadcastChannel (lokal), eigenes Relay (Geräte)', 'Reichweite': 'Tabs und Geräte', 'Rollen': 'Owner, Admin, Editor, Viewer', 'Audio/Video': 'nein' }
   },
   {
     id: 'library', icon: '💾', title: 'Pattern-Bibliothek', tag: 'ACTIVE',
@@ -1830,6 +1869,7 @@ const DATA_REGISTRY = {
   transfers: [
     { recipient: 'Eigener KI-Proxy (deploy/ipfs/ai-proxy.cjs, Adresse frei waehlbar); dahinter Anthropic PBC (api.anthropic.com, USA) als Auftragsverarbeiter', data: 'Prompt-Text; beim Remix zusaetzlich das aktuelle Pattern. Der Proxy gibt beides an Anthropic weiter; er protokolliert nur Zeit, Status, Modell und Token-Zahlen, keine Inhalte', trigger: 'Nur bei Klick auf Generate bzw. Remix mit eigener Proxy-Adresse und Anmeldung', legalBasis: 'Art. 6 Abs. 1 lit. b DSGVO / Art. 31 Abs. 1 revDSG (Anfrage der Person); Auftragsverarbeitung Art. 28 DSGVO / Art. 9 revDSG', thirdCountry: 'USA (Art. 44 ff. DSGVO / Art. 16 revDSG beachten)', note: 'Der Anthropic-Schluessel liegt nur auf dem Proxy, nie im Browser. Modell, Denkaufwand und Token-Obergrenze setzt der Proxy; bei Ueberlast kann Anthropic serverseitig ein anderes Claude-Modell verwenden, die Herkunftsangabe nennt dann dieses. Nur https, http nur fuer 127.0.0.1 und localhost.' },
     { recipient: 'Andere Tabs dieses Browsers (BroadcastChannel, gleiche Origin)', data: 'Live-Raum: Anzeigename, Rolle, Grid-Aenderungen, Tempo, Swing, KI-Herkunft des Patterns, Kommentare', trigger: 'Nur nach Erstellen oder Betreten eines Live-Raums', legalBasis: 'keine Uebermittlung an Dritte; die Daten verlassen den Browser nicht', thirdCountry: 'keine' },
+    { recipient: 'Eigenes Collab-Relay (deploy/ipfs/collab-relay.cjs, Adresse frei waehlbar)', data: 'Live-Raum: Anzeigename, Rolle, Grid-Aenderungen, Tempo, Swing, KI-Herkunft des Patterns, Kommentare', trigger: 'Nur nach Klick auf Relay verbinden bzw. Raum im Relay anlegen, mit eigener Adresse und eigenem Raum-Token', legalBasis: 'keine Uebermittlung an Dritte; eigener Server der verantwortlichen Stelle', thirdCountry: 'abhaengig vom Standort des eigenen Servers', note: 'Das Relay speichert nichts dauerhaft: Raeume, Verbindungen und Tokens leben nur im Arbeitsspeicher und verfallen mit RELAY_ROOM_TTL_MIN nach dem letzten Abgang. Das Protokoll enthaelt keine Namen, Tokens oder Inhalte; das Relay prueft Rollen serverseitig gegen die Verbindung (Viewer duerfen keine Grid-Aenderungen senden). Das Token liegt nur in der Sitzung (sessionStorage), die Relay-Adresse im Browser (localStorage). Nur wss, ws nur zu 127.0.0.1 und localhost.' },
     { recipient: 'Google Firebase (eigenes Projekt der Person: Firestore und Firebase Authentication)', data: 'Patterns (Grid, Tempo, Swing, Name, KI-Herkunft), E-Mail-Adresse und Passwort zur Anmeldung, technische Angaben des SDK (Version, Heartbeat)', trigger: 'Nur nach Einwilligung im Cloud-Sync-Dialog und Anmeldung mit eigener Konfiguration; ohne beides laedt die Seite das Firebase-SDK nicht', legalBasis: 'Art. 6 Abs. 1 lit. a DSGVO (Einwilligung) / Art. 6 Abs. 6 und Art. 31 Abs. 1 revDSG; Google als Auftragsverarbeiter des eigenen Projekts (Art. 28 DSGVO / Art. 9 revDSG)', get thirdCountry() { return cloudThirdCountry(); }, note: 'Ablage unter users/{uid}/patterns; die Rules (deploy/firebase/firestore.rules) lassen nur die eigene uid zu. Die Loeschung im Datenschutz-Panel entfernt auf Wunsch alle Cloud-Patterns und das Firebase-Konto. Nur https; http nur zum lokalen Emulator (127.0.0.1, localhost).' },
     { recipient: 'Eigener IPFS-Proxy (Kubo hinter Reverse Proxy mit Authentifizierung, Adresse frei waehlbar)', data: 'Release-Paket: Audiodateien, Cover, Metadaten (Titel, Kuenstlername, ISRC), Pruefsummen', trigger: 'Nur bei Klick auf Veroeffentlichen mit eigener Proxy-Adresse und eigenen Zugangsdaten', legalBasis: 'Art. 6 Abs. 1 lit. b DSGVO / Art. 31 Abs. 1 revDSG (Anfrage der Person)', thirdCountry: 'abhaengig vom Standort des eigenen Knotens', note: 'Inhalte im IPFS-Netz sind oeffentlich abrufbar, solange ein Knoten sie bereithaelt; die lokale Loeschung entfernt sie nicht. Nur https, http nur fuer 127.0.0.1 und localhost.' },
     { recipient: 'Live-Visuals-Bridge (eigener Rechner, Phase 43)', data: 'Beat-Zeiten, Onsets, Pegel und Tempo; keine Personendaten', trigger: 'Nur nach Klick auf Verbinden mit Token der Bridge', legalBasis: 'keine Uebermittlung an Dritte; ws:// nur zu 127.0.0.1 und localhost, entfernt nur wss://', thirdCountry: 'keine' }
@@ -13036,7 +13076,21 @@ function toggleVideoExportVisualizer(analyzer) {
     <div id="collabStatus" style="font-size:9px;color:var(--text-secondary);margin-bottom:4px">Kein Raum</div>
     <div id="collabNotice" style="font-size:9px;color:rgba(255,210,80,1);margin-bottom:4px"></div>
     <div id="presenceList" style="font-size:10px;color:var(--text-secondary);max-height:120px;overflow-y:auto"><div>Nicht verbunden</div></div>
-    <div style="font-size:8px;color:var(--text-secondary);margin-top:6px">Neue Teilnehmer sind Viewer, bis Besitzer oder Admin eine Rolle vergibt. Uebertragung nur zwischen Tabs desselben Browsers; Geraete-uebergreifend folgt in Stufe 2.</div>
+    <div id="collabRelayStatus" role="status" aria-live="polite" style="display:none;font-size:9px;color:rgba(0,229,255,1);margin-top:4px"></div>
+    <!-- Phase 51: Geraete-uebergreifend ueber das eigene Relay; ohne Adresse bleibt es beim lokalen Transport -->
+    <details style="margin-top:8px">
+      <summary style="font-size:9px;color:var(--text-secondary);cursor:pointer">Geräte verbinden (eigenes Relay, Phase 51)</summary>
+      <div style="margin-top:6px;display:grid;grid-template-columns:1fr 1fr;gap:6px">
+        <input id="collabRelayUrl" placeholder="wss://relay.example.org/relay" aria-label="Adresse des eigenen Relays" style="grid-column:1/3;padding:6px;background:var(--bg-input);border:1px solid var(--border);color:var(--text);border-radius:4px;font-size:10px;font-family:monospace">
+        <input id="collabRelayToken" placeholder="Raum-Token (optional, von der Besitzerin)" aria-label="Raum-Token" style="grid-column:1/3;padding:6px;background:var(--bg-input);border:1px solid var(--border);color:var(--text);border-radius:4px;font-size:10px;font-family:monospace">
+        <button data-click="uiCollabRelayConnect" style="padding:6px;border-radius:4px;cursor:pointer;font-size:10px;font-weight:600;background:rgba(0,180,220,0.15);border:1px solid rgba(0,229,255,0.5);color:rgba(0,229,255,1)">Relay verbinden</button>
+        <button data-click="uiCollabRelayDisconnect" style="padding:6px;border-radius:4px;cursor:pointer;font-size:10px;font-weight:600;background:rgba(120,120,140,0.12);border:1px solid var(--border);color:var(--text-secondary)">Relay trennen</button>
+        <button data-click="uiCollabRelayCreate" style="grid-column:1/3;padding:6px;border-radius:4px;cursor:pointer;font-size:10px;font-weight:600;background:rgba(200,100,255,0.15);border:1px solid rgba(200,100,255,0.5);color:#e0b3ff">Raum im Relay anlegen (Besitzer)</button>
+      </div>
+      <div id="collabRelayTokens" style="display:none;margin-top:6px"></div>
+      <div style="font-size:8px;color:var(--text-secondary);margin-top:4px">Das Relay speichert nichts dauerhaft und protokolliert keine Inhalte. Adresse wird im Browser gespeichert; Tokens nur fuer die Sitzung. Die Rolle gegen das Grid prueft das Relay serverseitig (Viewer duerfen nicht schreiben), Kommentare bleiben allen erlaubt.</div>
+    </details>
+    <div style="font-size:8px;color:var(--text-secondary);margin-top:6px">Neue Teilnehmer sind Viewer, bis Besitzer oder Admin eine Rolle vergibt. Uebertragung zwischen Tabs dieses Browsers (BroadcastChannel) und Geraeten ueber das eigene Relay (Phase 51); ohne Relay-Adresse bleibt es lokal.</div>
   </div>
 
   <!-- Comments & Activity -->
@@ -14948,17 +15002,113 @@ function collabDocOps(doc) {
 
 // --- Zustand der Instanz ---
 let collabRoom = {
-  active: false, roomId: null, clientId: null, nonce: null, name: 'Gast', channel: null,
+  active: false, roomId: null, clientId: null, nonce: null, name: 'Gast', transports: [],
   doc: collabCreateDoc(), lamport: 0, synced: false, peers: new Map(), log: [], notice: '', suspended: null,
   tickTimer: null, presenceTimer: null, cursor: null, applying: false
 };
+
+// --- Transporte (Stufe 2) ---
+// collabSend und collabOnMessage kennen keinen Kanal mehr, sondern Objekte mit send(msg), close() und label.
+// BroadcastChannel bleibt der lokale Transport; das eigene Relay (deploy/ipfs/collab-relay.cjs) ist der
+// Transport ueber das Internet. Beide laufen gleichzeitig: Tabs im Browser ueber BroadcastChannel,
+// Geraete ueber das Relay.
+function collabBroadcastTransport(roomId) {
+  const ch = new BroadcastChannel('beat-architekt-collab:' + roomId);
+  ch.onmessage = collabOnMessage;
+  return { label: 'lokal', send: msg => ch.postMessage(msg), close: () => ch.close() };
+}
+
+function collabRelayConfig() {
+  let url = '', token = '';
+  try { url = localStorage.getItem('baCollabRelayUrl') || ''; } catch (e) {}
+  try { token = sessionStorage.getItem('baCollabRelayToken') || ''; } catch (e) {}
+  return { url, token };
+}
+
+function collabRelayStore(url, token) {
+  try { if (url) localStorage.setItem('baCollabRelayUrl', url); else localStorage.removeItem('baCollabRelayUrl'); } catch (e) {}
+  try { if (token) sessionStorage.setItem('baCollabRelayToken', token); else sessionStorage.removeItem('baCollabRelayToken'); } catch (e) {}
+}
+
+// Relay-Verbindung mit Wiederanlauf (Exponential-Backoff) und Ausgangspuffer: Operationen, die waehrend
+// einer Unterbrechung lokal entstehen, werden beim Wiederanlauf nachgeholt; der Zustand kommt per
+// hello/state-Ausgleich von den anderen Mitgliedern. Kein Vorgang geht verloren.
+function collabRelayTransport({ url, token, getToken, roomId, onStatus, onTokens }) {
+  let ws = null, closed = false, attempts = 0, outbox = [], timer = null, ready = false;
+  const sendNow = msg => ws.send(JSON.stringify(msg));
+  function flush() { const q = outbox; outbox = []; for (const m of q) sendNow(m); }
+  function connect() {
+    if (closed) return;
+    // Token bei jedem Anlauf frisch lesen: der Besitzer erhaelt sein Token erst mit der Bestaetigung;
+    // nur so schlaegt der Wiederanlauf mit dem gespeicherten Token statt mit erneutem "create" ein.
+    const tok = getToken ? getToken() : token;
+    onStatus(`Relay verbindet (${attempts ? `${attempts}. Versuch` : 'erstmalig'}) ...`);
+    try { ws = new WebSocket(url); } catch (e) { onStatus('Relay-Adresse ungueltig'); return; }
+    ws.onopen = () => ws.send(JSON.stringify({ t: tok ? 'join' : 'create', room: roomId, ...(tok ? { token: tok } : {}) }));
+    ws.onmessage = ev => {
+      let m; try { m = JSON.parse(ev.data); } catch (e) { return; }
+      if (m.t === 'joined') {
+        attempts = 0; ready = true;
+        if (m.tokens) collabRelayStore(url, m.tokens.owner), onTokens && onTokens(m.tokens);
+        onStatus(`Relay verbunden: Rolle ${m.role === 'owner' ? 'Besitzer' : m.role === 'editor' ? 'Bearbeiter' : 'Viewer'}`);
+        flush();
+        return;
+      }
+      if (m.t === 'error') { onStatus('Relay: ' + m.message); if (m.fatal) { closed = true; try { ws.close(); } catch (e) {} } return; }
+      collabOnMessage({ data: m });
+    };
+    ws.onclose = () => {
+      ready = false; ws = null;
+      if (closed) return;
+      onStatus('Relay getrennt; Vorgaenge werden gepuffert');
+      attempts++;
+      timer = setTimeout(connect, Math.min(1000 * 2 ** Math.min(attempts, 4), 10_000));
+    };
+    ws.onerror = () => {};
+  }
+  connect();
+  return {
+    label: 'relay',
+    ready: () => ready,
+    send(msg) { if (ready) { try { sendNow(msg); return; } catch (e) {} } if (outbox.length < 500) outbox.push(msg); },
+    // Verbindung abrupt trennen (Abnahmetest: Wiederanlauf ohne Vorgangsverlust); der Transport bleibt aktiv
+    _drop() { if (ws) { const s = ws; ws = null; ready = false; try { s.close(); } catch (e) {} } },
+    close() { closed = true; clearTimeout(timer); if (ws) try { ws.close(); } catch (e) {} }
+  };
+}
+
+function collabRelayAttach(roomId, { token = null, onCreate = null } = {}) {
+  const cfg = collabRelayConfig(), useToken = token != null ? token : cfg.token;
+  if (!cfg.url) return null;
+  collabRelayDetach();
+  const t = collabRelayTransport({
+    url: cfg.url, token: useToken, getToken: () => collabRelayConfig().token, roomId,
+    onStatus: text => { collabRoom.relayStatus = text; collabRenderPanel(); },
+    onTokens: tokens => {
+      // Tokens gehoeren zur Sitzung (sessionStorage), nie zum dauerhaften Speicher
+      try { sessionStorage.setItem('baCollabRelayTokens', JSON.stringify(tokens)); } catch (e) {}
+      collabRenderRelayTokens(tokens);
+    }
+  });
+  collabRoom.transports.push(t);
+  return t;
+}
+
+function collabRelayDetach() {
+  for (const t of collabRoom.transports.filter(t => t.label === 'relay')) { try { t.close(); } catch (e) {} }
+  collabRoom.transports = collabRoom.transports.filter(t => t.label !== 'relay');
+  collabRoom.relayStatus = '';
+}
 
 function collabNewId() { return (crypto.randomUUID ? crypto.randomUUID() : Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, '0')).join('')); }
 function collabNewRoomId() { const b = crypto.getRandomValues(new Uint8Array(6)); const h = Array.from(b, x => x.toString(16).padStart(2, '0')).join('').toUpperCase(); return `BA-${h.slice(0, 4)}-${h.slice(4, 8)}-${h.slice(8)}`; }
 function collabMyRole() { return collabRoom.active ? collabRoleOf(collabRoom.doc, collabRoom.clientId) : null; }
 function collabLog(text) { collabRoom.log.push({ t: Date.now(), text }); if (collabRoom.log.length > 50) collabRoom.log.shift(); }
 
-function collabSend(msg) { if (collabRoom.channel) collabRoom.channel.postMessage({ ...msg, room: collabRoom.roomId, from: collabRoom.clientId, nonce: collabRoom.nonce }); }
+function collabSend(msg) {
+  const full = { ...msg, room: collabRoom.roomId, from: collabRoom.clientId, nonce: collabRoom.nonce };
+  for (const t of collabRoom.transports) t.send(full);
+}
 
 function collabLocalOps(entries) {
   const g = collabGrantRef(collabRoom.doc, collabRoom.clientId);
@@ -15158,8 +15308,11 @@ function collabOpenChannel(roomId, resume = false) {
     R.clientId = ids[roomId] || collabNewId();
     try { ids[roomId] = R.clientId; sessionStorage.setItem('baCollabIds', JSON.stringify(ids)); } catch (e) {}
   }
-  R.channel = new BroadcastChannel('beat-architekt-collab:' + roomId);
-  R.channel.onmessage = collabOnMessage;
+  R.transports = [];
+  R.transports.push(collabBroadcastTransport(roomId));
+  // Relay automatisch, wenn eine Adresse hinterlegt ist: mit gespeichertem Token (Besitzer kehrt wieder)
+  // oder ohne (Raum im Relay anlegen, sofern neu)
+  collabRelayAttach(roomId);
   clearInterval(R.tickTimer); clearInterval(R.presenceTimer);
   R.tickTimer = setInterval(collabTick, 60);
   R.presenceTimer = setInterval(collabPresenceTick, 1000);
@@ -15200,8 +15353,8 @@ function collabLeaveRoom(keepAddress = false) {
   if (!R.active) return;
   collabSend({ t: 'bye' });
   clearInterval(R.tickTimer); clearInterval(R.presenceTimer);
-  try { R.channel.close(); } catch (e) {}
-  Object.assign(R, { active: false, channel: null, roomId: null, synced: false, peers: new Map(), notice: '' });
+  for (const t of R.transports) { try { t.close(); } catch (e) {} }
+  Object.assign(R, { active: false, transports: [], roomId: null, synced: false, peers: new Map(), notice: '', relayStatus: '' });
   if (!keepAddress) try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {}
   collabRenderCursors();
   collabRenderPanel();
@@ -15265,6 +15418,8 @@ function collabRenderPanel() {
     `Raum ${R.roomId} · ${R.name} · Rolle ${collabRoleLabel(role)} · ${R.peers.size + 1} im Raum · ${R.synced ? 'synchron' : 'warte auf Zustand'}`;
   const roomEl = document.getElementById('collabRoomCode'); if (roomEl) roomEl.textContent = R.active ? R.roomId : '–';
   const notice = document.getElementById('collabNotice'); if (notice) notice.textContent = R.notice || '';
+  const relayEl = document.getElementById('collabRelayStatus');
+  if (relayEl) { const on = !!(R.relayStatus || collabRelayConfig().url); relayEl.textContent = on ? (R.relayStatus || 'Relay konfiguriert, nicht verbunden') : ''; relayEl.style.display = on ? 'block' : 'none'; }
   const canAdmin = R.active && collabCan(R.doc, R.clientId, 'admin');
   const list = document.getElementById('presenceList');
   if (list) {
