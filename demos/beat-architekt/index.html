@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <!-- Phase 46: Content-Security-Policy. Die sha256-Werte sind die Hashes der beiden Inline-Skripte; nach jeder Skript-Aenderung: node demos/beat-architekt/tools/csp-hash.cjs --write -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' blob: 'sha256-ifbOev6QW3yWmjAo+hsBv7gKskyV2Okg8UU538LSzmo=' 'sha256-JBqRPiRLL8lueU929oCvu1ezqpVjN9r4RSfm+BfqMwA='; worker-src blob:; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob:; media-src 'self' data: blob:; connect-src 'self' https: wss: ws://localhost:* ws://127.0.0.1:* http://localhost:* http://127.0.0.1:*; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' blob: 'sha256-7WclhU2iQcJW6J/4HNyQyabc3hcLg5p3IeTGAlqdj+U=' 'sha256-JBqRPiRLL8lueU929oCvu1ezqpVjN9r4RSfm+BfqMwA='; worker-src blob:; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob:; media-src 'self' data: blob:; connect-src 'self' https: wss: ws://localhost:* ws://127.0.0.1:* http://localhost:* http://127.0.0.1:*; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>DJ Jesse Jay — Beat Architekt | AI v2.0</title>
 <link rel="icon" type="image/png" href="assets/djjj-favicon.png">
@@ -1554,7 +1554,7 @@ function uiCollabRelayCreate() {
 function collabRenderRelayTokens(tokens) {
   const box = document.getElementById('collabRelayTokens');
   if (!box) return;
-  const row = (label, key) => `<label style="display:block;font-size:9px;color:var(--text-secondary);margin-top:3px">${label}-Token (weitergeben): <input readonly value="${escapeHtml(tokens[key])}" style="width:100%;font-family:monospace;font-size:9px;user-select:all;background:var(--bg-secondary);color:var(--text);border:1px solid var(--border);border-radius:4px;padding:4px"></label>`;
+  const row = (label, key) => `<label style="display:block;font-size:9px;color:var(--text-secondary);margin-top:3px">${escapeHtml(label)}-Token (weitergeben): <input readonly value="${escapeHtml(tokens[key])}" style="width:100%;font-family:monospace;font-size:9px;user-select:all;background:var(--bg-secondary);color:var(--text);border:1px solid var(--border);border-radius:4px;padding:4px"></label>`;
   box.innerHTML = row('Besitzer', 'owner') + row('Bearbeiter', 'editor') + row('Viewer', 'viewer');
   box.style.display = 'block';
 }
@@ -1838,6 +1838,7 @@ const DATA_REGISTRY = {
   localStorage: [
     { key: 'beatArchitekt.aiMixBalanceProfile', purpose: 'Zielprofil der KI-Mix-Frequenzbalance', category: 'Einstellung', secret: false },
     { key: 'aiProxyUrl', purpose: 'Adresse des eigenen KI-Proxys fuer KI-Pattern und KI-Remix (Phase 49)', category: 'Konfiguration', secret: false },
+    { key: 'baCollabRelayUrl', purpose: 'Adresse des eigenen Collab-Relays fuer Live-Raeume ueber Geraete hinweg (Phase 51)', category: 'Konfiguration', secret: false },
     { key: 'firebaseApiKey', purpose: 'API-Schluessel des eigenen Firebase-Projekts (Cloud Sync)', category: 'Zugangsdaten', secret: true },
     { key: 'firebaseProjectId', purpose: 'Firebase-Projekt fuer Cloud Sync', category: 'Konfiguration', secret: false },
     { key: 'firebaseAuthDomain', purpose: 'Firebase-Auth-Domain fuer Cloud Sync', category: 'Konfiguration', secret: false },
@@ -1851,6 +1852,8 @@ const DATA_REGISTRY = {
   ],
   sessionStorage: [
     { key: 'baCollabIds', purpose: 'Technische Client-ID je Live-Raum (zufaellig, kein Name); gilt nur fuer diesen Tab und endet mit ihm', category: 'Technisch', secret: false },
+    { key: 'baCollabRelayToken', purpose: 'Raum-Token am eigenen Collab-Relay (Rolle der Verbindung); gilt nur fuer diesen Tab und endet mit ihm (Phase 51)', category: 'Zugangsdaten', secret: true },
+    { key: 'baCollabRelayTokens', purpose: 'Die drei Raum-Tokens des eigenen Raums am Collab-Relay, zum Weitergeben an die Geraete; gilt nur fuer diesen Tab und endet mit ihm (Phase 51)', category: 'Zugangsdaten', secret: true },
     { key: 'aiProxyAuth', purpose: 'Anmeldung am eigenen KI-Proxy (Benutzer und Passwort als Basic-Auth); gilt nur fuer diesen Tab und endet mit ihm', category: 'Zugangsdaten', secret: true },
     // Phase 48: vom Firebase-SDK geschrieben (Schluessel firebase:authUser:<API-Schluessel>:beat-architekt), Persistenz SESSION
     { key: 'firebase:authUser:', prefix: true, purpose: 'Anmeldung am eigenen Firebase-Projekt (E-Mail, uid, ID- und Refresh-Token), vom Firebase-SDK geschrieben; gilt nur fuer diesen Tab und endet mit ihm', category: 'Zugangsdaten', secret: true }
