@@ -124,6 +124,18 @@ Datenschutz: Der Proxy ist Empfaenger der Prompts; Anthropic PBC (USA) verarbeit
 
 Testen ohne echten Schluessel: `docker-compose.test.yml` ersetzt die Gegenstelle durch eine Attrappe (`test/mock-anthropic.cjs`, nur mit `AI_UPSTREAM_TEST=1`); so prueft die CI den Stack.
 
+## Collab-Relay (Phase 51)
+
+Live-Raeume ueber Geraete hinweg. Der Dienst ist im Profil `collab`:
+
+```
+docker compose --profile collab up -d collab-relay
+```
+
+Keine Geheimnisse nötig: Tokens vergibt das Relay selbst. Im Beat Architekt im Live-Raum "Geräte verbinden" aufklappen, Adresse `wss://<eigene-domain>:8445/relay` eintragen und "Raum im Relay anlegen (Besitzer)" klicken; die drei Tokens (Besitzer, Bearbeiter, Viewer) an die Geräte verteilen. Gäste tragen Token und Raumcode ein und klicken "Relay verbinden" vor dem Beitritt.
+
+Das Relay speichert nichts dauerhaft (Raeume verfallen 15 Minuten nach dem letzten Abgang), protokolliert keine Inhalte, begrenzt Nachrichtengroesse (64 KiB), Rate (30/s) und Mitgliederzahl (8 je Raum) und weist Grid-Aenderungen von Viewer-Verbindungen serverseitig ab. Ohne TLS lauscht es nur auf 127.0.0.1 (hinter eigenem TLS-Terminator `ALLOW_PLAIN_HTTP=1`).
+
 ## Optional: Verbindung ins IPFS-Netz
 
 Standard ist ein privater Knoten: Pakete sind nur ueber das eigene Gateway abrufbar. Sollen sie auch ueber das oeffentliche IPFS-Netz auffindbar sein, `IPFS_SWARM=on` in `.env` setzen, in `docker-compose.yml` den Dienst `ipfs` zusaetzlich ins Netz `edge` nehmen und `4001:4001/tcp` sowie `4001:4001/udp` veroeffentlichen. Dann sind die CIDs (nicht die Zugangsdaten) im Netz sichtbar; vertrauliche Pakete daher nicht so betreiben.

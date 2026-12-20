@@ -3,9 +3,11 @@
 #   ipfs            Kubo; RPC-API 5001 und Gateway 8080 nur im internen Netz, KEINE veroeffentlichten Ports
 #   delivery-proxy  einziger Zugang von aussen: TLS, Basic-Auth fuer das Veroeffentlichen, optional Token fuer das Lesen
 #   ai-proxy        (Phase 49, Profil "ki") KI-Proxy vor der Anthropic-API: der Schluessel bleibt auf dem Server
+#   collab-relay    (Phase 51, Profil "collab") WebSocket-Relay fuer Live-Raeume ueber Geraete hinweg: nichts gespeichert
 #
 # Start: siehe README.md (Geheimnisse und Zertifikat anlegen, dann "docker compose up -d";
-# mit KI-Proxy "docker compose --profile ki up -d" oder COMPOSE_PROFILES=ki in .env).
+# mit KI-Proxy "docker compose --profile ki up -d" oder COMPOSE_PROFILES=ki in .env;
+# mit Live-Raeumen zusaetzlich "--profile collab" oder COMPOSE_PROFILES=ki,collab).
 name: beat-architekt-ipfs
 
 services:
@@ -117,6 +119,37 @@ services:
       - edge
     healthcheck:
       test: ["CMD", "node", "ai-proxy.cjs", "--healthcheck"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+
+  collab-relay:
+    image: node:22-alpine
+    profiles: [collab]
+    restart: unless-stopped
+    user: node
+    read_only: true
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    working_dir: /app
+    command: ["node", "collab-relay.cjs"]
+    environment:
+      RELAY_HOST: 0.0.0.0
+      RELAY_PORT: "8445"
+      TLS_CERT_FILE: /certs/fullchain.pem
+      TLS_KEY_FILE: /certs/privkey.pem
+    volumes:
+      - ./collab-relay.cjs:/app/collab-relay.cjs:ro
+      - ./certs:/certs:ro
+    ports:
+      # Eigener Port fuer das Collab-Relay, z. B. RELAY_PUBLISH=8445 oder 203.0.113.10:8445
+      - "${RELAY_PUBLISH:-8445}:8445"
+    networks:
+      # Nur "edge": das Relay braucht keinen Weg zum Kubo-Knoten und speichert nichts
+      - edge
+    healthcheck:
+      test: ["CMD", "node", "collab-relay.cjs", "--healthcheck"]
       interval: 15s
       timeout: 5s
       retries: 3
