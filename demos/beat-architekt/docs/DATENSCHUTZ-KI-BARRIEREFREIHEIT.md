@@ -176,16 +176,17 @@ Pruefung: axe-core 4.14.1 (alle Regeln inkl. Best Practices) auf der Startansich
 Zwei voneinander unabhaengige Schichten. Jede wird im Test fuer sich geprueft.
 
 1. Escaping. Jede Ausgabe von Nutzer-, Datei-, Import-, Netz- oder KI-Daten in HTML laeuft ueber `escapeHtml()`, Argumente in Attributen ueber `attrJson()`. Ein statischer Test (`tests/security-scan.js`, acorn-AST) prueft jede `${}`-Interpolation in HTML-Vorlagen; eine neue unmaskierte Stelle laesst den Test fehlschlagen. Dazu setzt Spec 19 in einem Kontext ohne CSP XSS-Nutzlasten in die Eingangspfade ein: Remix-Preset-Import und gespeicherter Bestand (vorher Stored XSS), Sample-Dateiname, Pattern-Name, KI-Antwort, Live-Raum (Name und Kommentar aus einem zweiten Tab), Analytics-CSV, Release-Planung. Rekordbox-XML prueft Spec 13.
-2. Content Security Policy als Meta-Tag am Anfang von `<head>`:
+2. Content Security Policy, als Meta-Tag eingefuegt von einem ersten Lade-Skript (`<script data-csp-loader>`) am Anfang von `<head>`:
 
 ```
-default-src 'none'; script-src 'self' blob: 'sha256-…' 'sha256-…'; worker-src blob:;
+default-src 'none'; script-src 'self' blob: 'wasm-unsafe-eval' 'sha256-…' 'sha256-…'; worker-src blob:;
 style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob:; media-src 'self' data: blob:;
 connect-src 'self' https: wss: ws://localhost:* ws://127.0.0.1:* http://localhost:* http://127.0.0.1:*;
 manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'
 ```
 
-- Skripte: nur die beiden Inline-Skripte ueber ihren SHA-256, Dateien der eigenen Origin (lamejs) und `blob:` fuer die AudioWorklets. Kein `'unsafe-inline'`, kein `'unsafe-eval'`. Inline-Handler (`onclick` usw.) sind damit gesperrt; alle 276 wurden durch `data-<ereignis>`-Attribute und einen delegierten Listener ersetzt (`uiDispatch()`). Er ruft nur Funktionen auf `window` auf, Argumente sind JSON mit Platzhaltern (`$value`, `$checked`, `$event` …), Bubbling und `stopPropagation()` verhalten sich wie bei Inline-Handlern.
+- Skripte: nur die beiden Inline-Skripte ueber ihren SHA-256 (das Lade-Skript ausgenommen), Dateien der eigenen Origin (lamejs) und `blob:` fuer die AudioWorklets. Kein `'unsafe-inline'`, kein `'unsafe-eval'`. Inline-Handler (`onclick` usw.) sind damit gesperrt; alle 276 wurden durch `data-<ereignis>`-Attribute und einen delegierten Listener ersetzt (`uiDispatch()`). Er ruft nur Funktionen auf `window` auf, Argumente sind JSON mit Platzhaltern (`$value`, `$checked`, `$event` …), Bubbling und `stopPropagation()` verhalten sich wie bei Inline-Handlern.
+- Warum per Skript: der HTML-Validator der Spezifikations-Pipeline (vnu bis mindestens 23.4.11) kennt `'wasm-unsafe-eval'` nicht und bricht den Build ab, wenn der Wert in einem statischen Meta-Tag steht. Das Lade-Skript ist das erste Element nach `<meta charset>`; was danach geladen oder ausgefuehrt wird, steht unter der Policy. Es hat selbst keinen Hash, weil es vor der Policy laeuft; ein statischer Meta-Tag daneben ist per Test ausgeschlossen. `'wasm-unsafe-eval'` (Phase 52) erlaubt nur das Kompilieren von WebAssembly fuer die ONNX Runtime, kein `eval` von JavaScript.
 - Hash-Pflege: nach jeder Aenderung an einem Inline-Skript `node demos/beat-architekt/tools/csp-hash.cjs --write`. Die CI prueft mit `--check` vor den Tests; ein veralteter Hash wuerde die Seite im Browser stilllegen.
 - `connect-src`: https und wss frei, weil die Ziele frei konfigurierbar sind (Anthropic, eigener IPFS-Proxy, entfernte Bridge). Klartext (http, ws) nur zu diesem Rechner. Die App prueft dieselbe Regel vor dem Verbinden und meldet sie verstaendlich.
 - `style-src 'unsafe-inline'` bleibt: die Oberflaeche nutzt rund 1 200 style-Attribute. Styles fuehren keinen Code aus.
