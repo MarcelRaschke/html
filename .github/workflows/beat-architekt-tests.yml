@@ -236,7 +236,8 @@ jobs:
   ipfs-deploy:
     name: IPFS-Knoten (Docker Compose, Portscan)
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    # Phase 51: der Schritt Collab-Relay kommt dazu (Stack, Roundtrip, Log-Scan)
+    timeout-minutes: 20
     defaults:
       run:
         working-directory: demos/beat-architekt/deploy/ipfs
@@ -360,20 +361,15 @@ jobs:
           url=https://localhost:8445
           tls=(--cacert certs/fullchain.pem)
           code() { curl -s -o /dev/null -w '%{http_code}' "${tls[@]}" "$@"; }
-          # Lebenszeichen, anderer Pfad 404, Upgrade nur an /relay
+          # Lebenszeichen, anderer Pfad 404, Upgrade nur an /relay (400 ohne Upgrade-Header);
+          # der 101-Handshake selbst wird vom Node-Roundtrip unten bewiesen — curl wartet nach einem
+          # 101 auf den Stream und wuerde ohne Ende haengen, darum kein curl mit Upgrade-Headern
           test "$(code $url/healthz)" = 200
           test "$(code $url/relay)" = 400
           test "$(code $url/anderes)" = 404
-          # WebSocket-Aufnahme: 101 mit dem richtigen Accept-Hash (RFC 6455)
-          curl -fsS -i "${tls[@]}" -H 'Upgrade: websocket' -H 'Connection: Upgrade' \
-            -H 'Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==' -H 'Sec-WebSocket-Version: 13' $url/relay \
-            | head -n 1 | grep -q '101'
-          # Funktionsprobe in Node: Raum anlegen, Editor-Op verteilt, Viewer serverseitig abgewiesen
+          # Funktionsprobe in Node: 101-Handshake, Raum anlegen, Editor-Op verteilt
           node - <<'JS'
-          const https = require('https');
-          const fs = require('fs');
           process.env.NODE_TLS_REJECT_UNAUTHORIZED = '0'; // Testzertifikat auf localhost
-          const cert = fs.readFileSync('certs/fullchain.pem');
           const ws = new WebSocket('wss://localhost:8445/relay');
           const fail = m => { console.error(m); process.exit(1); };
           ws.onopen = () => ws.send(JSON.stringify({ t: 'join', room: 'BA-CI-ROOM-01' }));

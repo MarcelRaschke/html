@@ -5,7 +5,7 @@
 // Der Relay-Kern laeuft wie der KI-Proxy (Spec 22) im Testprozess. Der Browser-Teil fuehrt zwei Seiten:
 // Seite 2 bekommst einen abgeklemmten BroadcastChannel und simulant damit ein echtes zweites Geraet,
 // das ausschliesslich ueber das Relay erreicht wird.
-const { test, expect } = require('../helpers');
+const { test, expect, openTool } = require('../helpers');
 const { startRelay, validateConfig } = require('../../deploy/ipfs/collab-relay.cjs');
 
 let relay, lines;
@@ -175,8 +175,10 @@ test.describe('Collab-Relay (Phase 51): zwei Geraete konvergieren', () => {
   test.afterAll(async () => { if (shared) await shared.close(); });
   const relayUrl = () => `ws://127.0.0.1:${shared.port}/relay`;
 
-  // Besitzer: Raum lokal anlegen, Relay-Adresse hinterlegen, Raum im Relay anlegen, Tokens aus der Sitzung lesen
+  // Besitzer: Kollaborations-Panel oeffnen (Werkzeug-Dock), Raum lokal anlegen, Relay-Adresse hinterlegen,
+  // Raum im Relay anlegen, Tokens aus der Sitzung lesen
   async function openRoom(page1, page2) {
+    await openTool(page1, '#phase33CollaborationToggleBtn');
     await page1.locator('#collabName').fill('Besitzer');
     await page1.locator('#collabCreateBtn').click();
     await page1.locator('summary:has-text("Geräte verbinden")').click();
@@ -188,6 +190,7 @@ test.describe('Collab-Relay (Phase 51): zwei Geraete konvergieren', () => {
     expect(tokens.owner).toMatch(/^[0-9a-f]{48}$/);
 
     // Geraet 2: Relay-Adresse und Editor-Token, dann Raum beitreten; nur das Relay verbindet die beiden
+    await openTool(page2, '#phase33CollaborationToggleBtn');
     await page2.locator('#collabName').fill('Editor');
     await page2.locator('summary:has-text("Geräte verbinden")').click();
     await page2.locator('#collabRelayUrl').fill(relayUrl());
