@@ -67,6 +67,12 @@ test.describe('Collab-Relay (Phase 51): Protokoll', () => {
     expect(thiefRes.fatal).toBe(true);
     expect(thiefRes.message).toMatch(/Token beitreten/);
 
+    // Der 'create'-Alias des Clients legt genauso an (Besitzer ohne Token)
+    const creator = makeWs(url());
+    creator.sendJson({ t: 'create', room: 'BA-CREATE-ALIAS' });
+    expect((await creator.next()).role).toBe('owner');
+    creator.close();
+
     // Editor: Operationen werden an den Besitzer verteilt, mit Verbindungsnummer des Relays
     const ed = makeWs(url());
     ed.sendJson({ t: 'join', room: ROOM, token: joined.tokens.editor });
