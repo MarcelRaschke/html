@@ -246,8 +246,8 @@ test.describe('Collab-Relay (Phase 51): zwei Geraete konvergieren', () => {
     await grantEditor(page);
     await page.evaluate(() => collabRoom.transports.find(t => t.label === 'relay')._drop());
     await expect.poll(() => page.evaluate(() => collabRoom.relayStatus), { timeout: 15_000 }).toContain('verbunden');
-    await page.evaluate(() => { grid.hat[2].active = true; });
-    await expect.poll(() => page2.evaluate(() => grid.hat[2].active), { timeout: 10_000 }).toBe(true);
+    await page.evaluate(() => { grid.hihat[2].active = true; });
+    await expect.poll(() => page2.evaluate(() => grid.hihat[2].active), { timeout: 10_000 }).toBe(true);
     await page2.close();
   });
 });
