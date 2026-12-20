@@ -1,0 +1,9 @@
+{
+  "name": "beat-architekt-stems",
+  "private": true,
+  "description": "Stem-Trennung (Phase 52): Quelle der mitgelieferten onnxruntime-web-Dateien",
+  "type": "commonjs",
+  "devDependencies": {
+    "onnxruntime-web": "1.31.1"
+  }
+}

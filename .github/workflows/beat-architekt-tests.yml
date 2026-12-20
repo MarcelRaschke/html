@@ -3,6 +3,7 @@ name: Beat Architekt Tests
 # Phase 36: Browser-Abnahmetests der Beat-Architekt-Demo (Playwright + Chromium, ffmpeg fuer die Format-Pruefung, xmllint fuer DDEX ERN 4.3,
 # Kubo fuer die IPFS-Auslieferung). Phase 44: zusaetzlich der IPFS-Knoten aus deploy/ipfs mit Docker Compose und Portscan.
 # Phase 48: Cloud Sync gegen den Firebase Local Emulator.
+# Phase 52: Stem-Trennung mit echtem Modell (Release-Asset, SHA-256 geprueft) und ONNX Runtime Web.
 # Laeuft nur, wenn sich die Demo, ihre Tests oder dieser Workflow aendern.
 on:
   pull_request:
@@ -29,7 +30,7 @@ jobs:
   test:
     name: Beat Architekt (Chromium)
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 30
     defaults:
       run:
         working-directory: demos/beat-architekt/tests
@@ -40,7 +41,9 @@ jobs:
         with:
           node-version: '22'
           cache: npm
-          cache-dependency-path: demos/beat-architekt/tests/package-lock.json
+          cache-dependency-path: |
+            demos/beat-architekt/tests/package-lock.json
+            demos/beat-architekt/deploy/stems/package-lock.json
 
       # Phase 50: mkvtoolnix (mkvinfo) fuer die Pruefung der Matroska-Tags im Video-Export
       - name: ffmpeg, xmllint und mkvtoolnix installieren
@@ -59,6 +62,27 @@ jobs:
 
       - name: Chromium installieren
         run: npx playwright install --with-deps chromium
+
+      # Phase 52: ONNX Runtime Web aus npm (exakte Version, Lockfile), Modell aus dem Release-Asset. Der Cache spart nur den Download;
+      # stem-assets.cjs prueft die SHA-256 des Modells und die SRI der Runtime gegen die Werte in index.html und bricht bei Abweichung ab.
+      - name: Stem-Runtime installieren
+        working-directory: demos/beat-architekt/deploy/stems
+        run: npm ci
+
+      - name: Schluessel fuer den Stem-Modell-Cache
+        id: stemkey
+        run: echo "sha=$(node ../tools/stem-assets.cjs --print-model-sha)" >> "$GITHUB_OUTPUT"
+
+      - name: Stem-Modell-Cache
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: demos/beat-architekt/assets/models
+          key: stem-modell-${{ steps.stemkey.outputs.sha }}
+
+      - name: Stem-Dateien holen und pruefen
+        run: |
+          node ../tools/stem-assets.cjs --fetch
+          node ../tools/stem-assets.cjs --check --require-model
 
       # Kubo fuer 15-ipfs-delivery; der Test laedt und prueft (SHA-512) selbst, der Cache spart nur den Download
       - name: Kubo-Cache

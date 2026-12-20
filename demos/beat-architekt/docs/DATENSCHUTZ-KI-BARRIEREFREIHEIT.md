@@ -92,6 +92,7 @@ Art. 50 gilt seit dem 2. August 2026. Abs. 2 verlangt fuer Systeme, die syntheti
 | `remix` | Beat Architekt KI-Remix | `llm-remix-v1` | `claude-opus-4-1`, Anthropic | Prompt und Pattern |
 | `mix` | Beat Architekt KI-Mix-Analyse | `rule-based-spectral-v1` | lokal | keine |
 | `setlist` | Beat Architekt KI-Setlist-Kurator | `heuristic-camelot-v1` | lokal | keine |
+| `stems` | Beat Architekt Stem-Trennung | `htdemucs-onnx-v1` | `htdemucs` (Meta, MIT), lokal im Browser | keine |
 
 Einheitlicher Hinweis (`AI_NOTICE`): "KI-generierter Inhalt — Transparenz gemäss EU AI Act Art. 50". In MIDI-Dateien die ASCII-Variante `AI_NOTICE_ASCII`.
 
@@ -133,7 +134,13 @@ Die Aufnahme-Anzeige meldet "enthaelt KI-generierte Inhalte", die Export-Queue "
 
 Grenzen: Metadaten lassen sich beim Umkodieren entfernen. Ein Audio-Wasserzeichen ist bewertet und gemessen, aber bewusst nicht umgesetzt (siehe 2.6 und [WASSERZEICHEN-BEWERTUNG.md](WASSERZEICHEN-BEWERTUNG.md)).
 
-Stem-Exporte (ab Phase 52) laufen ueber denselben WAV-Encoder und tragen damit INFO, `aipv` und iXML, sobald ihr Take KI-Inhalt enthaelt.
+Stem-Exporte (ab Phase 52) laufen ueber denselben WAV-Encoder. Sie tragen die Kennzeichnung immer, nicht nur bei KI-Inhalt im Take (2.7).
+
+### 2.7 Stem-Trennung (Phase 52)
+
+Die Trennung ist eine KI-Verarbeitung eigener Audiodateien (Modell HTDemucs, MIT-Lizenz) und keine Erzeugung neuer Inhalte; die Stems sind trotzdem KI-verarbeitet und tragen deshalb dieselbe Kennzeichnung. Jeder Export (WAV 24 Bit einzeln oder als ZIP) enthaelt INFO/ICMT mit dem Hinweis, den RIFF-Chunk `aipv` (System `stems`, Methode `htdemucs-onnx-v1`, Modell `htdemucs (Meta, Checkpoint 955717e8)`, Geltungsbereich `Stem-Trennung`) und iXML mit `AI_GENERATED=true`. Release-Metadaten (Kuenstler, ISRC) werden nicht eingetragen, weil die Quelldatei nicht zum aktuellen Release gehoert. Der Test liest die Chunks aus der heruntergeladenen Datei zurueck.
+
+Datenschutz: Die Datei verlaesst das Geraet nicht. Audio, Zwischenergebnisse und Stems liegen nur im Arbeitsspeicher des Tabs; es gibt keinen Speicher- und keinen Uebermittlungseintrag im Datenregister (`notStored` nennt das). Modell und ONNX Runtime kommen erst nach Klick auf Trennen aus der eigenen Origin und werden gegen SHA-256 bzw. SRI geprueft. Herkunft, Lizenz, Messwerte und Export: `deploy/stems/README.md`.
 
 ### 2.5 Video-Export (Phase 50)
 

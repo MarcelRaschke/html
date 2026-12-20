@@ -62,8 +62,10 @@ test.describe('Sicherheitsbasis (Phase 46): statische Pruefungen', () => {
     const dir = Object.fromEntries(r.meta.policy.split(';').map(s => s.trim()).filter(Boolean)
       .map(s => { const [k, ...v] = s.split(/\s+/); return [k, v]; }));
     expect(dir['default-src']).toEqual(["'none'"]);
-    // Ausser den Hashes genau 'self' und blob:; damit faellt auch eine neue Hostquelle ohne Schema auf
-    expect(dir['script-src'].filter(t => !t.startsWith("'sha256-"))).toEqual(["'self'", 'blob:']);
+    // Ausser den Hashes genau 'self', blob: und 'wasm-unsafe-eval'; damit faellt auch eine neue Hostquelle ohne Schema auf.
+    // 'wasm-unsafe-eval' (Phase 52) erlaubt nur die Kompilierung von WebAssembly fuer die ONNX Runtime, kein eval von JavaScript.
+    expect(dir['script-src'].filter(t => !t.startsWith("'sha256-"))).toEqual(["'self'", 'blob:', "'wasm-unsafe-eval'"]);
+    expect(dir['script-src']).not.toContain("'unsafe-eval'");
     // keine Direktive, die script-src fuer Elemente oder Attribute uebersteuert (Review #328)
     expect(dir['script-src-elem']).toBeUndefined();
     expect(dir['script-src-attr']).toBeUndefined();
