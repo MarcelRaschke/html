@@ -22,6 +22,7 @@
 // Protokoll (JSON-Textframes, jeweils Client -> Relay):
 //   { t:'join',   room, token? }          Raum betreten; ohne Token wird der Raum neu angelegt
 //                                         (Besitzer), sofern er nicht schon existiert
+//   { t:'create', room }                  Alias des Clients dafuer (Anlegen durch den Besitzer)
 //   { t:'ops',    ops:[...] }             Grid-/Metadaten-Aenderungen (nur Editor/Besitzer-Verbindung)
 //   { t:'state',  to, ops:[...] }         Raumzustand an einen Beitretenden (nur Editor/Besitzer-Verbindung)
 //   { t:'hello'|'presence'|'clash'|'bye', ... }  Anwesenheit und Tab-Erkennung (jede Rolle)
@@ -235,7 +236,8 @@ function createRelay(cfg) {
     if (!m || typeof m !== 'object' || Array.isArray(m) || typeof m.t !== 'string') return error(conn, 'Nachricht ohne t');
     if (Object.keys(m).length > 16) return error(conn, 'zu viele Felder');
     if (!conn.room) {
-      if (m.t !== 'join') return error(conn, 'erst join senden', true);
+      // 'create' ist der Alias des Clients beim Anlegen (join ohne Token, nur fuer neue Raeume)
+      if (m.t !== 'join' && m.t !== 'create') return error(conn, 'erst join senden', true);
       return handleJoin(conn, m);
     }
     if (m.t === 'join') return error(conn, 'bereits im Raum', true);

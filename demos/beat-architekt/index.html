@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <!-- Phase 46: Content-Security-Policy. Die sha256-Werte sind die Hashes der beiden Inline-Skripte; nach jeder Skript-Aenderung: node demos/beat-architekt/tools/csp-hash.cjs --write -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' blob: 'sha256-7WclhU2iQcJW6J/4HNyQyabc3hcLg5p3IeTGAlqdj+U=' 'sha256-JBqRPiRLL8lueU929oCvu1ezqpVjN9r4RSfm+BfqMwA='; worker-src blob:; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob:; media-src 'self' data: blob:; connect-src 'self' https: wss: ws://localhost:* ws://127.0.0.1:* http://localhost:* http://127.0.0.1:*; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' blob: 'sha256-CyyxwBxg0Ii7lH2BxaHy2vxwCs5/up3gfzEN2OgqZTM=' 'sha256-JBqRPiRLL8lueU929oCvu1ezqpVjN9r4RSfm+BfqMwA='; worker-src blob:; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob:; media-src 'self' data: blob:; connect-src 'self' https: wss: ws://localhost:* ws://127.0.0.1:* http://localhost:* http://127.0.0.1:*; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>DJ Jesse Jay — Beat Architekt | AI v2.0</title>
 <link rel="icon" type="image/png" href="assets/djjj-favicon.png">
@@ -1521,7 +1521,7 @@ function uiCollabJoin() {
 function uiCollabComment() { const input = document.getElementById('commentInput'); if (collabAddComment(input.value) !== null) input.value = ''; } // Entwurf bleibt bei Ablehnung (Copilot, #331)
 
 // Phase 51: Transport ueber das eigene Relay (Geraete uebers Internet)
-function uiCollabRelaySave() {
+function uiCollabRelaySave(attachNow = true) {
   const url = String(document.getElementById('collabRelayUrl').value || '').trim();
   const token = String(document.getElementById('collabRelayToken').value || '').trim();
   let u;
@@ -1530,7 +1530,7 @@ function uiCollabRelaySave() {
   if (u.protocol !== 'wss:' && !(u.protocol === 'ws:' && local)) { collabSetNotice('Relay nur ueber wss:// (ws:// nur fuer 127.0.0.1 und localhost)'); return false; }
   if (token && !/^[0-9a-f]{32,128}$/.test(token)) { collabSetNotice('Token ist ein hexadezimaler Wert (64 Zeichen)'); return false; }
   collabRelayStore(url, token);
-  if (collabRoom.active) collabRelayAttach(collabRoom.roomId);
+  if (attachNow && collabRoom.active) collabRelayAttach(collabRoom.roomId);
   collabRenderPanel();
   return true;
 }
@@ -1543,10 +1543,11 @@ function uiCollabRelayDisconnect() {
   collabRenderPanel();
 }
 
-// Besitzer: Raum im Relay anlegen (ohne Token) und die drei Anteils-Tokens anzeigen
+// Besitzer: Raum im Relay anlegen (ohne Token) und die drei Anteils-Tokens anzeigen; ohne attachNow
+// in uiCollabRelaySave, damit genau EINE Verbindung mit 'create' aufmacht (kein Anlegen-Rennen)
 function uiCollabRelayCreate() {
   if (!collabRoom.active) { collabSetNotice('Erst einen Raum erstellen'); return false; }
-  if (!uiCollabRelaySave()) return false;
+  if (!uiCollabRelaySave(false)) return false;
   collabRelayAttach(collabRoom.roomId, { token: '' });
   return true;
 }
