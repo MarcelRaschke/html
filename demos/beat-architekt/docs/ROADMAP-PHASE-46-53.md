@@ -234,7 +234,14 @@ Abnahme:
 - Nach einer Verbindungsunterbrechung geht keine Operation verloren.
 - Ein CI-Job laeuft mit dem echten Stack.
 
-Stand: offen.
+Stand: umgesetzt (2026-12-20), Abnahme `tests/specs/25-collab-relay.spec.js` (Relay im Testprozess wie der KI-Proxy) und der CI-Schritt "Collab-Relay pruefen" gegen den echten Stack (Portscan um 8445 erweitert, WebSocket-Handshake, Roundtrip). Festlegungen und Abweichungen, nach Abstimmung:
+
+- Rollen prueft das Relay gegen das Token der Verbindung (owner/editor/viewer), nicht gegen das Dokument: Grid- und Metadaten-Operationen (`s:`, `m:`) nur fuer Editor und Besitzer, Rollenvergaben (`member:`, `room:owner`) nur fuer den Besitzer, Kommentare (`c:`) fuer jede Rolle wie in `COLLAB_ROLES`. Die Dokumentrollen bleiben unveraendert; ein Editor-Token verleiht im Dokument weiter nur die Viewer-Rolle, bis der Besitzer die Rolle vergibt — Verteidigung in zwei Ebenen.
+- Drei Tokens je Raum (Besitzer, Bearbeiter, Viewer), vergibt das Relay beim Anlegen an den Besitzer; ein zweites Anlegen ohne Token wird abgewiesen (kein Raumraub). Tokens leben nur im Arbeitsspeicher des Relays und in der Sitzung des Browsers (sessionStorage).
+- BroadcastChannel bleibt neben dem Relay aktiv; `collabSend` und `collabOnMessage` sind gegen eine Transport-Schnittstelle (send/close) entkoppelt, beide Wege laufen gleichzeitig. `collabMerge` ist idempotent, doppelte Zustellung (lokal und Relay) ist harmlos.
+- Unterbrechung: der Transport puffert ausgehende Operationen (bis 500) und waehlt mit Backoff neu; beim Beitritt liest er das Token neu aus der Sitzung, sodass der Besitzer mit seinem Token wiederkommt. Der Zustandsausgleich laeuft wie bisher ueber hello/state.
+- Keine dauerhafte Speicherung: Raeume verfallen `RELAY_ROOM_TTL_MIN` (15) Minuten nach dem letzten Abgang; das Protokoll enthaelt keine Namen, Tokens oder Inhalte (Spec prueft das).
+- Begrenzungen: Frame 64 KiB (1009), 30 Nachrichten je Sekunde (1008), 8 Mitglieder je Raum, 50 Raeume, Binary-Frames und unmaskierte Frames werden abgelehnt; WebSocket-Server ist handgeschrieben (RFC 6455), weil der Dienst ohne npm-Pakete auskommt.
 
 ### Phase 52: Echte Stem-Trennung
 
