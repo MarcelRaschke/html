@@ -31,6 +31,26 @@ jobs:
         name: html-output
         path: output/
         retention-days: 14
+    - name: Publish to Pages repo
+      if: ${{ github.repository != 'whatwg/html' && github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.PAGES_REPO != '' }}
+      env:
+        PAGES_REPO: ${{ vars.PAGES_REPO }}
+        PAGES_DEPLOY_KEY: ${{ secrets.PAGES_DEPLOY_KEY }}
+      run: |
+        eval "$(ssh-agent -s)"
+        echo "$PAGES_DEPLOY_KEY" | ssh-add -
+        mkdir -p ~/.ssh/ && ssh-keyscan github.com >> ~/.ssh/known_hosts
+
+        # Single orphan commit, force-pushed, so the Pages repo does not accumulate ~20 MB per build.
+        cd "$GITHUB_WORKSPACE/output"
+        touch .nojekyll
+        git init -q -b gh-pages
+        git config user.name "github-actions[bot]"
+        git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+        git add -A
+        git commit -q -m "Deploy $GITHUB_REPOSITORY@$GITHUB_SHA"
+        git remote add origin "git@github.com:${PAGES_REPO}.git"
+        git push --force origin gh-pages
     - name: Deploy
       if: ${{ github.repository == 'whatwg/html' && github.event_name == 'push' && github.ref == 'refs/heads/main' }}
       env:
