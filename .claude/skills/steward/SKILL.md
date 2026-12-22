@@ -10,7 +10,7 @@ Repo-specific rules for CI and review handling. Takes precedence over generic de
 ## CI in this fork
 
 - `Build`: Docker html-build, uploads artifact `html-output`. rsync deploy only runs in `whatwg/html`.
-- `deploy-pages`: GitHub Pages, only on push to `main`.
+- `Publish to Pages repo`: force-pushes the output to branch `gh-pages` of `vars.PAGES_REPO` (deploy key `PAGES_DEPLOY_KEY`), only on push to `main` in forks and only when the variable is set. GitHub Pages in this fork itself is disabled by policy.
 - `DCO`: every commit needs `Signed-off-by`. Fix with the `dco-resolver` skill.
 - `WIP`: fails while the PR title or commits carry WIP markers.
 - `Security Validation`: Phase 2/3 tests for `lib/llm-security`.
@@ -27,7 +27,7 @@ Repo-specific rules for CI and review handling. Takes precedence over generic de
 - Commit with `git commit -s`; keep the Co-Authored-By and Claude-Session trailers.
 - Source lines wrap at 100 characters.
 - Never rebase, amend or force-push a branch someone else owns; merge the base instead.
-- Fork-only changes (Pages, artifacts) must not change behaviour in `whatwg/html`.
+- Fork-only changes (Pages repo, artifacts) must not change behaviour in `whatwg/html`.
 
 ## Pace
 
