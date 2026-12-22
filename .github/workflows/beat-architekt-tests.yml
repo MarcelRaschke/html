@@ -49,7 +49,7 @@ jobs:
       - name: ffmpeg, xmllint und mkvtoolnix installieren
         run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg libxml2-utils mkvtoolnix
 
-      # Phase 46: die CSP im Meta-Tag traegt die SHA-256 der Inline-Skripte; ohne Pakete, scheitert sofort bei Abweichung
+      # Phase 46: die CSP im Lade-Skript (Meta-Tag per Skript) traegt die SHA-256 der Inline-Skripte; ohne Pakete, scheitert sofort bei Abweichung
       - name: CSP-Hashes pruefen
         run: node ../tools/csp-hash.cjs --check
 

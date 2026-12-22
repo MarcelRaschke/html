@@ -55,9 +55,12 @@ test.describe('Sicherheitsbasis (Phase 46): statische Pruefungen', () => {
     expect(r.meta, 'Content-Security-Policy-Meta fehlt').toBeTruthy();
     expect(r.want).toHaveLength(2);
     expect(r.have, 'Hashes veraltet: node demos/beat-architekt/tools/csp-hash.cjs --write').toEqual(r.want);
-    // Meta vor allen anderen Ressourcen im head
+    // Das Lade-Skript, das die Policy als Meta einfuegt, steht vor allen anderen Ressourcen im head und ist das einzige Skript ohne Hash
     const head = html.slice(0, html.indexOf('</head>'));
-    expect(head.indexOf('http-equiv="Content-Security-Policy"')).toBeLessThan(head.search(/<link|<style|<script/));
+    expect(head.indexOf('<script data-csp-loader>')).toBeLessThan(head.search(/<link|<style|<script(?! data-csp-loader)/));
+    expect(html.match(/<script data-csp-loader>/g)).toHaveLength(1);
+    // Kein statischer Meta-Tag daneben: er wuerde vom Validator geprueft und koennte der Policy im Skript widersprechen
+    expect(html).not.toMatch(/<meta[^>]+http-equiv=["']?Content-Security-Policy/i);
 
     const dir = Object.fromEntries(r.meta.policy.split(';').map(s => s.trim()).filter(Boolean)
       .map(s => { const [k, ...v] = s.split(/\s+/); return [k, v]; }));

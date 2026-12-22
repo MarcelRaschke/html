@@ -2,8 +2,18 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<!-- Phase 46: Content-Security-Policy. Die sha256-Werte sind die Hashes der beiden Inline-Skripte; nach jeder Skript-Aenderung: node demos/beat-architekt/tools/csp-hash.cjs --write -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' blob: 'wasm-unsafe-eval' 'sha256-rm/kCrwoh73QWoa6S+o914bKlpQ0lhs5px8zlC2PtEE=' 'sha256-Ud5DBKulSTyv9syiVZ7qGUPQfoMBBHcO2xwDbEIdSX0='; worker-src blob:; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob:; media-src 'self' data: blob:; connect-src 'self' https: wss: ws://localhost:* ws://127.0.0.1:* http://localhost:* http://127.0.0.1:*; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<!-- Phase 46: Content-Security-Policy. Die sha256-Werte sind die Hashes der Inline-Skripte (ohne das Lade-Skript); nach jeder Skript-Aenderung: node demos/beat-architekt/tools/csp-hash.cjs --write.
+     Die Policy wird von diesem ersten Skript als Meta-Tag eingefuegt, nicht statisch notiert: der HTML-Validator der Spezifikations-Pipeline (vnu) kennt
+     'wasm-unsafe-eval' nicht und wuerde den Build abbrechen. Ein per Skript eingefuegtes Meta gilt fuer alles, was danach geladen oder ausgefuehrt wird;
+     davor steht nur dieses Skript selbst. -->
+<script data-csp-loader>
+(function () {
+  var m = document.createElement('meta');
+  m.httpEquiv = 'Content-Security-Policy';
+  m.content = "default-src 'none'; script-src 'self' blob: 'wasm-unsafe-eval' 'sha256-rm/kCrwoh73QWoa6S+o914bKlpQ0lhs5px8zlC2PtEE=' 'sha256-Ud5DBKulSTyv9syiVZ7qGUPQfoMBBHcO2xwDbEIdSX0='; worker-src blob:; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob:; media-src 'self' data: blob:; connect-src 'self' https: wss: ws://localhost:* ws://127.0.0.1:* http://localhost:* http://127.0.0.1:*; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'";
+  document.head.appendChild(m);
+})();
+</script>
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>DJ Jesse Jay — Beat Architekt | AI v2.0</title>
 <link rel="icon" type="image/png" href="assets/djjj-favicon.png">
