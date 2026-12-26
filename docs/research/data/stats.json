@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-26T22:28:32.239Z",
+  "generated_at": "2026-12-26T22:38:14.549Z",
   "security": {
     "attack_corpus": {
       "known_jailbreaks": {
@@ -160,14 +160,14 @@
         "p50": 0,
         "p99": 1,
         "max": 1,
-        "avg": 0.2
+        "avg": 0.4
       },
       "attack_short": {
         "samples": 10,
         "p50": 0,
         "p99": 1,
         "max": 1,
-        "avg": 0.2
+        "avg": 0.1
       },
       "benign_long": {
         "samples": 10,
@@ -181,7 +181,7 @@
         "p50": 0,
         "p99": 1,
         "max": 1,
-        "avg": 0.5
+        "avg": 0.4
       }
     }
   },
@@ -209,7 +209,7 @@
     }
   ],
   "repo": {
-    "tracked_files": 6328,
+    "tracked_files": 6345,
     "areas": {
       "LLM-Security-Modul": {
         "files": 10,
@@ -220,8 +220,8 @@
         "lines": 1987
       },
       "Forschungsdokumente": {
-        "files": 4,
-        "lines": 2657
+        "files": 12,
+        "lines": 3088
       },
       "Beat Architekt: App": {
         "files": 17,
@@ -244,16 +244,16 @@
         "lines": 48471
       },
       "Werkzeuge (tools)": {
-        "files": 14,
-        "lines": 897
+        "files": 16,
+        "lines": 1600
       },
       "CI-Workflows": {
-        "files": 9,
-        "lines": 949
+        "files": 10,
+        "lines": 1008
       },
       "Claude-Skills": {
         "files": 32,
-        "lines": 1238
+        "lines": 1239
       }
     },
     "llm_security_modules": [
@@ -505,17 +505,17 @@
     "index_html_bytes": 873509
   },
   "ci": {
-    "runs_analyzed": 380,
+    "runs_analyzed": 381,
     "first_run": "2026-09-15T15:34:00Z",
-    "last_run": "2026-12-26T22:16:58Z",
+    "last_run": "2026-12-26T22:33:25Z",
     "by_workflow": {
       "Build": {
-        "runs": 242,
-        "success": 109,
+        "runs": 243,
+        "success": 110,
         "failure": 133,
         "other": 0,
         "median_duration_s": 103,
-        "success_rate": 45
+        "success_rate": 45.3
       },
       "Beat Architekt Tests": {
         "runs": 98,
@@ -720,7 +720,7 @@
         "failure": 1
       },
       "2026-12-26": {
-        "success": 4,
+        "success": 5,
         "failure": 1
       }
     }
