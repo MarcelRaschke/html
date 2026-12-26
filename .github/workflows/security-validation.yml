@@ -8,6 +8,8 @@ on:
     paths:
       - 'lib/llm-security/**'
       - 'tests/llm-security/**'
+      - 'benchmarks/**'
+      - 'tools/train-detector.mjs'
       - '.security-policy.json'
       - 'package.json'
   pull_request:
@@ -16,6 +18,8 @@ on:
     paths:
       - 'lib/llm-security/**'
       - 'tests/llm-security/**'
+      - 'benchmarks/**'
+      - 'tools/train-detector.mjs'
       - '.security-policy.json'
       - 'package.json'
 
@@ -42,6 +46,9 @@ jobs:
 
       - name: Run Phase 3 Integration Tests
         run: node tests/llm-security/integration-real-world.js
+
+      - name: Run concept detector tests and balanced regression gate
+        run: node tests/llm-security/concept-detector.js
 
       - name: Validate security implementation (local only)
         run: |

@@ -6,7 +6,10 @@
     "test:security": "node tests/llm-security/phase2-ml-detectors.js && npm run validate:security",
     "benchmark:jailbreak": "node benchmarks/jailbreak-effectiveness.js",
     "test:adversarial": "node tests/llm-security/adversarial-suite.js",
-    "test:integration": "node tests/llm-security/integration-real-world.js"
+    "test:integration": "node tests/llm-security/integration-real-world.js",
+    "test:concept": "node tests/llm-security/concept-detector.js",
+    "eval:balanced": "node benchmarks/balanced-eval.js",
+    "train:detector": "node tools/train-detector.mjs"
   },
   "devDependencies": {
     "@m2ai/mythos-jr": "^1.0.0"

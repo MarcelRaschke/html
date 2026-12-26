@@ -470,3 +470,21 @@ export function SafeLLMInput() {
 ## License
 
 Part of the HTML Standard Specification repository.
+
+## Concept detector (trained)
+
+`concept-detector.js` adds a learned layer to the `AdaptiveValidator`. It normalises the text (Unicode,
+look-alike letters, zero-width characters, comment padding, base64 and hex payloads, one-letter typos of key
+words) and extracts concept features: an override verb next to a rule noun, a persona without restrictions,
+a mode switch, a safety flag set to off, a false prior agreement combined with a permission, and so on. A
+logistic model in `models/concept-weights.json` weighs them. The result is available as `signals.concept`.
+
+- Evaluate: `npm run eval:balanced` (add `--final` once per release to include the held-out test split).
+- Retrain: `npm run train:detector`. Every attack sector carries the same total weight, harmless examples
+  carry as much as all attacks together, and the weights stay close to hand-set priors.
+- Tests: `npm run test:concept`. It includes a regression gate on the train and dev splits.
+- Corpora: `tests/llm-security/corpora/` (held-out attacks and harmless text). Never fit on the `test` splits.
+- Older signals (n-gram similarity, model keywords, extended patterns) only reject when the concept
+  detector gives at least 25 % probability.
+
+Results and limits are in `docs/research/01-sicherheitsforschung.md`.
