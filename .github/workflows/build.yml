@@ -6,6 +6,7 @@ on:
   push:
     branches:
     - main
+  workflow_dispatch:
 permissions:
   contents: read
 jobs:
@@ -31,8 +32,11 @@ jobs:
         name: html-output
         path: output/
         retention-days: 14
+    - name: Note missing PAGES_REPO
+      if: ${{ github.repository != 'whatwg/html' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main' && vars.PAGES_REPO == '' }}
+      run: echo "::notice::Actions variable PAGES_REPO is not set; skipping publish to the Pages repo."
     - name: Publish to Pages repo
-      if: ${{ github.repository != 'whatwg/html' && github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.PAGES_REPO != '' }}
+      if: ${{ github.repository != 'whatwg/html' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main' && vars.PAGES_REPO != '' }}
       env:
         PAGES_REPO: ${{ vars.PAGES_REPO }}
         PAGES_DEPLOY_KEY: ${{ secrets.PAGES_DEPLOY_KEY }}
