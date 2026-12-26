@@ -41,6 +41,10 @@ jobs:
         PAGES_REPO: ${{ vars.PAGES_REPO }}
         PAGES_DEPLOY_KEY: ${{ secrets.PAGES_DEPLOY_KEY }}
       run: |
+        if [ -z "$PAGES_DEPLOY_KEY" ]; then
+          echo "::warning::Secret PAGES_DEPLOY_KEY is empty or not set; skipping publish to the Pages repo."
+          exit 0
+        fi
         eval "$(ssh-agent -s)"
         echo "$PAGES_DEPLOY_KEY" | ssh-add -
         mkdir -p ~/.ssh/ && ssh-keyscan github.com >> ~/.ssh/known_hosts
