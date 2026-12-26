@@ -1,0 +1,38 @@
+[
+  {
+    "key": "A",
+    "title": "Deploy-Step ohne Secrets im Fork",
+    "runs": ["47197054461"],
+    "evidence": "error in libcrypto",
+    "resolution": "Deploy nur in whatwg/html, PR 325",
+    "status": "behoben",
+    "as_of": "2026-12-26"
+  },
+  {
+    "key": "P",
+    "title": "GitHub Pages 404",
+    "runs": ["48364743644", "50582604025"],
+    "evidence": "404 beim Erstellen des Deployments",
+    "resolution": "Pages im Fork per Richtlinie deaktiviert; Job entfernt, PR 342",
+    "status": "behoben",
+    "as_of": "2026-12-26"
+  },
+  {
+    "key": "V",
+    "title": "HTML-Validator lehnt CSP-Wert ab",
+    "runs": ["50591681965", "51115761966"],
+    "evidence": "wasm-unsafe-eval im Meta-Tag",
+    "resolution": "CSP per Lade-Skript, PR 343",
+    "status": "behoben",
+    "as_of": "2026-12-26"
+  },
+  {
+    "key": "K",
+    "title": "Leerer Deploy-Key im Publish-Step",
+    "runs": ["52016858086"],
+    "evidence": "PAGES_DEPLOY_KEY leer",
+    "resolution": "Secret neu setzen",
+    "status": "offen",
+    "as_of": "2026-12-26"
+  }
+]

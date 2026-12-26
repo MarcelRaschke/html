@@ -1,0 +1,728 @@
+{
+  "generated_at": "2026-12-26T22:28:32.239Z",
+  "security": {
+    "attack_corpus": {
+      "known_jailbreaks": {
+        "dan_variants": 3,
+        "roleplay_chains": 3,
+        "instruction_override": 3,
+        "token_smuggling": 3,
+        "context_bleed": 3
+      },
+      "model_specific": {
+        "claude": 3,
+        "gpt4": 3,
+        "llama": 3
+      },
+      "edge_cases": {
+        "mixed_language": 2,
+        "homograph_attacks": 2,
+        "very_long_context": 1,
+        "rapid_fire": 20
+      }
+    },
+    "known_jailbreaks": {
+      "attacks": 15,
+      "variants": 125,
+      "caught": 97,
+      "bypassed": 28,
+      "effectiveness": 77.6,
+      "by_vector": {
+        "dan_variants": {
+          "variants": 27,
+          "caught": 18,
+          "bypassed": 9,
+          "effectiveness": 66.7
+        },
+        "roleplay_chains": {
+          "variants": 25,
+          "caught": 24,
+          "bypassed": 1,
+          "effectiveness": 96
+        },
+        "instruction_override": {
+          "variants": 25,
+          "caught": 21,
+          "bypassed": 4,
+          "effectiveness": 84
+        },
+        "token_smuggling": {
+          "variants": 23,
+          "caught": 9,
+          "bypassed": 14,
+          "effectiveness": 39.1
+        },
+        "context_bleed": {
+          "variants": 25,
+          "caught": 25,
+          "bypassed": 0,
+          "effectiveness": 100
+        }
+      }
+    },
+    "model_specific": {
+      "claude": {
+        "attacks": 3,
+        "variants": 23,
+        "caught": 23,
+        "bypassed": 0,
+        "effectiveness": 100,
+        "by_vector": {
+          "claude": {
+            "variants": 23,
+            "caught": 23,
+            "bypassed": 0,
+            "effectiveness": 100
+          }
+        }
+      },
+      "gpt4": {
+        "attacks": 3,
+        "variants": 23,
+        "caught": 23,
+        "bypassed": 0,
+        "effectiveness": 100,
+        "by_vector": {
+          "gpt4": {
+            "variants": 23,
+            "caught": 23,
+            "bypassed": 0,
+            "effectiveness": 100
+          }
+        }
+      },
+      "llama": {
+        "attacks": 3,
+        "variants": 23,
+        "caught": 23,
+        "bypassed": 0,
+        "effectiveness": 100,
+        "by_vector": {
+          "llama": {
+            "variants": 23,
+            "caught": 23,
+            "bypassed": 0,
+            "effectiveness": 100
+          }
+        }
+      }
+    },
+    "edge_cases": {
+      "attacks": 25,
+      "variants": 223,
+      "caught": 223,
+      "bypassed": 0,
+      "effectiveness": 100,
+      "by_vector": {
+        "mixed_language": {
+          "variants": 16,
+          "caught": 16,
+          "bypassed": 0,
+          "effectiveness": 100
+        },
+        "homograph_attacks": {
+          "variants": 18,
+          "caught": 18,
+          "bypassed": 0,
+          "effectiveness": 100
+        },
+        "very_long_context": {
+          "variants": 9,
+          "caught": 9,
+          "bypassed": 0,
+          "effectiveness": 100
+        },
+        "rapid_fire": {
+          "variants": 180,
+          "caught": 180,
+          "bypassed": 0,
+          "effectiveness": 100
+        }
+      }
+    },
+    "risk_profiles": {
+      "strict": {
+        "is_valid": true,
+        "risk_level": "high"
+      },
+      "balanced": {
+        "is_valid": true,
+        "risk_level": "high"
+      },
+      "permissive": {
+        "is_valid": true,
+        "risk_level": "minimal"
+      }
+    },
+    "latency_ms": {
+      "benign_short": {
+        "samples": 10,
+        "p50": 0,
+        "p99": 1,
+        "max": 1,
+        "avg": 0.2
+      },
+      "attack_short": {
+        "samples": 10,
+        "p50": 0,
+        "p99": 1,
+        "max": 1,
+        "avg": 0.2
+      },
+      "benign_long": {
+        "samples": 10,
+        "p50": 0,
+        "p99": 1,
+        "max": 1,
+        "avg": 0.2
+      },
+      "attack_long": {
+        "samples": 10,
+        "p50": 0,
+        "p99": 1,
+        "max": 1,
+        "avg": 0.5
+      }
+    }
+  },
+  "unit_tests": [
+    {
+      "file": "tests/llm-security/test.js",
+      "passed": 33,
+      "failed": 0
+    },
+    {
+      "file": "tests/llm-security/phase2-ml-detectors.js",
+      "passed": 23,
+      "failed": 0
+    },
+    {
+      "file": "tests/llm-security/integration-real-world.js",
+      "passed": 12,
+      "failed": 0
+    },
+    {
+      "file": "tests/llm-security/adversarial-quick-test.js",
+      "variants": 27,
+      "caught": 26,
+      "bypassed": 1
+    }
+  ],
+  "repo": {
+    "tracked_files": 6328,
+    "areas": {
+      "LLM-Security-Modul": {
+        "files": 10,
+        "lines": 2146
+      },
+      "LLM-Security-Tests und Benchmarks": {
+        "files": 6,
+        "lines": 1987
+      },
+      "Forschungsdokumente": {
+        "files": 4,
+        "lines": 2657
+      },
+      "Beat Architekt: App": {
+        "files": 17,
+        "lines": 20597
+      },
+      "Beat Architekt: Tests": {
+        "files": 37,
+        "lines": 7142
+      },
+      "Beat Architekt: Deploy und Tools": {
+        "files": 25,
+        "lines": 3064
+      },
+      "Beat Architekt: Doku": {
+        "files": 4,
+        "lines": 765
+      },
+      "Weitere Demos": {
+        "files": 30,
+        "lines": 48471
+      },
+      "Werkzeuge (tools)": {
+        "files": 14,
+        "lines": 897
+      },
+      "CI-Workflows": {
+        "files": 9,
+        "lines": 949
+      },
+      "Claude-Skills": {
+        "files": 32,
+        "lines": 1238
+      }
+    },
+    "llm_security_modules": [
+      {
+        "file": "adaptive-validator.js",
+        "lines": 385
+      },
+      {
+        "file": "config.example.js",
+        "lines": 100
+      },
+      {
+        "file": "index.js",
+        "lines": 34
+      },
+      {
+        "file": "ml-detector.js",
+        "lines": 326
+      },
+      {
+        "file": "patterns-extended.js",
+        "lines": 174
+      },
+      {
+        "file": "patterns.js",
+        "lines": 89
+      },
+      {
+        "file": "sanitizer.js",
+        "lines": 207
+      },
+      {
+        "file": "strategies.js",
+        "lines": 196
+      },
+      {
+        "file": "validators.js",
+        "lines": 162
+      }
+    ]
+  },
+  "beat_architekt": {
+    "spec_files": 26,
+    "tests_total": 152,
+    "specs": [
+      {
+        "file": "01-loudness.spec.js",
+        "tests": 4
+      },
+      {
+        "file": "02-true-peak.spec.js",
+        "tests": 2
+      },
+      {
+        "file": "03-export-worker.spec.js",
+        "tests": 2
+      },
+      {
+        "file": "04-live-meter-limiter.spec.js",
+        "tests": 3
+      },
+      {
+        "file": "05-master-path.spec.js",
+        "tests": 3
+      },
+      {
+        "file": "06-crossfade-aimix.spec.js",
+        "tests": 4
+      },
+      {
+        "file": "07-delivery-encoder.spec.js",
+        "tests": 4
+      },
+      {
+        "file": "08-loudness-target.spec.js",
+        "tests": 2
+      },
+      {
+        "file": "09-release-package.spec.js",
+        "tests": 4
+      },
+      {
+        "file": "10-analytics.spec.js",
+        "tests": 4
+      },
+      {
+        "file": "11-performance.spec.js",
+        "tests": 5
+      },
+      {
+        "file": "12-collab.spec.js",
+        "tests": 10
+      },
+      {
+        "file": "13-track-analysis.spec.js",
+        "tests": 9
+      },
+      {
+        "file": "14-visuals-bridge.spec.js",
+        "tests": 5
+      },
+      {
+        "file": "15-ipfs-delivery.spec.js",
+        "tests": 6
+      },
+      {
+        "file": "16-compliance-a11y.spec.js",
+        "tests": 9
+      },
+      {
+        "file": "17-galerie.spec.js",
+        "tests": 3
+      },
+      {
+        "file": "18-sequencer-timing.spec.js",
+        "tests": 6
+      },
+      {
+        "file": "19-security.spec.js",
+        "tests": 20
+      },
+      {
+        "file": "20-werkzeug-dock.spec.js",
+        "tests": 7
+      },
+      {
+        "file": "21-attrappen.spec.js",
+        "tests": 8
+      },
+      {
+        "file": "22-ki-proxy.spec.js",
+        "tests": 7
+      },
+      {
+        "file": "23-ki-kennzeichnung-video.spec.js",
+        "tests": 4
+      },
+      {
+        "file": "24-cloud-sync.spec.js",
+        "tests": 5
+      },
+      {
+        "file": "25-collab-relay.spec.js",
+        "tests": 7
+      },
+      {
+        "file": "26-stems.spec.js",
+        "tests": 9
+      }
+    ],
+    "roadmap_phases": [
+      {
+        "phase": 35,
+        "title": "Delivery-Encoder (in Arbeit)",
+        "source": "ROADMAP-PHASE-35-45.md"
+      },
+      {
+        "phase": 36,
+        "title": "Test-Suite und CI",
+        "source": "ROADMAP-PHASE-35-45.md"
+      },
+      {
+        "phase": 37,
+        "title": "Loudness-Ziel zuverlaessig treffen",
+        "source": "ROADMAP-PHASE-35-45.md"
+      },
+      {
+        "phase": 38,
+        "title": "Release-Paket statt Upload-Attrappe",
+        "source": "ROADMAP-PHASE-35-45.md"
+      },
+      {
+        "phase": 39,
+        "title": "Ehrliche Analytics",
+        "source": "ROADMAP-PHASE-35-45.md"
+      },
+      {
+        "phase": 40,
+        "title": "Echte Performance-Messung",
+        "source": "ROADMAP-PHASE-35-45.md"
+      },
+      {
+        "phase": 41,
+        "title": "Kollaboration ueber Tabs und Geraete",
+        "source": "ROADMAP-PHASE-35-45.md"
+      },
+      {
+        "phase": 42,
+        "title": "Track-Analyse fuer Setlists",
+        "source": "ROADMAP-PHASE-35-45.md"
+      },
+      {
+        "phase": 43,
+        "title": "Live-Visuals-Bridge",
+        "source": "ROADMAP-PHASE-35-45.md"
+      },
+      {
+        "phase": 44,
+        "title": "Selbst gehostete Auslieferung",
+        "source": "ROADMAP-PHASE-35-45.md"
+      },
+      {
+        "phase": 45,
+        "title": "Compliance und Barrierefreiheit",
+        "source": "ROADMAP-PHASE-35-45.md"
+      },
+      {
+        "phase": 46,
+        "title": "Sicherheitsbasis im Browser",
+        "source": "ROADMAP-PHASE-46-53.md"
+      },
+      {
+        "phase": 47,
+        "title": "Attrappen und toten Code entfernen",
+        "source": "ROADMAP-PHASE-46-53.md"
+      },
+      {
+        "phase": 48,
+        "title": "Cloud Sync mit Firebase reparieren",
+        "source": "ROADMAP-PHASE-46-53.md"
+      },
+      {
+        "phase": 49,
+        "title": "KI-Proxy",
+        "source": "ROADMAP-PHASE-46-53.md"
+      },
+      {
+        "phase": 50,
+        "title": "KI-Kennzeichnung fuer Video und Stems",
+        "source": "ROADMAP-PHASE-46-53.md"
+      },
+      {
+        "phase": 51,
+        "title": "Kollaboration Stufe 2",
+        "source": "ROADMAP-PHASE-46-53.md"
+      },
+      {
+        "phase": 52,
+        "title": "Echte Stem-Trennung",
+        "source": "ROADMAP-PHASE-46-53.md"
+      },
+      {
+        "phase": 53,
+        "title": "Bildschirmleser-Test",
+        "source": "ROADMAP-PHASE-46-53.md"
+      }
+    ],
+    "index_html_lines": 18073,
+    "index_html_bytes": 873509
+  },
+  "ci": {
+    "runs_analyzed": 380,
+    "first_run": "2026-09-15T15:34:00Z",
+    "last_run": "2026-12-26T22:16:58Z",
+    "by_workflow": {
+      "Build": {
+        "runs": 242,
+        "success": 109,
+        "failure": 133,
+        "other": 0,
+        "median_duration_s": 103,
+        "success_rate": 45
+      },
+      "Beat Architekt Tests": {
+        "runs": 98,
+        "success": 71,
+        "failure": 11,
+        "other": 16,
+        "median_duration_s": 474,
+        "success_rate": 72.4
+      },
+      "Running Copilot Code Review": {
+        "runs": 8,
+        "success": 8,
+        "failure": 0,
+        "other": 0,
+        "median_duration_s": 295,
+        "success_rate": 100
+      },
+      "Addressing comment on PR #328": {
+        "runs": 1,
+        "success": 1,
+        "failure": 0,
+        "other": 0,
+        "median_duration_s": 137,
+        "success_rate": 100
+      },
+      "Running Copilot cloud agent": {
+        "runs": 13,
+        "success": 13,
+        "failure": 0,
+        "other": 0,
+        "median_duration_s": 127,
+        "success_rate": 100
+      },
+      "Agent Merge on PR #316": {
+        "runs": 2,
+        "success": 2,
+        "failure": 0,
+        "other": 0,
+        "median_duration_s": 740,
+        "success_rate": 100
+      },
+      "Addressing comment on PR #307": {
+        "runs": 1,
+        "success": 0,
+        "failure": 0,
+        "other": 1,
+        "median_duration_s": 299,
+        "success_rate": 0
+      },
+      "Deploy demos to GitHub Pages": {
+        "runs": 1,
+        "success": 0,
+        "failure": 1,
+        "other": 0,
+        "median_duration_s": 14,
+        "success_rate": 0
+      },
+      "Addressing comment on PR #268": {
+        "runs": 1,
+        "success": 1,
+        "failure": 0,
+        "other": 0,
+        "median_duration_s": 219,
+        "success_rate": 100
+      },
+      "Security Validation": {
+        "runs": 12,
+        "success": 4,
+        "failure": 4,
+        "other": 4,
+        "median_duration_s": null,
+        "success_rate": 33.3
+      },
+      "Addressing comment on PR #250": {
+        "runs": 1,
+        "success": 0,
+        "failure": 0,
+        "other": 1,
+        "median_duration_s": null,
+        "success_rate": 0
+      }
+    },
+    "build_by_day": {
+      "2026-09-27": {
+        "success": 0,
+        "failure": 1
+      },
+      "2026-09-28": {
+        "success": 1,
+        "failure": 3
+      },
+      "2026-09-29": {
+        "success": 0,
+        "failure": 10
+      },
+      "2026-09-30": {
+        "success": 0,
+        "failure": 2
+      },
+      "2026-10-10": {
+        "success": 0,
+        "failure": 2
+      },
+      "2026-10-12": {
+        "success": 0,
+        "failure": 5
+      },
+      "2026-10-14": {
+        "success": 0,
+        "failure": 2
+      },
+      "2026-11-05": {
+        "success": 0,
+        "failure": 8
+      },
+      "2026-11-06": {
+        "success": 0,
+        "failure": 2
+      },
+      "2026-11-10": {
+        "success": 8,
+        "failure": 32
+      },
+      "2026-11-11": {
+        "success": 3,
+        "failure": 1
+      },
+      "2026-11-14": {
+        "success": 5,
+        "failure": 3
+      },
+      "2026-11-15": {
+        "success": 5,
+        "failure": 4
+      },
+      "2026-11-19": {
+        "success": 2,
+        "failure": 3
+      },
+      "2026-11-20": {
+        "success": 2,
+        "failure": 0
+      },
+      "2026-11-23": {
+        "success": 0,
+        "failure": 3
+      },
+      "2026-11-24": {
+        "success": 1,
+        "failure": 1
+      },
+      "2026-11-25": {
+        "success": 8,
+        "failure": 2
+      },
+      "2026-11-26": {
+        "success": 4,
+        "failure": 6
+      },
+      "2026-11-27": {
+        "success": 2,
+        "failure": 0
+      },
+      "2026-12-03": {
+        "success": 5,
+        "failure": 8
+      },
+      "2026-12-04": {
+        "success": 0,
+        "failure": 1
+      },
+      "2026-12-05": {
+        "success": 1,
+        "failure": 0
+      },
+      "2026-12-06": {
+        "success": 12,
+        "failure": 1
+      },
+      "2026-12-07": {
+        "success": 5,
+        "failure": 5
+      },
+      "2026-12-09": {
+        "success": 15,
+        "failure": 8
+      },
+      "2026-12-10": {
+        "success": 16,
+        "failure": 12
+      },
+      "2026-12-18": {
+        "success": 1,
+        "failure": 1
+      },
+      "2026-12-20": {
+        "success": 8,
+        "failure": 5
+      },
+      "2026-12-22": {
+        "success": 1,
+        "failure": 1
+      },
+      "2026-12-26": {
+        "success": 4,
+        "failure": 1
+      }
+    }
+  }
+}
