@@ -1,10 +1,10 @@
 # CI- und Build-Statistik
 
-Stand der Daten: 2026-12-26. Quelle: GitHub-Actions-Läufe von `MarcelRaschke/html` (380 abgeschlossene Läufe, 2026-09-15 bis 2026-12-26).
+Stand der Daten: 2026-12-26. Quelle: GitHub-Actions-Läufe von `MarcelRaschke/html` (381 abgeschlossene Läufe, 2026-09-15 bis 2026-12-26).
 
 ## Kernaussagen
 
-- Build: 109 von 242 Läufen erfolgreich (45,0 %), Median 103 s.
+- Build: 110 von 243 Läufen erfolgreich (45,3 %), Median 103 s.
 - Beat Architekt Tests: 71 von 98 erfolgreich (72,4 %), Median 474 s; 16 Läufe wurden abgebrochen oder übersprungen.
 - Rote Läufe häufen sich an einzelnen Tagen: 32 Fehlschläge am 2026-11-10, 12 Fehlschläge am 2026-12-10, 10 Fehlschläge am 2026-09-29. Die Ursachen dieser Häufungen sind nicht ausgewertet.
 
@@ -16,7 +16,7 @@ Stand der Daten: 2026-12-26. Quelle: GitHub-Actions-Läufe von `MarcelRaschke/ht
 
 | Workflow | Läufe | Erfolg | Fehlschlag | Sonstige | Quote | Median (s) |
 | --- | --- | --- | --- | --- | --- | --- |
-| Build | 242 | 109 | 133 | 0 | 45,0 % | 103 |
+| Build | 243 | 110 | 133 | 0 | 45,3 % | 103 |
 | Beat Architekt Tests | 98 | 71 | 11 | 16 | 72,4 % | 474 |
 | Running Copilot cloud agent | 13 | 13 | 0 | 0 | 100,0 % | 127 |
 | Security Validation | 12 | 4 | 4 | 4 | 33,3 % | n/a |
