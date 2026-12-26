@@ -1,6 +1,7 @@
 // Phase 3: Jailbreak Effectiveness Benchmark Suite
 // Comprehensive testing of defense mechanisms against 50+ attack scenarios
 
+import { pathToFileURL } from 'node:url';
 import { createAdaptiveValidator } from '../lib/llm-security/adaptive-validator.js';
 import {
   JailbreakSimulator,
@@ -366,7 +367,10 @@ class BenchmarkRunner {
   }
 }
 
-// Main execution
-const benchmark = new BenchmarkRunner();
-const report = await benchmark.runAllTests();
-benchmark.printSummary(report);
+export { KNOWN_JAILBREAKS, MODEL_SPECIFIC_ATTACKS, EDGE_CASES, BenchmarkRunner };
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  const benchmark = new BenchmarkRunner();
+  const report = await benchmark.runAllTests();
+  benchmark.printSummary(report);
+}

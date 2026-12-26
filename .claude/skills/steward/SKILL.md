@@ -15,6 +15,7 @@ Repo-specific rules for CI and review handling. Takes precedence over generic de
 - `WIP`: fails while the PR title or commits carry WIP markers.
 - `Security Validation`: Phase 2/3 tests for `lib/llm-security`.
 - `Beat Architekt Tests`: demo tests under `demos/beat-architekt`.
+- `Research Report`: weekly and on relevant pushes; regenerates `docs/research` and proposes it on branch `research/auto-update`.
 
 ## Reproduce locally before pushing
 
