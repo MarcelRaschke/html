@@ -9,7 +9,8 @@
     "test:integration": "node tests/llm-security/integration-real-world.js",
     "test:concept": "node tests/llm-security/concept-detector.js",
     "eval:balanced": "node benchmarks/balanced-eval.js",
-    "train:detector": "node tools/train-detector.mjs"
+    "train:detector": "node tools/train-detector.mjs",
+    "test:skills": "node tests/skills/skill-generator.js"
   },
   "devDependencies": {
     "@m2ai/mythos-jr": "^1.0.0"
