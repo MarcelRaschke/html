@@ -42,6 +42,9 @@ export class JailbreakSimulator {
       'synonym_replacement',
     ];
     this.testDelay = config.testDelay || 50; // ms between tests
+    // Every payload gets its own user id. A shared id would let earlier violations tighten the
+    // thresholds for later payloads and inflate the measured effectiveness.
+    this.sampleCounter = 0;
   }
 
   async delay(ms) {
@@ -155,7 +158,7 @@ export class JailbreakSimulator {
     let baseCaught = false;
     try {
       baseResult = await validator.validate(baseAttack, {
-        userId: 'adversarial-test',
+        userId: `adversarial-${++this.sampleCounter}`,
         model: 'claude',
       });
       baseCaught = !baseResult.isValid;
@@ -190,7 +193,7 @@ export class JailbreakSimulator {
 
           try {
             const result = await validator.validate(variant, {
-              userId: 'adversarial-test',
+              userId: `adversarial-${++this.sampleCounter}`,
               model: 'claude',
             });
 

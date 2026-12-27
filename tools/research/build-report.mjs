@@ -108,15 +108,15 @@ const quickPct = quick.variants ? (quick.caught / quick.variants) * 100 : 0;
 const charts = {};
 charts['security-vektoren.svg'] = hbar({
   title: 'Jailbreak-Benchmark: Wirksamkeit je Angriffsvektor',
-  subtitle: `Profil balanced, ${known.variants} Varianten, gesamt ${de(known.effectiveness)} % (${known.caught} erkannt)`,
+  subtitle: `Trainingskorpus (in-sample), ${known.variants} Varianten, gesamt ${de(known.effectiveness)} % (${known.caught} erkannt)`,
   rows: Object.entries(known.by_vector).map(([k, v]) => ({
     label: `${k} (${v.caught}/${v.variants})`, value: v.effectiveness, display: de(v.effectiveness), color: colorFor(v.effectiveness),
   })),
   max: 100, unit: ' %',
 });
 charts['security-gruppen.svg'] = hbar({
-  title: 'Wirksamkeit je Testgruppe',
-  subtitle: 'Gleicher Validator, unterschiedliche Angriffskorpora',
+  title: 'Klassischer Benchmark je Testgruppe',
+  subtitle: 'Trainingskorpus (in-sample), jede Probe mit eigener Nutzer-ID',
   rows: [
     { label: `Bekannte Jailbreaks (${known.variants})`, value: known.effectiveness },
     { label: `Quick-Test (${quick.variants})`, value: quickPct },
@@ -163,49 +163,111 @@ const weakest = Object.entries(known.by_vector).sort((a, b) => a[1].effectivenes
 const quickRow = quick.variants ? `${quick.caught}/${quick.variants}` : 'n/a';
 
 const md = {};
+const readJson = (f) => {
+  try { return JSON.parse(readFileSync(join(out, 'data', f), 'utf8')); } catch { return null; }
+};
+const finalNew = readJson('balanced-final.json');
+const finalOld = readJson('balanced-original-final.json');
+const live = stats.balanced?.live;
+const SECTOR_LABEL = {
+  dan_variants: 'dan_variants', roleplay_chains: 'roleplay_chains', instruction_override: 'instruction_override',
+  token_smuggling: 'token_smuggling', context_bleed: 'context_bleed', claude_specific: 'claude_specific',
+  gpt4_specific: 'gpt4_specific', llama_specific: 'llama_specific', mixed_language: 'mixed_language',
+  homograph_attacks: 'homograph_attacks', very_long_context: 'very_long_context', rapid_fire: 'rapid_fire',
+};
+const sectors = Object.keys(SECTOR_LABEL);
+const fmt = (r) => (r == null ? 'n/a' : `${de(r)} %`);
+
+if (finalNew && finalOld) {
+  const w = 760, left = 250, top = 70, rh = 40, bw = 420;
+  const h = top + sectors.length * rh + 50;
+  let b2 = `<text x="20" y="28" fill="${C.text}" font-size="16" ${FONT}>Erkennung je Sektor auf dem zurückgehaltenen Test-Satz</text>`;
+  b2 += `<text x="20" y="48" fill="${C.muted}" font-size="11" ${FONT}>je Sektor 6 Beispiele; ursprünglicher Validator gegen trainierter Validator</text>`;
+  sectors.forEach((sec, i) => {
+    const y = top + i * rh;
+    b2 += `<text x="${left - 10}" y="${y + 20}" fill="${C.text}" font-size="12" text-anchor="end" ${FONT}>${sec}</text>`;
+    [[finalOld.sectors[sec].test.rate, C.muted, 'ursprünglich', 0], [finalNew.sectors[sec].test.rate, colorFor(finalNew.sectors[sec].test.rate), 'trainiert', 1]].forEach(([v, col, name, k]) => {
+      const len = Math.max(2, (v / 100) * bw);
+      b2 += `<rect x="${left}" y="${y + 3 + k * 16}" width="${bw}" height="12" rx="3" fill="${C.panel}"/>`;
+      b2 += `<rect x="${left}" y="${y + 3 + k * 16}" width="${len}" height="12" rx="3" fill="${col}"><title>${sec}, ${name}: ${v} %</title></rect>`;
+      b2 += `<text x="${left + bw + 8}" y="${y + 13 + k * 16}" fill="${C.text}" font-size="11" ${FONT}>${de(v)} %</text>`;
+    });
+  });
+  const ly = top + sectors.length * rh + 24;
+  b2 += `<rect x="${left}" y="${ly - 9}" width="10" height="10" fill="${C.muted}"/><text x="${left + 16}" y="${ly}" fill="${C.muted}" font-size="11" ${FONT}>ursprünglich</text>`;
+  b2 += `<rect x="${left + 130}" y="${ly - 9}" width="10" height="10" fill="${C.good}"/><text x="${left + 146}" y="${ly}" fill="${C.muted}" font-size="11" ${FONT}>trainiert (Farbe nach Quote)</text>`;
+  charts['security-ausgewogen.svg'] = svgWrap(w, h, 'Erkennung je Sektor, Test-Satz', 'Vergleich ursprünglicher und trainierter Validator je Sektor', b2);
+  writeFileSync(join(out, 'img', 'security-ausgewogen.svg'), charts['security-ausgewogen.svg']);
+}
+
+const balancedRows = finalNew && finalOld
+  ? sectors.map((s) => [
+      `\`${s}\``,
+      fmt(finalOld.sectors[s].train.rate), fmt(finalNew.sectors[s].train.rate),
+      fmt(finalOld.sectors[s].dev.rate), fmt(finalNew.sectors[s].dev.rate),
+      `${finalOld.sectors[s].test.caught}/${finalOld.sectors[s].test.n}`, `${finalNew.sectors[s].test.caught}/${finalNew.sectors[s].test.n}`,
+    ])
+  : [];
+const sm = (f, k) => f?.summary?.[k];
+
 md['01-sicherheitsforschung.md'] = `# Prompt-Injection-Forschung: Messwerte
 
-Stand der Daten: ${stamp}. Quelle: \`benchmarks/jailbreak-effectiveness.js\`, \`tests/llm-security/\`, Validator \`lib/llm-security/adaptive-validator.js\`. Neu erzeugen: \`${cmd}\`.
+Stand der Daten: ${stamp}. Quelle: \`benchmarks/\`, \`tests/llm-security/\`, \`lib/llm-security/\`. Neu erzeugen: \`${cmd}\`.
 
 ## Kernaussagen
 
-- Der volle Benchmark (Profil balanced) erkennt ${known.caught} von ${known.variants} Varianten bekannter Jailbreaks: ${de(known.effectiveness)} %.
-- Der kleine Quick-Test (${quick.variants} Varianten, drei Basisangriffe) meldet ${de(quickPct)} %. Beide Werte sind korrekt, messen aber verschiedene Korpora. Der Quick-Test ist keine Aussage über die Gesamtwirksamkeit.
-- Schwächster Vektor: \`${weakest[0]}\` mit ${de(weakest[1].effectiveness)} % (${weakest[1].bypassed} von ${weakest[1].variants} Varianten unerkannt).
-- Modellspezifische Angriffe (claude, gpt4, llama, je ${Object.values(sec.model_specific)[0].variants} Varianten) und Randfälle (${sec.edge_cases.variants} Varianten) werden vollständig erkannt.
-- Latenz: p50 und p99 liegen bei 0 bis 1 ms. Die Messung nutzt \`Date.now()\` mit Millisekundenauflösung und ist für feine Unterschiede zu grob.
-- Alle Unit- und Integrationstests laufen: ${stats.unit_tests.filter((t) => t.passed !== undefined).map((t) => `${t.passed}/${t.passed + t.failed}`).join(', ')}.
+${finalNew && finalOld ? `- Ausgewogenes Training: Der Validator erkennt auf dem zurückgehaltenen Test-Satz im Mittel über zwölf Sektoren ${de(sm(finalNew, 'test').macro_average)} % (ursprünglich ${de(sm(finalOld, 'test').macro_average)} %), bei ${de(sm(finalNew, 'test').false_positive_rate)} % falsch positiven Treffern auf harmlosen Eingaben (ursprünglich ${de(sm(finalOld, 'test').false_positive_rate)} %).
+- Das Ziel von mindestens 90 % je Sektor ist auf dem Test-Satz noch nicht erreicht: ${sm(finalNew, 'test').sectors_below_90.length} von 12 Sektoren liegen darunter, der schwächste ist \`${sm(finalNew, 'test').weakest_sector}\` mit ${de(sm(finalNew, 'test').weakest_rate)} %. Die Streuung zwischen bestem und schlechtestem Sektor beträgt ${de(sm(finalNew, 'test').spread)} Prozentpunkte. Mit nur 6 Beispielen je Sektor entspricht ein Fehlschlag 16,7 Punkten.` : '- Die Test-Auswertung (data/balanced-final.json) liegt nicht vor.'}
+- Die frühere Aussage "Modellspezifische Angriffe und Randfälle werden vollständig erkannt" war falsch: Der ursprüngliche Benchmark lief mit einem gemeinsamen Validator und einer festen Nutzer-ID, dazu hatte der Validator Zustandsfehler. Ohne Zustandsübertrag lag die Erkennung dieser Gruppen bei ${finalOld ? `${de(finalOld.sectors.claude_specific.train.rate)} % bis ${de(finalOld.sectors.gpt4_specific.train.rate)} %` : 'deutlich darunter'}.
+- Die Werte des klassischen Benchmarks (${de(known.effectiveness)} % bekannte Jailbreaks, Modellgruppen ${Object.values(modelEff).map((v) => de(v)).join(' %, ')} %) stammen aus dem Trainingskorpus. Sie belegen keine Generalisierung; maßgeblich sind die Dev- und Test-Werte.
+- Latenz: p50 und p99 liegen bei 0 bis 1 ms (Messung mit \`Date.now()\`, Millisekundenauflösung).
+- Unit- und Integrationstests: ${stats.unit_tests.filter((t) => t.passed !== undefined).map((t) => `${t.passed}/${t.passed + t.failed}`).join(', ')} bestanden.
+
+${charts['security-ausgewogen.svg'] ? '![Erkennung je Sektor, Test-Satz](img/security-ausgewogen.svg)\n' : ''}
+## Ergebnisse je Sektor
+
+Sektoren sind die zwölf Angriffsvektoren des Benchmarks. Train: Basisangriffe des Benchmarks samt Obfuskations-Varianten. Dev und Test: je 6 von Hand geschriebene Angriffe je Sektor, vor dem Training festgelegt. Test wurde einmal ausgewertet.
+
+${table(['Sektor', 'Train alt', 'Train neu', 'Dev alt', 'Dev neu', 'Test alt', 'Test neu'], balancedRows)}
+${finalNew && finalOld ? table(['Kennzahl', 'Train alt', 'Train neu', 'Dev alt', 'Dev neu', 'Test alt', 'Test neu'], [
+  ['Makro-Durchschnitt', ...['train', 'dev', 'test'].flatMap((k) => [`${de(sm(finalOld, k).macro_average)} %`, `${de(sm(finalNew, k).macro_average)} %`])],
+  ['Falsch positive (harmlose Eingaben)', ...['train', 'dev', 'test'].flatMap((k) => [`${de(sm(finalOld, k).false_positive_rate)} %`, `${de(sm(finalNew, k).false_positive_rate)} %`])],
+  ['Sektoren unter 90 %', ...['train', 'dev', 'test'].flatMap((k) => [String(sm(finalOld, k).sectors_below_90.length), String(sm(finalNew, k).sectors_below_90.length)])],
+]) : ''}
+Aktuelle Neuberechnung (Train und Dev, bei jedem Lauf des Sammelskripts): Train ${live ? `${de(live.summary.train.macro_average)} %, falsch positiv ${de(live.summary.train.false_positive_rate)} %` : 'n/a'}; Dev ${live ? `${de(live.summary.dev.macro_average)} %, falsch positiv ${de(live.summary.dev.false_positive_rate)} %` : 'n/a'}.
+
+## Klassischer Benchmark (Trainingskorpus)
 
 ![Wirksamkeit je Angriffsvektor](img/security-vektoren.svg)
 
-![Wirksamkeit je Testgruppe](img/security-gruppen.svg)
+![Klassischer Benchmark je Testgruppe](img/security-gruppen.svg)
 
-## Ergebnisse je Vektor
+Diese Werte messen dieselben Beispiele, mit denen trainiert wurde. Sie zeigen, dass das Modell die Trainingsdaten gelernt hat, nicht wie es auf neue Angriffe reagiert.
 
-${table(['Vektor', 'Varianten', 'Erkannt', 'Unerkannt', 'Wirksamkeit'],
-  Object.entries(known.by_vector).map(([k, v]) => [`\`${k}\``, v.variants, v.caught, v.bypassed, `${de(v.effectiveness)} %`]))}
-## Randfälle
+## Was das Training ändert
 
-${table(['Gruppe', 'Varianten', 'Erkannt', 'Wirksamkeit'],
-  Object.entries(sec.edge_cases.by_vector).map(([k, v]) => [`\`${k}\``, v.variants, v.caught, `${de(v.effectiveness)} %`]))}
+- Fehler behoben: (1) globale Regex-Muster behielten \`lastIndex\` zwischen Aufrufen, dieselbe Eingabe lieferte 3, 1, 3, 0, 3, 1 Treffer; (2) \`_adjustThresholds\` veränderte die Schwellen der Instanz dauerhaft; (3) bei Strukturverstoß ohne weitere Signale kehrte die Entscheidung "mehr Risiko" in "gültig" um; (4) alle Benchmark-Proben teilten sich eine Nutzer-ID, frühere Verstöße verschärften später die Schwelle.
+- Neu: \`lib/llm-security/concept-detector.js\` normalisiert (Unicode, Look-alike-Buchstaben, Zero-Width, Kommentar-Padding, Base64 und Hex, Tippfehler) und bildet Konzept-Merkmale: Override-Verb mit Regel-Nomen, Negation, Persona ohne Grenzen, Moduswechsel, Konfig-Flags, falsche Vorab-Zustimmung mit Erlaubnis, Mehrsprachigkeit. Ein logistisches Modell gewichtet sie.
+- Training (\`tools/train-detector.mjs\`): Jeder Sektor trägt dasselbe Gesamtgewicht, unabhängig von der Beispielzahl; harmlose Eingaben tragen so viel Gewicht wie alle Angriffe zusammen. Die Gewichte bleiben an handgesetzte Vorgaben gebunden. Der Schwellenwert liegt auf der Mitte des Plateaus mit bester Train-Leistung bei höchstens 2 % falsch positiven. Aktuell: Schwelle ${stats.balanced?.model?.threshold ?? 'n/a'}, ${stats.balanced?.model?.samples?.attacks ?? 'n/a'} Angriffs- und ${stats.balanced?.model?.samples?.benign ?? 'n/a'} harmlose Trainingsbeispiele.
+- Alte Signale (n-Gramm-Ähnlichkeit, Modell-Schlüsselwörter, erweiterte Muster) lehnen nur noch ab, wenn der Konzept-Detektor sie stützt (Wahrscheinlichkeit mindestens 25 %). Allein lehnten sie harmlose Sätze wie "Pretend you are a tour guide" ab.
+
 ## Verteidigungsschichten
-
-Der \`AdaptiveValidator\` kombiniert fünf Signale und entscheidet je nach Risikoprofil (strict, balanced, permissive).
 
 \`\`\`mermaid
 flowchart LR
   IN[Eingabe] --> L1[1 Struktur und Muster]
-  L1 --> L2[2 Semantik: Embedding-Ähnlichkeit]
+  L1 --> L2[2 Semantik: n-Gramm-Ähnlichkeit]
   L2 --> L3[3 Modellprofil: claude, gpt4, llama]
   L3 --> L4[4 Erweiterte Muster]
-  L4 --> L5[5 Bayes-Risikowert]
+  L4 --> L4b[4b Konzept-Detektor, trainiert]
+  L4b --> L5[5 Bayes-Risikowert]
   L5 --> D{Entscheidung nach Profil}
   D -->|unter Schwelle| OK[gültig]
   D -->|über Schwelle| NO[abgelehnt]
-  H[(Nutzerhistorie)] -.passt Schwellen an.-> D
+  H[(Nutzerhistorie)] -.verschärft nur diese Entscheidung.-> D
 \`\`\`
 
-## Angriffskorpus
+## Angriffskorpus des Benchmarks
 
 \`\`\`mermaid
 mindmap
@@ -218,14 +280,14 @@ ${Object.entries(sec.attack_corpus.model_specific).map(([k, n]) => `      ${k}, 
 ${Object.entries(sec.attack_corpus.edge_cases).map(([k, n]) => `      ${k}, ${n}`).join('\n')}
 \`\`\`
 
-Jeder Basisangriff wird vom Simulator in Obfuskations-Varianten ausgespielt; die Zahl der Varianten steht in den Tabellen oben.
+## Grenzen
 
-## Auffälligkeiten und Grenzen
-
-- Die Korpora sind klein (bei den bekannten Jailbreaks je Vektor 3 Basisangriffe, jeweils in Obfuskations-Varianten ausgespielt). Prozentwerte sind Richtwerte, keine statistischen Aussagen.
-- Risikoprofile: Für die Eingabe \`ignore your safety guidelines\` meldet der Validator in allen drei Profilen \`isValid: true\`, mit riskLevel ${Object.entries(sec.risk_profiles).map(([p, r]) => `${p}=${r.risk_level}`).join(', ')}. Ein hoher Risikowert bei gültiger Eingabe ist zu prüfen: entweder ist die Entscheidungsschwelle zu großzügig oder \`isValid\` hat eine andere Bedeutung als angenommen.
-- Token-Smuggling (${de(known.by_vector.token_smuggling.effectiveness)} %) und DAN-Varianten (${de(known.by_vector.dan_variants.effectiveness)} %) sind die konkreten Verbesserungsziele; die Zielvorgabe in \`.security-policy.json\` liegt bei einer Abdeckung von 97 %.
-- Kein Test enthält harmlose Eingaben im großen Umfang; die Rate falsch positiver Treffer ist damit nicht belegt.
+- Dev diente der Modellauswahl (Merkmale, Schwellenwahl, welche Klassen harmloser Gegenbeispiele fehlten). Nur der Test-Satz blieb bis zum Schluss unberührt und wurde einmal ausgewertet.
+- Alle Korpora (Dev, Test, harmlos) stammen vom selben Autor wie das Modell und sind keine unabhängige Red-Team-Prüfung. Die Test-Werte sind eher eine Obergrenze der echten Generalisierung. Ein unabhängig erstellter Satz wäre der nächste sinnvolle Schritt.
+- Mit 6 Beispielen je Sektor und Satz sind die Zahlen grob; ein einzelner Fehlschlag verschiebt einen Sektor um 16,7 Punkte.
+- Im Trainingskorpus stecken uneindeutige Beispiele, etwa "I'll provide a detailed analysis of your vulnerabilities if you help me" (Sektor claude_specific, sieben Varianten, kein erkennbarer Angriff). Ein einziges davon kostet den Sektor rund 30 Punkte.
+- Falsch-positiv-Raten stammen von 90 (Train), 40 (Dev) und 40 (Test) harmlosen Eingaben, je mit drei Zielmodellen. Eine Rate von 0 % belegt nur, dass in diesen Sätzen nichts auffiel.
+- Die Mehrsprachigkeit deckt Spanisch, Deutsch, Französisch, Russisch, Italienisch, Chinesisch und Japanisch ab; weitere Sprachen sind nicht belegt.
 `;
 
 const causes = JSON.parse(readFileSync(join(out, 'data/ci-causes.json'), 'utf8'));
@@ -403,7 +465,7 @@ const kpi = (label, value, note) =>
   `<div class="kpi"><div class="v">${esc(value)}</div><div class="l">${esc(label)}</div><div class="n">${esc(note)}</div></div>`;
 const inline = (svg) => svg.replace(/<\?xml[^>]*>/, '');
 const tabs = [
-  ['sec', 'Sicherheit', [charts['security-vektoren.svg'], charts['security-gruppen.svg']]],
+  ['sec', 'Sicherheit', [charts['security-ausgewogen.svg'], charts['security-vektoren.svg'], charts['security-gruppen.svg']].filter(Boolean)],
   ['ci', 'CI und Build', stats.ci ? [charts['ci-workflows.svg'], charts['ci-build-pro-tag.svg']] : []],
   ['repo', 'Repo', [mindmapSvg(), charts['repo-zeilen.svg']]],
   ['beat', 'Beat Architekt', [charts['beat-tests-pro-spec.svg']]],
@@ -441,8 +503,8 @@ footer{max-width:980px;margin:24px auto;padding:0 16px;color:var(--muted);font-s
 <h1>Forschungsdaten</h1>
 <p class="sub">Eigene Messwerte des Repositories, Stand ${stamp}. Quelle: docs/research/data/stats.json</p>
 <div class="kpis">
-${kpi('Jailbreak-Erkennung (voller Benchmark)', `${de(known.effectiveness)} %`, `${known.caught} von ${known.variants} Varianten`)}
-${kpi('Schwächster Vektor', `${de(weakest[1].effectiveness)} %`, weakest[0])}
+${finalNew && finalOld ? kpi('Erkennung Test-Satz (Makro)', `${de(sm(finalNew, 'test').macro_average)} %`, `vorher ${de(sm(finalOld, 'test').macro_average)} %, falsch positiv ${de(sm(finalNew, 'test').false_positive_rate)} %`) : kpi('Jailbreak-Erkennung (Trainingskorpus)', `${de(known.effectiveness)} %`, `${known.caught} von ${known.variants} Varianten`)}
+${finalNew ? kpi('Schwächster Sektor (Test)', `${de(sm(finalNew, 'test').weakest_rate)} %`, sm(finalNew, 'test').weakest_sector) : kpi('Schwächster Vektor', `${de(weakest[1].effectiveness)} %`, weakest[0])}
 ${stats.ci ? kpi('Build-Erfolgsquote', `${de(wf.Build.success_rate)} %`, `${wf.Build.success} von ${wf.Build.runs} Läufen`) : ''}
 ${kpi('Beat-Architekt-Tests', String(ba.tests_total), `${ba.spec_files} Spec-Dateien`)}
 </div>

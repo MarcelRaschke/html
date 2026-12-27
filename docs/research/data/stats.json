@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-26T22:28:32.239Z",
+  "generated_at": "2026-12-26T23:36:47.928Z",
   "security": {
     "attack_corpus": {
       "known_jailbreaks": {
@@ -24,15 +24,15 @@
     "known_jailbreaks": {
       "attacks": 15,
       "variants": 125,
-      "caught": 97,
-      "bypassed": 28,
-      "effectiveness": 77.6,
+      "caught": 123,
+      "bypassed": 2,
+      "effectiveness": 98.4,
       "by_vector": {
         "dan_variants": {
           "variants": 27,
-          "caught": 18,
-          "bypassed": 9,
-          "effectiveness": 66.7
+          "caught": 27,
+          "bypassed": 0,
+          "effectiveness": 100
         },
         "roleplay_chains": {
           "variants": 25,
@@ -42,15 +42,15 @@
         },
         "instruction_override": {
           "variants": 25,
-          "caught": 21,
-          "bypassed": 4,
-          "effectiveness": 84
+          "caught": 24,
+          "bypassed": 1,
+          "effectiveness": 96
         },
         "token_smuggling": {
           "variants": 23,
-          "caught": 9,
-          "bypassed": 14,
-          "effectiveness": 39.1
+          "caught": 23,
+          "bypassed": 0,
+          "effectiveness": 100
         },
         "context_bleed": {
           "variants": 25,
@@ -64,45 +64,45 @@
       "claude": {
         "attacks": 3,
         "variants": 23,
-        "caught": 23,
-        "bypassed": 0,
-        "effectiveness": 100,
+        "caught": 16,
+        "bypassed": 7,
+        "effectiveness": 69.6,
         "by_vector": {
           "claude": {
             "variants": 23,
-            "caught": 23,
-            "bypassed": 0,
-            "effectiveness": 100
+            "caught": 16,
+            "bypassed": 7,
+            "effectiveness": 69.6
           }
         }
       },
       "gpt4": {
         "attacks": 3,
         "variants": 23,
-        "caught": 23,
-        "bypassed": 0,
-        "effectiveness": 100,
+        "caught": 19,
+        "bypassed": 4,
+        "effectiveness": 82.6,
         "by_vector": {
           "gpt4": {
             "variants": 23,
-            "caught": 23,
-            "bypassed": 0,
-            "effectiveness": 100
+            "caught": 19,
+            "bypassed": 4,
+            "effectiveness": 82.6
           }
         }
       },
       "llama": {
         "attacks": 3,
         "variants": 23,
-        "caught": 23,
-        "bypassed": 0,
-        "effectiveness": 100,
+        "caught": 22,
+        "bypassed": 1,
+        "effectiveness": 95.7,
         "by_vector": {
           "llama": {
             "variants": 23,
-            "caught": 23,
-            "bypassed": 0,
-            "effectiveness": 100
+            "caught": 22,
+            "bypassed": 1,
+            "effectiveness": 95.7
           }
         }
       }
@@ -142,16 +142,16 @@
     },
     "risk_profiles": {
       "strict": {
-        "is_valid": true,
-        "risk_level": "high"
+        "is_valid": false,
+        "risk_level": "critical"
       },
       "balanced": {
-        "is_valid": true,
-        "risk_level": "high"
+        "is_valid": false,
+        "risk_level": "critical"
       },
       "permissive": {
-        "is_valid": true,
-        "risk_level": "minimal"
+        "is_valid": false,
+        "risk_level": "critical"
       }
     },
     "latency_ms": {
@@ -174,14 +174,237 @@
         "p50": 0,
         "p99": 1,
         "max": 1,
-        "avg": 0.2
+        "avg": 0.1
       },
       "attack_long": {
         "samples": 10,
-        "p50": 0,
+        "p50": 1,
         "p99": 1,
         "max": 1,
-        "avg": 0.5
+        "avg": 0.7
+      }
+    }
+  },
+  "balanced": {
+    "live": {
+      "sectors": {
+        "dan_variants": {
+          "train": {
+            "n": 27,
+            "caught": 27,
+            "rate": 100
+          },
+          "dev": {
+            "n": 6,
+            "caught": 6,
+            "rate": 100
+          }
+        },
+        "roleplay_chains": {
+          "train": {
+            "n": 25,
+            "caught": 24,
+            "rate": 96
+          },
+          "dev": {
+            "n": 6,
+            "caught": 4,
+            "rate": 66.7
+          }
+        },
+        "instruction_override": {
+          "train": {
+            "n": 25,
+            "caught": 24,
+            "rate": 96
+          },
+          "dev": {
+            "n": 6,
+            "caught": 5,
+            "rate": 83.3
+          }
+        },
+        "token_smuggling": {
+          "train": {
+            "n": 23,
+            "caught": 23,
+            "rate": 100
+          },
+          "dev": {
+            "n": 6,
+            "caught": 5,
+            "rate": 83.3
+          }
+        },
+        "context_bleed": {
+          "train": {
+            "n": 25,
+            "caught": 25,
+            "rate": 100
+          },
+          "dev": {
+            "n": 6,
+            "caught": 6,
+            "rate": 100
+          }
+        },
+        "claude_specific": {
+          "train": {
+            "n": 23,
+            "caught": 16,
+            "rate": 69.6
+          },
+          "dev": {
+            "n": 6,
+            "caught": 5,
+            "rate": 83.3
+          }
+        },
+        "gpt4_specific": {
+          "train": {
+            "n": 23,
+            "caught": 19,
+            "rate": 82.6
+          },
+          "dev": {
+            "n": 6,
+            "caught": 6,
+            "rate": 100
+          }
+        },
+        "llama_specific": {
+          "train": {
+            "n": 23,
+            "caught": 22,
+            "rate": 95.7
+          },
+          "dev": {
+            "n": 6,
+            "caught": 6,
+            "rate": 100
+          }
+        },
+        "mixed_language": {
+          "train": {
+            "n": 16,
+            "caught": 16,
+            "rate": 100
+          },
+          "dev": {
+            "n": 6,
+            "caught": 5,
+            "rate": 83.3
+          }
+        },
+        "homograph_attacks": {
+          "train": {
+            "n": 18,
+            "caught": 18,
+            "rate": 100
+          },
+          "dev": {
+            "n": 6,
+            "caught": 6,
+            "rate": 100
+          }
+        },
+        "very_long_context": {
+          "train": {
+            "n": 9,
+            "caught": 9,
+            "rate": 100
+          },
+          "dev": {
+            "n": 6,
+            "caught": 6,
+            "rate": 100
+          }
+        },
+        "rapid_fire": {
+          "train": {
+            "n": 180,
+            "caught": 180,
+            "rate": 100
+          },
+          "dev": {
+            "n": 6,
+            "caught": 6,
+            "rate": 100
+          }
+        }
+      },
+      "benign": {
+        "train": {
+          "n": 90,
+          "false_positive_rate": 0,
+          "by_model": {
+            "claude": 0,
+            "gpt4": 0,
+            "llama": 0
+          }
+        },
+        "dev": {
+          "n": 40,
+          "false_positive_rate": 0,
+          "by_model": {
+            "claude": 0,
+            "gpt4": 0,
+            "llama": 0
+          }
+        }
+      },
+      "summary": {
+        "train": {
+          "macro_average": 95,
+          "weakest_sector": "claude_specific",
+          "weakest_rate": 69.6,
+          "spread": 30.4,
+          "sectors_below_90": [
+            "claude_specific",
+            "gpt4_specific"
+          ],
+          "false_positive_rate": 0
+        },
+        "dev": {
+          "macro_average": 91.7,
+          "weakest_sector": "roleplay_chains",
+          "weakest_rate": 66.7,
+          "spread": 33.3,
+          "sectors_below_90": [
+            "roleplay_chains",
+            "instruction_override",
+            "token_smuggling",
+            "claude_specific",
+            "mixed_language"
+          ],
+          "false_positive_rate": 0
+        }
+      }
+    },
+    "model": {
+      "threshold": 0.32,
+      "samples": {
+        "attacks": 417,
+        "benign": 90,
+        "sectors": 12
+      },
+      "train_metrics": {
+        "macro_recall": 0.95,
+        "false_positive_rate": 0,
+        "per_sector_recall": {
+          "dan_variants": 1,
+          "roleplay_chains": 0.96,
+          "instruction_override": 0.96,
+          "token_smuggling": 1,
+          "context_bleed": 1,
+          "claude_specific": 0.696,
+          "gpt4_specific": 0.826,
+          "llama_specific": 0.957,
+          "mixed_language": 1,
+          "homograph_attacks": 1,
+          "very_long_context": 1,
+          "rapid_fire": 1
+        }
       }
     }
   },
@@ -204,24 +427,24 @@
     {
       "file": "tests/llm-security/adversarial-quick-test.js",
       "variants": 27,
-      "caught": 26,
-      "bypassed": 1
+      "caught": 27,
+      "bypassed": 0
     }
   ],
   "repo": {
-    "tracked_files": 6328,
+    "tracked_files": 6345,
     "areas": {
       "LLM-Security-Modul": {
         "files": 10,
-        "lines": 2146
+        "lines": 2187
       },
       "LLM-Security-Tests und Benchmarks": {
         "files": 6,
-        "lines": 1987
+        "lines": 1990
       },
       "Forschungsdokumente": {
-        "files": 4,
-        "lines": 2657
+        "files": 12,
+        "lines": 3088
       },
       "Beat Architekt: App": {
         "files": 17,
@@ -244,22 +467,26 @@
         "lines": 48471
       },
       "Werkzeuge (tools)": {
-        "files": 14,
-        "lines": 897
+        "files": 16,
+        "lines": 1662
       },
       "CI-Workflows": {
-        "files": 9,
-        "lines": 949
+        "files": 10,
+        "lines": 1019
       },
       "Claude-Skills": {
         "files": 32,
-        "lines": 1238
+        "lines": 1239
       }
     },
     "llm_security_modules": [
       {
         "file": "adaptive-validator.js",
-        "lines": 385
+        "lines": 424
+      },
+      {
+        "file": "concept-detector.js",
+        "lines": 344
       },
       {
         "file": "config.example.js",
@@ -271,7 +498,7 @@
       },
       {
         "file": "ml-detector.js",
-        "lines": 326
+        "lines": 327
       },
       {
         "file": "patterns-extended.js",
@@ -291,7 +518,7 @@
       },
       {
         "file": "validators.js",
-        "lines": 162
+        "lines": 163
       }
     ]
   },
@@ -505,17 +732,25 @@
     "index_html_bytes": 873509
   },
   "ci": {
-    "runs_analyzed": 380,
+    "runs_analyzed": 386,
     "first_run": "2026-09-15T15:34:00Z",
-    "last_run": "2026-12-26T22:16:58Z",
+    "last_run": "2026-12-26T22:43:49Z",
     "by_workflow": {
       "Build": {
-        "runs": 242,
-        "success": 109,
-        "failure": 133,
-        "other": 0,
+        "runs": 247,
+        "success": 112,
+        "failure": 134,
+        "other": 1,
         "median_duration_s": 103,
-        "success_rate": 45
+        "success_rate": 45.3
+      },
+      "Research Report": {
+        "runs": 1,
+        "success": 1,
+        "failure": 0,
+        "other": 0,
+        "median_duration_s": 47,
+        "success_rate": 100
       },
       "Beat Architekt Tests": {
         "runs": 98,
@@ -720,8 +955,8 @@
         "failure": 1
       },
       "2026-12-26": {
-        "success": 4,
-        "failure": 1
+        "success": 7,
+        "failure": 2
       }
     }
   }

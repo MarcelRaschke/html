@@ -6,6 +6,7 @@ import { execFileSync, spawnSync } from 'node:child_process';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, extname } from 'node:path';
 import { createAdaptiveValidator } from '../../lib/llm-security/adaptive-validator.js';
+import { evaluate } from '../../benchmarks/balanced-eval.js';
 import {
   BenchmarkRunner,
   KNOWN_JAILBREAKS,
@@ -217,9 +218,17 @@ function collectCi() {
   };
 }
 
+async function collectBalanced() {
+  log('security: balanced evaluation (train, dev)');
+  const live = await evaluate(() => createAdaptiveValidator('balanced'), { splits: ['train', 'dev'] });
+  const model = JSON.parse(readFileSync(join(root, 'lib/llm-security/models/concept-weights.json'), 'utf8'));
+  return { live, model: { threshold: model.threshold, samples: model.samples, train_metrics: model.train_metrics } };
+}
+
 const stats = {
   generated_at: new Date().toISOString(),
   security: await collectSecurity(),
+  balanced: await collectBalanced(),
   unit_tests: [
     'tests/llm-security/test.js',
     'tests/llm-security/phase2-ml-detectors.js',
