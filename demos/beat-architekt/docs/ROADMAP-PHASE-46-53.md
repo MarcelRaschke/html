@@ -24,7 +24,7 @@ Festgelegte Entscheidungen:
 | Anthropic-Aufrufe | drei `fetch`-Aufrufe direkt aus dem Browser, Modell fest `claude-opus-4-1`; nur `x-api-key` und `content-type`, ohne `anthropic-version`; Schluessel im Klartext in localStorage (`anthropicApiKey`, alt `claudeApiKey`); `generatePatternFromPrompt()` doppelt definiert (Z. 7230 tot, Z. 9973 aktiv) | offener Punkt 1 und 2 aus Phase 45, Phase 49 |
 | KI-Kennzeichnung | Audio-Exporte gekennzeichnet (Phase 45); Video-Export (`startVideoExport()`, WebM ueber MediaRecorder) und Stem-Exporte ohne Kennzeichnung | offener Punkt 3 aus Phase 45, Phase 50 |
 | Kollaboration (Phase 41) | Transport nur BroadcastChannel; `collabSend()` und `collabOnMessage()` sprechen den Kanal direkt an; die reine Dokumentlogik (`collabCreateDoc()`, `collabMerge()`, `collabAuthorize()`) ist transportunabhaengig | nur gleicher Browser, Phase 51 |
-| Barrierefreiheit | axe-core ohne kritische und ernste Befunde (Phase 45); kein Test mit Bildschirmleser | offener Punkt 4 aus Phase 45, Phase 53 |
+| Barrierefreiheit | axe-core ohne kritische und ernste Befunde (Phase 45); kein Test mit Bildschirmleser; Phase 53 hat einen Vorab-Audit ergänzt, die Läufe mit NVDA und VoiceOver fehlen weiter | offener Punkt 4 aus Phase 45, Phase 53 (abgenommen mit Vorbehalt) |
 | Tests | Specs 01 bis 17 auf `main`, 18 mit #324; keiner deckt Stems, Cloud Sync, Release-Planung oder Workspaces ab | jede Phase bringt ihre Abnahme als Spec mit |
 
 ## 2. Abhaengigkeiten
@@ -295,8 +295,9 @@ Abnahme:
 - axe-core bleibt ohne kritische und ernste Befunde.
 - Fuer jede Behebung gibt es einen Regressionstest, wo das automatisch pruefbar ist.
 
-Stand: Vorab-Audit und Regressionstests umgesetzt (2026-12-29), Läufe mit NVDA und VoiceOver stehen aus. Abnahme `tests/specs/27-bildschirmleser.spec.js`, Protokoll mit Aufgaben, Prüfstand und Befundliste in `docs/BILDSCHIRMLESER-PROTOKOLL.md`. Festlegungen und Abweichungen:
+Stand: abgenommen am 2026-12-29 auf Anweisung des Projektinhabers. Grundlage der Abnahme sind der Vorab-Audit und die Regressionstests; die Läufe mit NVDA und VoiceOver wurden nicht durchgeführt und sind nicht Teil dieser Abnahme (siehe Vorbehalt unten). Abnahme `tests/specs/27-bildschirmleser.spec.js`, Protokoll mit Aufgaben, Prüfstand und Befundliste in `docs/BILDSCHIRMLESER-PROTOKOLL.md`. Festlegungen und Abweichungen:
 
+- Vorbehalt: Das Abnahmekriterium "Alle Aufgaben sind ohne Blocker erledigt" ist mit echten Bildschirmlesern nicht belegt. Belegt sind die Rollen, Namen, Zustände, Fokusfolge und Ansagetexte im Accessibility-Tree von Chromium. Aussprache, Browse- und Fokusmodus von NVDA und die VoiceOver-Rotor-Navigation sind ungeprüft. Die Läufe können jederzeit nachgeholt werden; das Protokoll bleibt dafür leer und vollständig vorbereitet.
 - Die Läufe mit echten Bildschirmlesern kann kein Testlauf ersetzen; das Protokoll hat dafür leere Ergebnistabellen. Der Vorab-Audit prüft in Chromium Rollen, Namen, Zustände, Fokusfolge und den Ansagetext der Status-Region, nicht die Aussprache.
 - Der Audit fand drei Blocker, die axe nicht meldet: das Schrittraster (128 `div` mit `onclick`, ohne Rolle, Namen und Fokus), das Schritt-Menü und die Karten der Features-Ansicht (`div` mit `onclick`). Alle sind behoben (ARIA-Raster mit einem Tabstopp, Pfeiltasten, Leertaste; Menü als Dialog mit Menü-Taste, Escape und Fokusrückgabe; Kartenkopf als Schaltfläche mit `aria-expanded`).
 - Neu ist eine unsichtbare Status-Region (`#a11yAnnouncer`, `announce()`): Wiedergabe, Preset, Speichern, Export und Live-Raum werden angesagt; während der Wiedergabe sagt sie nichts pro Step an.

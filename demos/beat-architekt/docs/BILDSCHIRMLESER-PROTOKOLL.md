@@ -152,6 +152,9 @@ Regel: jeder Befund mit "Blocker" oder "ernst" bekommt eine Behebung und, wo aut
 
 ## 8. Abnahme
 
+Stand 2026-12-29: abgenommen auf Anweisung des Projektinhabers, ohne Läufe mit echten Bildschirmlesern. Die Ergebnistabellen in Abschnitt 5 bis 7 sind leer, weil kein Lauf stattfand; sie werden nicht nachträglich befüllt, ohne dass ein Lauf stattgefunden hat. Belegt ist der Vorab-Audit (Abschnitt 2) mit den Regressionstests; ungeprüft bleiben Aussprache, Browse- und Fokusmodus von NVDA und die Rotor-Navigation von VoiceOver. Werden die Läufe nachgeholt, gelten die Kriterien unten unverändert.
+
+
 - Alle fünf Aufgaben sind in jeder gewählten Kombination ohne Blocker erledigt.
 - axe-core bleibt ohne kritische und ernste Befunde (`tests/specs/16-compliance-a11y.spec.js`).
 - Für jede Behebung gibt es einen Regressionstest, wo das automatisch prüfbar ist.
