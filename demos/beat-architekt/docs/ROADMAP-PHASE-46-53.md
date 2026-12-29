@@ -295,7 +295,13 @@ Abnahme:
 - axe-core bleibt ohne kritische und ernste Befunde.
 - Fuer jede Behebung gibt es einen Regressionstest, wo das automatisch pruefbar ist.
 
-Stand: offen.
+Stand: Vorab-Audit und Regressionstests umgesetzt (2026-12-29), Läufe mit NVDA und VoiceOver stehen aus. Abnahme `tests/specs/27-bildschirmleser.spec.js`, Protokoll mit Aufgaben, Prüfstand und Befundliste in `docs/BILDSCHIRMLESER-PROTOKOLL.md`. Festlegungen und Abweichungen:
+
+- Die Läufe mit echten Bildschirmlesern kann kein Testlauf ersetzen; das Protokoll hat dafür leere Ergebnistabellen. Der Vorab-Audit prüft in Chromium Rollen, Namen, Zustände, Fokusfolge und den Ansagetext der Status-Region, nicht die Aussprache.
+- Der Audit fand drei Blocker, die axe nicht meldet: das Schrittraster (128 `div` mit `onclick`, ohne Rolle, Namen und Fokus), das Schritt-Menü und die Karten der Features-Ansicht (`div` mit `onclick`). Alle sind behoben (ARIA-Raster mit einem Tabstopp, Pfeiltasten, Leertaste; Menü als Dialog mit Menü-Taste, Escape und Fokusrückgabe; Kartenkopf als Schaltfläche mit `aria-expanded`).
+- Neu ist eine unsichtbare Status-Region (`#a11yAnnouncer`, `announce()`): Wiedergabe, Preset, Speichern, Export und Live-Raum werden angesagt; während der Wiedergabe sagt sie nichts pro Step an.
+- Sprache: `lang="de"` am Dokument, `lang="en"` am englisch beschrifteten Bereich "Beat Architekt", an sieben englischen Panels und am Schritt-Menü.
+- Zwei bestehende Funktionsfehler traten dabei zutage und sind behoben: Preset, Zufall, Leeren, Undo und KI änderten nur das Modell, das sichtbare Raster blieb leer; und die Pattern-Länge änderte die Spaltenzahl nicht (V9 und V10 im Protokoll).
 
 ## 4. Arbeitsweise
 

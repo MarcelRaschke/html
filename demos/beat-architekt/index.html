@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="de">
 <head>
 <meta charset="UTF-8">
 <!-- Phase 46: Content-Security-Policy. Die sha256-Werte sind die Hashes der Inline-Skripte (ohne das Lade-Skript); nach jeder Skript-Aenderung: node demos/beat-architekt/tools/csp-hash.cjs --write.
@@ -10,7 +10,7 @@
 (function () {
   var m = document.createElement('meta');
   m.httpEquiv = 'Content-Security-Policy';
-  m.content = "default-src 'none'; script-src 'self' blob: 'wasm-unsafe-eval' 'sha256-rm/kCrwoh73QWoa6S+o914bKlpQ0lhs5px8zlC2PtEE=' 'sha256-Ud5DBKulSTyv9syiVZ7qGUPQfoMBBHcO2xwDbEIdSX0='; worker-src blob:; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob:; media-src 'self' data: blob:; connect-src 'self' https: wss: ws://localhost:* ws://127.0.0.1:* http://localhost:* http://127.0.0.1:*; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'";
+  m.content = "default-src 'none'; script-src 'self' blob: 'wasm-unsafe-eval' 'sha256-hS8xkco0Kaf2zAGuPz/tZ9x+3EdmV3toIuCMgXBBMhk=' 'sha256-hfOYAB6SeP30AI1Fn2C2NJIK8L/36mH99hQG5xEvOs8='; worker-src blob:; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob:; media-src 'self' data: blob:; connect-src 'self' https: wss: ws://localhost:* ws://127.0.0.1:* http://localhost:* http://127.0.0.1:*; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'";
   document.head.appendChild(m);
 })();
 </script>
@@ -528,6 +528,11 @@ body::before {
   justify-content: center;
 }
 .ba-step-num.beat { color: var(--cyan); font-weight: 700; }
+/* Phase 53: Zeilen des ARIA-Rasters erzeugen keine eigene Box; Zellen bleiben Rasterelemente von .ba-grid */
+.ba-row { display: contents; }
+.ba-cell:focus-visible { outline: 2px solid var(--cyan); outline-offset: 1px; z-index: 1; }
+/* Phase 53: nur fuer Bildschirmleser; sichtbar nie */
+.sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; }
 
 /* AI Pattern Buttons */
 .ai-patterns {
@@ -744,6 +749,9 @@ button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-vis
 </head>
 <body>
 
+<!-- Phase 53: Ansagen fuer Bildschirmleser (Wiedergabe, Export, Live-Raum); gefuellt ueber announce() -->
+<div id="a11yAnnouncer" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></div>
+
 <!-- Phase 49: Hinweis nach dem einmaligen Loeschen eines alten Anthropic-Schluessels (nur dann sichtbar) -->
 <div id="aiKeyRetiredNotice" role="status" aria-live="polite" hidden style="position:fixed;top:12px;left:50%;transform:translateX(-50%);z-index:1100;max-width:min(560px,92vw);padding:10px 12px;background:var(--bg-card);border:1px solid var(--gold);border-radius:8px;box-shadow:0 10px 30px rgba(0,0,0,0.5);font-size:11px;color:var(--text-primary);line-height:1.4">
   <div style="display:flex;gap:10px;align-items:flex-start">
@@ -763,7 +771,7 @@ button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-vis
     <span class="version-badge">AI v2.0</span>
   </div>
   <nav class="header-nav">
-    <button class="nav-btn active" data-click="showPanel" data-click-args='["overview"]'>Overview</button>
+    <button class="nav-btn active" aria-current="page" data-click="showPanel" data-click-args='["overview"]'>Overview</button>
     <button class="nav-btn" data-click="showPanel" data-click-args='["features"]'>Features</button>
     <button class="nav-btn" data-click="showPanel" data-click-args='["beat"]'>Beat Architekt</button>
     <button class="nav-btn" data-click="showPanel" data-click-args='["arch"]'>Architektur</button>
@@ -852,7 +860,7 @@ button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-vis
   </div>
 
   <!-- BEAT ARCHITEKT PANEL -->
-  <div id="panel-beat" class="panel">
+  <div id="panel-beat" class="panel" lang="en">
     <div class="hero" style="padding-bottom:24px">
       <h1>Beat <span class="gradient">Architekt</span></h1>
       <p class="subtitle">Drum Machine mit AI Pattern-Generierung — 8 Instrumente × 16 Steps</p>
@@ -881,7 +889,7 @@ button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-vis
             <input type="range" min="0" max="100" value="0" id="swingSlider" aria-label="Swing (Prozent)" data-input="setSwing" data-input-args='["$value"]' style="width:80px">
             <span style="font-size:11px;color:var(--lime);width:20px" id="swingDisplay">0%</span>
           </div>
-          <button class="ba-btn play-btn" id="playBtn" data-click="togglePlay">▶ PLAY</button>
+          <button class="ba-btn play-btn" id="playBtn" data-click="togglePlay"><span aria-hidden="true">▶</span> PLAY</button>
           <button class="ba-btn" data-click="clearGrid">✕ CLEAR</button>
         </div>
       </div>
@@ -892,8 +900,8 @@ button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-vis
 
       <!-- Step Numbers -->
       <div class="ba-grid-wrapper">
-        <div class="ba-grid" id="stepNumbers"></div>
-        <div class="ba-grid" id="beatGrid"></div>
+        <div class="ba-grid" id="stepNumbers" aria-hidden="true"></div>
+        <div class="ba-grid" id="beatGrid" role="grid" aria-label="Schrittraster: 8 Spuren, 16 Steps" aria-multiselectable="true"></div>
       </div>
 
       <div class="ai-patterns">
@@ -1586,6 +1594,9 @@ function uiStepClear(track, step) {
   grid[track][step] = { active: false, velocity: 1.0, pan: 0 };
   markGridEditedByUser(); renderGrid();
   uiRemove('stepMenu');
+  const cell = renderState.gridCells.get(`${track}:${step}`);
+  if (cell) gridFocusCell(cell); // Phase 53: Fokus nicht an <body> verlieren
+  announce('Step gelöscht');
 }
 function uiDeletePattern(id) { return deletePattern(id).then(() => renderPatternLibrary()); }
 
@@ -1645,8 +1656,8 @@ function renderFeatureGrid(containerId, compact = false) {
     card.style.setProperty('--accent-color', `var(--${f.color})`);
     card.style.animationDelay = `${i * 0.04}s`;
     card.innerHTML = `
-      <div class="card-header">
-        <div class="card-icon" style="background:rgba(var(--${escapeHtml(f.color)}-rgb, 0,240,255),0.08)">${escapeHtml(f.icon)}</div>
+      <div class="card-header"${compact ? '' : ' role="button" tabindex="0" aria-expanded="false"'}>
+        <div class="card-icon" aria-hidden="true" style="background:rgba(var(--${escapeHtml(f.color)}-rgb, 0,240,255),0.08)">${escapeHtml(f.icon)}</div>
         <div>
           <div class="card-title">${escapeHtml(f.title)}</div>
           <span class="card-tag"><span class="status-dot ${escapeHtml(f.status)}"></span>${escapeHtml(f.tag)}</span>
@@ -1664,11 +1675,22 @@ function renderFeatureGrid(containerId, compact = false) {
       </div>` : ''}
     `;
     if (!compact) {
-      card.onclick = () => {
+      // Phase 53: der Kopf der Karte ist eine Schaltflaeche (Enter und Leertaste), aria-expanded folgt dem Zustand
+      const header = card.querySelector('.card-header');
+      const toggle = () => {
         const wasExpanded = card.classList.contains('expanded');
-        grid.querySelectorAll('.feature-card').forEach(c => c.classList.remove('expanded'));
-        if (!wasExpanded) card.classList.add('expanded');
+        grid.querySelectorAll('.feature-card').forEach(c => {
+          c.classList.remove('expanded');
+          const h = c.querySelector('.card-header'); if (h) h.setAttribute('aria-expanded', 'false');
+        });
+        if (!wasExpanded) { card.classList.add('expanded'); header.setAttribute('aria-expanded', 'true'); }
       };
+      card.onclick = toggle;
+      header.addEventListener('keydown', e => {
+        if (e.key !== 'Enter' && e.key !== ' ') return;
+        e.preventDefault();
+        toggle();
+      });
     }
     grid.appendChild(card);
   });
@@ -1678,8 +1700,9 @@ function renderFeatureGrid(containerId, compact = false) {
 function showPanel(id) {
   document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
   document.getElementById('panel-' + id).classList.add('active');
-  document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+  document.querySelectorAll('.nav-btn').forEach(b => { b.classList.remove('active'); b.removeAttribute('aria-current'); });
   event.target.classList.add('active');
+  event.target.setAttribute('aria-current', 'page');
   if (id === 'beat') initBeatViz();
   if (id === 'overview') initViz();
 }
@@ -5150,6 +5173,19 @@ function applyDirtyCells() {
   renderState.dirtyGrid.clear();
 }
 
+// Phase 53: Alle vorhandenen Zellen mit dem Modell abgleichen (128 Zellen, nur tatsaechliche Aenderungen schreiben)
+function syncGridCells() {
+  for (const [key, cell] of renderState.gridCells) {
+    const sep = key.indexOf(':');
+    const data = grid[key.slice(0, sep)]?.[Number(key.slice(sep + 1))];
+    if (!data) continue;
+    if (cell.classList.contains('active') !== data.active) cell.classList.toggle('active', data.active);
+    const opacity = data.active ? String(Math.max(0.3, data.velocity)) : '0.1';
+    if (cell.style.opacity !== opacity) cell.style.opacity = opacity;
+  }
+  renderState.dirtyGrid.clear();
+}
+
 function cacheGridCell(track, step, element) {
   // Cache DOM references for efficient updates
   renderState.gridCells.set(`${track}:${step}`, element);
@@ -5274,6 +5310,65 @@ function setSoloTrack(track) {
   renderTrackMuteButtons();
 }
 
+// Phase 53: Schrittraster per Tastatur und Bildschirmleser (ARIA-Raster, Roving Tabindex).
+// Pfeiltasten bewegen den Fokus, Leertaste und Enter schalten den Step, Menue-Taste oder Umschalt+F10 oeffnen
+// das Schritt-Menue (Velocity, Pan, Loeschen). aria-selected folgt der Klasse "active", egal welcher Code sie setzt.
+const gridFocus = { track: null, step: 0 };
+function gridCellAt(trackIndex, step) {
+  const t = TRACKS[trackIndex];
+  return t ? renderState.gridCells.get(`${t.key}:${step}`) : null;
+}
+function gridFocusCell(cell) {
+  if (!cell) return;
+  const prev = renderState.gridCells.get(`${gridFocus.track}:${gridFocus.step}`);
+  if (prev && prev !== cell) prev.tabIndex = -1;
+  cell.tabIndex = 0;
+  gridFocus.track = cell.dataset.track;
+  gridFocus.step = Number(cell.dataset.step);
+  if (document.activeElement !== cell) cell.focus();
+}
+function gridKeydown(e) {
+  const cell = e.target.closest && e.target.closest('.ba-cell');
+  if (!cell || e.altKey || e.metaKey) return;
+  const ti = TRACKS.findIndex(t => t.key === cell.dataset.track);
+  const si = Number(cell.dataset.step);
+  let nt = ti, ns = si;
+  switch (e.key) {
+    case 'ArrowRight': ns = Math.min(STEPS - 1, si + 1); break;
+    case 'ArrowLeft': ns = Math.max(0, si - 1); break;
+    case 'ArrowDown': nt = Math.min(TRACKS.length - 1, ti + 1); break;
+    case 'ArrowUp': nt = Math.max(0, ti - 1); break;
+    case 'Home': ns = 0; if (e.ctrlKey) nt = 0; break;
+    case 'End': ns = STEPS - 1; if (e.ctrlKey) nt = TRACKS.length - 1; break;
+    case ' ':
+    case 'Enter':
+      e.preventDefault();
+      toggleCell(cell.dataset.track, si, cell);
+      return;
+    default: return;
+  }
+  e.preventDefault();
+  gridFocusCell(gridCellAt(nt, ns));
+}
+const gridAriaObserver = new MutationObserver(list => {
+  for (const m of list) {
+    const c = m.target;
+    if (!c.classList || !c.classList.contains('ba-cell')) continue;
+    const on = c.classList.contains('active') ? 'true' : 'false';
+    if (c.getAttribute('aria-selected') !== on) c.setAttribute('aria-selected', on);
+  }
+});
+function bindGridA11y(beatGrid) {
+  if (beatGrid.dataset.a11yBound) return;
+  beatGrid.dataset.a11yBound = '1';
+  beatGrid.addEventListener('keydown', gridKeydown);
+  beatGrid.addEventListener('focusin', e => {
+    const c = e.target.closest && e.target.closest('.ba-cell');
+    if (c) gridFocusCell(c);
+  });
+  gridAriaObserver.observe(beatGrid, { subtree: true, attributes: true, attributeFilter: ['class'] });
+}
+
 function initGrid() {
   TRACKS.forEach(t => {
     grid[t.key] = Array.from({length: STEPS}, () => ({active: false, velocity: 1.0, pan: 0}));
@@ -5284,8 +5379,17 @@ function renderGrid(forceFullRender = false) {
   // Phase 15d: Incremental rendering with dirty flag system
   const beatGrid = document.getElementById('beatGrid');
 
+  bindGridA11y(beatGrid);
+  // Phase 53: Aenderte sich die Step-Zahl (Pattern-Laenge, Undo, Laden, Live-Raum), passen die Zellen nicht mehr; vorher blieben
+  // 16 Spalten stehen, obwohl der Sequencer 8 oder 32 Steps spielte
+  if (renderState.gridCells.size !== TRACKS.length * STEPS) forceFullRender = true;
   if (forceFullRender || renderState.gridCells.size === 0) {
     // Full render only on initial setup or forced update
+    const hadFocus = beatGrid.contains(document.activeElement); // Phase 53: Fokus ueber den Neuaufbau retten
+    const columns = `100px repeat(${STEPS}, 1fr)`;
+    beatGrid.style.gridTemplateColumns = columns;
+    document.getElementById('stepNumbers').style.gridTemplateColumns = columns;
+    beatGrid.setAttribute('aria-label', `Schrittraster: ${TRACKS.length} Spuren, ${STEPS} Steps`);
     beatGrid.innerHTML = '';
     renderState.gridCells.clear();
     renderState.dirtyGrid.clear();
@@ -5294,10 +5398,15 @@ function renderGrid(forceFullRender = false) {
     const fragment = document.createDocumentFragment();
 
     TRACKS.forEach(t => {
+      // Phase 53: ARIA-Raster; die Zeile erzeugt keine Box (display: contents), Zellen bleiben Rasterelemente
+      const row = document.createElement('div');
+      row.className = 'ba-row';
+      row.setAttribute('role', 'row');
       const label = document.createElement('div');
       label.className = 'ba-label';
+      label.setAttribute('role', 'rowheader');
       label.textContent = t.name;
-      fragment.appendChild(label);
+      row.appendChild(label);
 
       for (let s = 0; s < STEPS; s++) {
         const step = grid[t.key][s];
@@ -5306,19 +5415,33 @@ function renderGrid(forceFullRender = false) {
         cell.dataset.track = t.key;
         cell.dataset.step = s;
         cell.style.opacity = step.active ? Math.max(0.3, step.velocity) : '0.1';
+        cell.setAttribute('role', 'gridcell');
+        cell.setAttribute('aria-label', `${t.name}, Step ${s + 1}`);
+        cell.setAttribute('aria-selected', step.active ? 'true' : 'false');
+        cell.tabIndex = -1;
         cell.onclick = () => toggleCell(t.key, s, cell);
         cell.oncontextmenu = (e) => showStepMenu(e, t.key, s);
-        fragment.appendChild(cell);
+        row.appendChild(cell);
 
         // Cache cell reference for future incremental updates
         cacheGridCell(t.key, s, cell);
       }
+      fragment.appendChild(row);
     });
 
+    // Genau eine Zelle liegt in der Tabulatorfolge (Roving Tabindex); die zuletzt benutzte, sonst die erste
+    const keep = (gridFocus.track && renderState.gridCells.get(`${gridFocus.track}:${gridFocus.step}`))
+      || renderState.gridCells.get(`${TRACKS[0].key}:0`);
+    keep.tabIndex = 0;
+
     beatGrid.appendChild(fragment);
+    if (hadFocus) keep.focus();
   } else {
     // Phase 15d: Incremental update - only modified cells
     applyDirtyCells();
+    // Phase 53: Die meisten Aufrufer (Presets, Zufall, Leeren, KI, Undo, Import, Schritt-Menue) aendern nur das Modell und
+    // markieren keine Zellen. Vor Phase 53 blieb das Raster dadurch nach einem Preset leer, obwohl der Sequencer es spielte.
+    syncGridCells();
   }
 
   // Step numbers
@@ -5382,7 +5505,8 @@ function togglePlay() {
   playbackState.playing = isPlaying;
   const btn = document.getElementById('playBtn');
   if (isPlaying) {
-    btn.innerHTML = '■ STOP';
+    btn.innerHTML = '<span aria-hidden="true">■</span> STOP';
+    announce('Wiedergabe gestartet');
     btn.classList.add('playing');
     currentStep = -1;
     // Erster Step mit Vorlauf: bis zum ersten Planen laeuft die Audio-Uhr weiter, ohne Vorlauf klemmt
@@ -5398,7 +5522,8 @@ function togglePlay() {
     startSequencer();
     startMasterRecording();
   } else {
-    btn.innerHTML = '▶ PLAY';
+    btn.innerHTML = '<span aria-hidden="true">▶</span> PLAY';
+    announce('Wiedergabe gestoppt');
     btn.classList.remove('playing');
     if (sequencerAnimId) cancelAnimationFrame(sequencerAnimId);
     clearInterval(intervalId);
@@ -9254,12 +9379,18 @@ function clearGrid() {
   setGridProvenance(null);
   renderGrid();
   pushUndoState('Clear grid');
+  announce('Raster geleert');
 }
 
 function showStepMenu(e, track, step) {
   e.preventDefault();
   const stepData = grid[track][step];
-  const x = e.clientX, y = e.clientY;
+  // Phase 53: per Tastatur (Menue-Taste, Umschalt+F10) liefert der Browser keine Mausposition; dann unter der Zelle oeffnen
+  const opener = renderState.gridCells.get(`${track}:${step}`);
+  const fromKeyboard = e.button !== 2 && opener;
+  const cr = fromKeyboard ? opener.getBoundingClientRect() : null;
+  const x = fromKeyboard ? Math.min(cr.left, window.innerWidth - 180) : e.clientX;
+  const y = fromKeyboard ? Math.min(cr.bottom + 4, window.innerHeight - 220) : e.clientY;
 
   let menu = document.getElementById('stepMenu');
   if (menu) menu.remove();
@@ -9278,19 +9409,29 @@ function showStepMenu(e, track, step) {
       data-change="uiStepPan" data-change-args="${attrJson([track, step, '$value'])}"
       style="width:100px;cursor:pointer;margin-bottom:8px;display:block">
     <button data-click="uiStepClear" data-click-args="${attrJson([track, step])}"
-      style="width:100%;padding:4px;background:#ff3355;color:#fff;border:0;border-radius:4px;cursor:pointer;font-size:11px">Clear</button>
+      style="width:100%;padding:4px;background:#c4122f;color:#fff;border:0;border-radius:4px;cursor:pointer;font-size:11px">Clear</button>
   `;
 
+  const trackName = (TRACKS.find(t => t.key === track) || { name: track }).name;
+  menu.setAttribute('role', 'dialog');
+  menu.setAttribute('lang', 'en');
+  menu.setAttribute('aria-label', `Step ${step + 1} ${trackName}: Velocity und Pan`);
+  menu.tabIndex = -1;
   document.body.appendChild(menu);
-  setTimeout(() => {
-    const closeMenu = (e) => {
-      if (!menu.contains(e.target)) {
-        menu.remove();
-        document.removeEventListener('click', closeMenu);
-      }
-    };
-    document.addEventListener('click', closeMenu);
-  }, 0);
+  // Escape schliesst und gibt den Fokus an die Zelle zurueck; Klick ausserhalb schliesst ohne Fokusbewegung
+  const closeStepMenu = (restoreFocus) => {
+    const hadFocus = menu.contains(document.activeElement);
+    menu.remove();
+    document.removeEventListener('click', closeMenu);
+    if ((restoreFocus || hadFocus) && opener) gridFocusCell(opener);
+  };
+  const closeMenu = (ev) => { if (!menu.contains(ev.target)) closeStepMenu(false); };
+  menu.addEventListener('keydown', ev => {
+    if (ev.key === 'Escape') { ev.preventDefault(); closeStepMenu(true); }
+  });
+  setTimeout(() => document.addEventListener('click', closeMenu), 0);
+  const first = menu.querySelector('input,button');
+  if (first) first.focus();
 }
 
 // AI PATTERNS
@@ -9437,6 +9578,7 @@ function loadPattern(name, density = 0.6, humanize = 0) {
   });
   renderGrid();
   pushUndoState('Load pattern: ' + name);
+  announce(`Pattern ${name} geladen`);
 }
 
 // === PHASE 49: KI-PROXY ===
@@ -9820,6 +9962,7 @@ function savePattern(name, genre = 'custom') {
     req.onerror = () => reject(req.error);
     req.onsuccess = () => {
       currentPatternId = pattern.id;
+      announce(`Pattern ${pattern.name} gespeichert`);
 
       // Phase 48: Cloud Sync gleicht kurz danach ab (nur angemeldet; sonst beim naechsten Abgleich)
       scheduleCloudSync();
@@ -10487,6 +10630,7 @@ function exportPatternAsJSON(id) {
   a.download = (pattern.name || 'pattern') + '_' + pattern.id.split('_')[0] + '.json';
   a.click();
   URL.revokeObjectURL(url);
+  announce(`Pattern ${pattern.name} als JSON exportiert`);
 }
 
 function exportPatternAsMIDI(id) {
@@ -10523,6 +10667,7 @@ function exportPatternAsMIDI(id) {
   a.download = (pattern.name || 'pattern') + '.mid';
   a.click();
   URL.revokeObjectURL(url);
+  announce(`Pattern ${pattern.name} als MIDI exportiert`);
 }
 
 // textEvents: Text-Metaereignisse (FF 01) am Anfang der ersten Spur, z. B. KI-Kennzeichnung (Phase 45)
@@ -10654,6 +10799,7 @@ function exportPatternAsRekordbox(id) {
   a.download = (pattern.name || 'pattern') + '_' + pattern.id.split('_')[0] + '.rbx';
   a.click();
   URL.revokeObjectURL(url);
+  announce(`Pattern ${pattern.name} als Rekordbox-Datei exportiert`);
 }
 
 // Phase 18b: XDJ MIDI Controller Support
@@ -12309,7 +12455,7 @@ function toggleVideoExportVisualizer(analyzer) {
 </div>
 
 <!-- Phase 13: MIDI Controller Panel -->
-<div id="midiPanel" style="position:fixed;bottom:20px;left:820px;width:340px;background:var(--bg-card);border:1px solid rgba(136,119,255,0.3);border-radius:12px;padding:16px;box-shadow:0 20px 60px rgba(0,0,0,0.5);z-index:900;max-height:70vh;overflow-y:auto;display:none">
+<div id="midiPanel" lang="en" style="position:fixed;bottom:20px;left:820px;width:340px;background:var(--bg-card);border:1px solid rgba(136,119,255,0.3);border-radius:12px;padding:16px;box-shadow:0 20px 60px rgba(0,0,0,0.5);z-index:900;max-height:70vh;overflow-y:auto;display:none">
   <div style="font-size:13px;font-weight:600;color:var(--purple);margin-bottom:12px">🎮 MIDI Controller</div>
 
   <!-- MIDI Status -->
@@ -12350,7 +12496,7 @@ function toggleVideoExportVisualizer(analyzer) {
 </div>
 
 <!-- Phase 17: AI Mixing Analysis Panel -->
-<div id="aiMixingPanel" style="position:fixed;bottom:20px;right:20px;width:380px;background:var(--bg-card);border:1px solid rgba(255,136,68,0.3);border-radius:12px;padding:16px;box-shadow:0 20px 60px rgba(0,0,0,0.5);z-index:900;max-height:75vh;overflow-y:auto;display:none">
+<div id="aiMixingPanel" lang="en" style="position:fixed;bottom:20px;right:20px;width:380px;background:var(--bg-card);border:1px solid rgba(255,136,68,0.3);border-radius:12px;padding:16px;box-shadow:0 20px 60px rgba(0,0,0,0.5);z-index:900;max-height:75vh;overflow-y:auto;display:none">
   <div style="font-size:13px;font-weight:600;color:#ff8844;margin-bottom:14px">🎚️ AI Mix Analysis</div>
 
   <!-- Analysis Toggle -->
@@ -12481,7 +12627,7 @@ function toggleVideoExportVisualizer(analyzer) {
 </div>
 
 <!-- Phase 14: Performance Meter Panel -->
-<div id="performanceMeterPanel" style="position:fixed;bottom:20px;right:380px;width:360px;background:var(--bg-card);border:1px solid rgba(68,136,255,0.3);border-radius:12px;padding:16px;box-shadow:0 20px 60px rgba(0,0,0,0.5);z-index:900;max-height:75vh;overflow-y:auto;display:none">
+<div id="performanceMeterPanel" lang="en" style="position:fixed;bottom:20px;right:380px;width:360px;background:var(--bg-card);border:1px solid rgba(68,136,255,0.3);border-radius:12px;padding:16px;box-shadow:0 20px 60px rgba(0,0,0,0.5);z-index:900;max-height:75vh;overflow-y:auto;display:none">
   <div style="font-size:13px;font-weight:600;color:var(--blue);margin-bottom:14px">⚡ Performance Meter</div>
 
   <!-- CPU Usage -->
@@ -12606,7 +12752,7 @@ function toggleVideoExportVisualizer(analyzer) {
 </div>
 
 <!-- Phase 9: AI Remix Generator Panel -->
-<div id="remixPanel" style="position:fixed;bottom:20px;right:20px;width:350px;background:var(--bg-card);border:1px solid rgba(0,240,255,0.3);border-radius:12px;padding:16px;box-shadow:0 20px 60px rgba(0,0,0,0.5);z-index:900;max-height:70vh;overflow-y:auto;display:none">
+<div id="remixPanel" lang="en" style="position:fixed;bottom:20px;right:20px;width:350px;background:var(--bg-card);border:1px solid rgba(0,240,255,0.3);border-radius:12px;padding:16px;box-shadow:0 20px 60px rgba(0,0,0,0.5);z-index:900;max-height:70vh;overflow-y:auto;display:none">
   <div style="font-size:13px;font-weight:600;color:var(--cyan);margin-bottom:12px">🎚️ AI Remix Generator</div>
 
   <!-- Remix Input -->
@@ -12697,7 +12843,7 @@ function toggleVideoExportVisualizer(analyzer) {
 </div>
 
 <!-- Phase 11: Video Export Panel -->
-<div id="videoExportPanel" style="position:fixed;bottom:20px;left:20px;width:380px;background:var(--bg-card);border:1px solid rgba(255,136,0,0.3);border-radius:12px;padding:16px;box-shadow:0 20px 60px rgba(0,0,0,0.5);z-index:900;max-height:70vh;overflow-y:auto;display:none">
+<div id="videoExportPanel" lang="en" style="position:fixed;bottom:20px;left:20px;width:380px;background:var(--bg-card);border:1px solid rgba(255,136,0,0.3);border-radius:12px;padding:16px;box-shadow:0 20px 60px rgba(0,0,0,0.5);z-index:900;max-height:70vh;overflow-y:auto;display:none">
   <div style="font-size:13px;font-weight:600;color:var(--orange);margin-bottom:12px">🎬 Video Export</div>
 
   <!-- Status -->
@@ -12750,7 +12896,7 @@ function toggleVideoExportVisualizer(analyzer) {
 </div>
 
 <!-- Phase 30: Master Output & Distribution Panel -->
-<div id="phase30ExportPanel" style="position:fixed;bottom:480px;left:20px;width:380px;background:var(--bg-card);border:1px solid rgba(170,255,0,0.3);border-radius:12px;padding:16px;box-shadow:0 20px 60px rgba(0,0,0,0.5);z-index:900;max-height:60vh;overflow-y:auto;display:none">
+<div id="phase30ExportPanel" lang="en" style="position:fixed;bottom:480px;left:20px;width:380px;background:var(--bg-card);border:1px solid rgba(170,255,0,0.3);border-radius:12px;padding:16px;box-shadow:0 20px 60px rgba(0,0,0,0.5);z-index:900;max-height:60vh;overflow-y:auto;display:none">
   <div style="font-size:13px;font-weight:700;color:var(--lime);margin-bottom:12px;display:flex;align-items:center;gap:8px">
     🎚️ Phase 30: Multi-Format Export
   </div>
@@ -12895,7 +13041,7 @@ function toggleVideoExportVisualizer(analyzer) {
 </div>
 
 <!-- Phase 30.4: Analytics & Delivery Tracking Dashboard -->
-<div id="phase30AnalyticsDashboard" style="position:fixed;bottom:480px;left:20px;width:500px;background:var(--bg-card);border:1px solid rgba(100,200,255,0.3);border-radius:12px;padding:16px;box-shadow:0 20px 60px rgba(0,0,0,0.5);z-index:900;max-height:75vh;overflow-y:auto;display:none">
+<div id="phase30AnalyticsDashboard" lang="en" style="position:fixed;bottom:480px;left:20px;width:500px;background:var(--bg-card);border:1px solid rgba(100,200,255,0.3);border-radius:12px;padding:16px;box-shadow:0 20px 60px rgba(0,0,0,0.5);z-index:900;max-height:75vh;overflow-y:auto;display:none">
   <div style="font-size:13px;font-weight:700;color:rgba(100,200,255,1);margin-bottom:12px;display:flex;align-items:center;gap:8px">
     📊 Phase 30.4: Analytics Dashboard
   </div>
@@ -15461,6 +15607,17 @@ function collabRenderPanel() {
   const R = collabRoom, status = document.getElementById('collabStatus');
   if (!status) return;
   const role = collabMyRole();
+  // Phase 53: Ereignisse im Live-Raum ansagen (Status-Zeile und Teilnehmerliste sind fuer Bildschirmleser sonst stumm)
+  const seen = R._announced || (R._announced = { active: false, roomId: null, synced: false, peers: new Map() });
+  if (R.active && (!seen.active || seen.roomId !== R.roomId)) announce(`Raum ${R.roomId} aktiv, du bist ${R.name}`);
+  else if (!R.active && seen.active) announce('Raum verlassen');
+  else if (R.active && R.synced && !seen.synced) announce('Raum synchron');
+  if (R.active) {
+    for (const [id, p] of R.peers) if (!seen.peers.has(id)) announce(`${p.name || 'Teilnehmer'} ist dem Raum beigetreten`);
+    for (const [id, name] of seen.peers) if (!R.peers.has(id)) announce(`${name || 'Teilnehmer'} hat den Raum verlassen`);
+  }
+  seen.active = !!R.active; seen.roomId = R.active ? R.roomId : null; seen.synced = !!(R.active && R.synced);
+  seen.peers = new Map(R.active ? [...R.peers].map(([id, p]) => [id, p.name]) : []);
   status.textContent = !R.active ? 'Kein Raum' :
     `Raum ${R.roomId} · ${R.name} · Rolle ${collabRoleLabel(role)} · ${R.peers.size + 1} im Raum · ${R.synced ? 'synchron' : 'warte auf Zustand'}`;
   const roomEl = document.getElementById('collabRoomCode'); if (roomEl) roomEl.textContent = R.active ? R.roomId : '–';
@@ -17239,6 +17396,17 @@ function a11yClosePanel(entry) {
   const closer = [...entry.closers].find(b => entry.panel.contains(b));
   if (closer) closer.click();
   else entry.panel.style.display = 'none';
+}
+
+// Phase 53: Ansage fuer Bildschirmleser ueber die unsichtbare Status-Region. Erst leeren, dann kurz danach setzen,
+// damit auch ein gleicher Text noch einmal gelesen wird; die letzte Ansage gewinnt.
+let announceTimer = null;
+function announce(message) {
+  const el = document.getElementById('a11yAnnouncer');
+  if (!el) return;
+  el.textContent = '';
+  clearTimeout(announceTimer);
+  announceTimer = setTimeout(() => { el.textContent = String(message); }, 60);
 }
 
 function initA11yPanels() {
