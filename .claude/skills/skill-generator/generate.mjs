@@ -3,7 +3,7 @@
 // validate.mjs rejects a skill that still contains TODO markers.
 //
 //   node generate.mjs --name ci-triage --purpose "Triage failing GitHub Actions runs" "task text for routing"
-//   add --dry-run to print the draft instead of writing it
+//   add --dry-run to print the draft instead of writing it, --top N to limit the experts (default 3)
 
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
@@ -102,12 +102,13 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   if (dry) args.splice(args.indexOf('--dry-run'), 1);
   const name = take('--name');
   const purpose = take('--purpose');
+  const top = Number(take('--top') ?? 3);
   const task = args.join(' ').trim() || purpose;
   if (!name || !purpose || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(name)) {
-    console.error('usage: node generate.mjs --name <kebab-name> --purpose "<what it does>" [--dry-run] ["routing task text"]');
+    console.error('usage: node generate.mjs --name <kebab-name> --purpose "<what it does>" [--top N] [--dry-run] ["routing task text"]');
     process.exit(2);
   }
-  const { text, routed } = draft({ name, purpose, task });
+  const { text, routed } = draft({ name, purpose, task, top });
   console.error(`experts: ${routed.selected.map((s) => `${s.name} (${s.score})`).join(', ') || 'none matched'}; always: ${routed.always.map((a) => a.name).join(', ')}`);
   if (dry) {
     process.stdout.write(text);
