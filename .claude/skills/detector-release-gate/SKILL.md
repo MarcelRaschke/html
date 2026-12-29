@@ -31,7 +31,7 @@ Keeps the concept detector (`lib/llm-security/concept-detector.js`) honest. Impr
 4. Check with `npm run test:concept` (regression gate: train macro at least 90 %, dev macro at least 85 %, false positives at most 2 %, every sector at least 60 % on train) and `npm run eval:balanced` again. Accept the change only if false positives did not rise and the weakest sector did not drop; otherwise revert it.
 5. Run the older suites to catch regressions: `tests/llm-security/test.js`, `phase2-ml-detectors.js`, `integration-real-world.js`, `adversarial-quick-test.js`.
 6. Release gate, once: `npm run eval:balanced -- --final --json docs/research/data/balanced-final.json`. Do not change the detector afterwards to improve these numbers. The previous file stays in git history; compare old and new test results in the PR.
-7. Refresh the reports: collect with `collect-stats.mjs`, then build with `build-report.mjs`. Collecting needs an authenticated `gh` for the CI data. With `--no-ci` the `ci` key is missing and the CI chapters disappear from the reports, so offline skip this step and say so in the PR; the weekly Research Report workflow refreshes it later.
+7. Refresh the reports with the [research-refresh](../research-refresh/SKILL.md) skill. It needs an authenticated `gh`; offline, skip this step and say so in the PR. The weekly Research Report workflow refreshes it later.
 8. Commit with `git commit -s` and open a draft PR. Follow the `steward` skill for CI and review.
 
 ## Commands
