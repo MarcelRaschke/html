@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-29T22:34:41.171Z",
+  "generated_at": "2026-12-29T22:43:20.007Z",
   "security": {
     "attack_corpus": {
       "known_jailbreaks": {
@@ -160,7 +160,7 @@
         "p50": 0,
         "p99": 1,
         "max": 1,
-        "avg": 0.3
+        "avg": 0.2
       },
       "attack_short": {
         "samples": 10,
@@ -171,17 +171,17 @@
       },
       "benign_long": {
         "samples": 10,
-        "p50": 0,
+        "p50": 1,
         "p99": 1,
         "max": 1,
-        "avg": 0.2
+        "avg": 0.6
       },
       "attack_long": {
         "samples": 10,
         "p50": 1,
-        "p99": 1,
-        "max": 1,
-        "avg": 0.8
+        "p99": 2,
+        "max": 2,
+        "avg": 1.1
       }
     }
   },
@@ -444,7 +444,7 @@
       },
       "Forschungsdokumente": {
         "files": 14,
-        "lines": 4661
+        "lines": 3714
       },
       "Beat Architekt: App": {
         "files": 17,
@@ -468,7 +468,7 @@
       },
       "Werkzeuge (tools)": {
         "files": 17,
-        "lines": 1779
+        "lines": 1783
       },
       "CI-Workflows": {
         "files": 11,
@@ -736,10 +736,18 @@
     "index_html_bytes": 883244
   },
   "ci": {
-    "runs_analyzed": 426,
+    "runs_analyzed": 427,
     "first_run": "2026-09-15T15:34:00Z",
-    "last_run": "2026-12-29T22:26:52Z",
+    "last_run": "2026-12-29T22:37:54Z",
     "by_workflow": {
+      "Build": {
+        "runs": 268,
+        "success": 129,
+        "failure": 134,
+        "other": 5,
+        "median_duration_s": 105,
+        "success_rate": 48.1
+      },
       "Skills": {
         "runs": 6,
         "success": 6,
@@ -747,14 +755,6 @@
         "other": 0,
         "median_duration_s": 15,
         "success_rate": 100
-      },
-      "Build": {
-        "runs": 267,
-        "success": 128,
-        "failure": 134,
-        "other": 5,
-        "median_duration_s": 105,
-        "success_rate": 47.9
       },
       "Beat Architekt Tests": {
         "runs": 104,
@@ -979,7 +979,7 @@
         "failure": 0
       },
       "2026-12-29": {
-        "success": 12,
+        "success": 13,
         "failure": 0
       }
     }
