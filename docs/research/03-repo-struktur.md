@@ -46,13 +46,13 @@ mindmap
 | --- | --- | --- |
 | LLM-Security-Modul | 12 | 2'614 |
 | LLM-Security-Tests und Benchmarks | 10 | 2'671 |
-| Forschungsdokumente | 14 | 4'661 |
+| Forschungsdokumente | 14 | 3'714 |
 | Beat Architekt: App | 17 | 20'765 |
 | Beat Architekt: Tests | 38 | 7'452 |
 | Beat Architekt: Deploy und Tools | 25 | 3'075 |
 | Beat Architekt: Doku | 5 | 935 |
 | Weitere Demos | 30 | 48'471 |
-| Werkzeuge (tools) | 17 | 1'779 |
+| Werkzeuge (tools) | 17 | 1'783 |
 | CI-Workflows | 11 | 1'067 |
 | Claude-Skills | 61 | 2'393 |
 
