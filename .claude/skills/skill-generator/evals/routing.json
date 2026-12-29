@@ -1,0 +1,17 @@
+{
+  "description": "Routing cases: the expected experts must all be selected; the forbidden ones must not appear.",
+  "cases": [
+    { "task": "skill that reviews failing GitHub Actions runs and proposes a fix", "expect": ["ci-github"], "forbid": ["audio-visuals"] },
+    { "task": "skill that checks prompt injection benchmark results and false positives", "expect": ["security"], "forbid": ["ci-github"] },
+    { "task": "skill to build the spec and lint the source file", "expect": ["spec-build"], "forbid": ["security"] },
+    { "task": "skill that creates a dashboard with mermaid charts from statistics", "expect": ["research-reports"], "forbid": ["spec-build"] },
+    { "task": "skill for loudness checks and stems of the Beat Architekt demo", "expect": ["audio-visuals"], "forbid": ["ci-github"] },
+    { "task": "skill that sets up the IPFS node with a reverse proxy and tls certificates", "expect": ["hosting-ipfs"], "forbid": ["research-reports"] },
+    { "task": "skill that writes the data protection notes for gdpr and revdsg and the eu ai act labelling", "expect": ["privacy-compliance"], "forbid": ["spec-build"] },
+    { "task": "skill that updates the dynamic dns a record with a systemd timer", "expect": ["dns-tools"], "forbid": ["audio-visuals"] },
+    { "task": "skill that calls the Claude API from python and handles refusals", "expect": ["claude-api"], "forbid": ["dns-tools"] },
+    { "task": "skill for writing regression gates and held-out test data", "expect": ["testing"], "forbid": ["hosting-ipfs"] },
+    { "task": "skill that drafts the readme and the changelog", "expect": ["docs"], "forbid": ["security"] },
+    { "task": "xyzzy plugh", "expect": [], "forbid": [], "unmatched": true }
+  ]
+}

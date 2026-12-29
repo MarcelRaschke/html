@@ -2,7 +2,7 @@
 name: docs
 description: Documentation language, tone and structure for this repository
 weight: 1
-keywords: documentation, document, docs, readme, write up, writeup, guide, handbook, explain, changelog, release notes, pr description, commit message, runbook
+keywords: documentation, document, docs, readme, write up, writeup, guide, handbook, explain, changelog, release notes, pr description, commit message, runbook, write down, onboarding, onboard, contributor, contributors, contributing guide, how to, tutorial, documentation of
 ---
 
 # Documentation expert
