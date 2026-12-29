@@ -2,7 +2,7 @@
 name: audio-visuals
 description: Beat Architekt demo, DJ tooling, loudness, stems, live visuals
 weight: 1
-keywords: beat architekt, dj, rekordbox, cdj, xdj, ableton, touchdesigner, audio, loudness, true peak, stems, stem separation, visuals, webgl, osc, dmx, ndi, ipfs, track analysis, playlist, mix, crossfade
+keywords: beat architekt, dj, rekordbox, cdj, xdj, ableton, touchdesigner, audio, loudness, true peak, stems, stem separation, visuals, webgl, osc, dmx, ndi, ipfs, track analysis, playlist, mix, crossfade, clipping, export, wav, mp3, lufs, track, bpm, key detection, beat, sequencer, synth, midi, visualizer, mixes, release master, mastering, master
 ---
 
 # Audio and visuals expert

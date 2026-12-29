@@ -1,0 +1,29 @@
+name: Skills
+on:
+  pull_request:
+    branches:
+    - main
+    paths:
+    - '.claude/skills/**'
+    - 'tests/skills/**'
+    - 'package.json'
+  push:
+    branches:
+    - main
+    paths:
+    - '.claude/skills/**'
+    - 'tests/skills/**'
+    - 'package.json'
+permissions:
+  contents: read
+jobs:
+  skills:
+    name: Validate skills
+    if: ${{ github.repository != 'whatwg/html' }}
+    runs-on: ubuntu-22.04
+    steps:
+    - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+    - name: Skill generator tests
+      run: node tests/skills/skill-generator.js
+    - name: Validate every skill
+      run: node .claude/skills/skill-generator/validate.mjs --all

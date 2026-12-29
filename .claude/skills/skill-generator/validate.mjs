@@ -33,6 +33,7 @@ export function validateSkill(skillDir) {
     if (!/\b(use|when|trigger|whenever)\b/i.test(meta.description)) warnings.push('description does not say when to use the skill');
   }
   if (!/^# .+/m.test(body)) errors.push('body has no top-level heading');
+  if (/\bTODO:/.test(text)) errors.push("SKILL.md still contains TODO: markers; finish the draft");
   const lines = text.split('\n').length;
   if (lines > 300) errors.push(`SKILL.md has ${lines} lines (limit 300); move detail into separate files`);
   else if (lines > 200) warnings.push(`SKILL.md has ${lines} lines`);

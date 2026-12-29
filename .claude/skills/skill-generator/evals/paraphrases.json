@@ -1,0 +1,92 @@
+{
+  "description": "Free-phrased routing cases. Set A was used while the keywords were extended (in-sample). Set B was written afterwards and measured once: 6 of 10 correct at first place, the expected expert among the selected in 8 of 10. The test asserts these as a floor; raise the floor when the router improves.",
+  "floor": {
+    "a_top1": 8,
+    "b_top1": 6,
+    "b_selected": 8
+  },
+  "set_a": [
+    {
+      "task": "keep the weekly metrics page in sync with the repository",
+      "expect": "research-reports"
+    },
+    {
+      "task": "find out why the nightly pipeline keeps failing",
+      "expect": "ci-github"
+    },
+    {
+      "task": "teach the guardrails to spot sneaky instructions hidden in user text",
+      "expect": "security"
+    },
+    {
+      "task": "serve large files from our own node and keep the admin interface private",
+      "expect": "hosting-ipfs"
+    },
+    {
+      "task": "tell users which of their data we keep and how to delete it",
+      "expect": "privacy-compliance"
+    },
+    {
+      "task": "point the hostname to the current public address automatically",
+      "expect": "dns-tools"
+    },
+    {
+      "task": "send one prompt to the model and surface errors cleanly",
+      "expect": "claude-api"
+    },
+    {
+      "task": "check the mix for loudness and true peak before release",
+      "expect": "audio-visuals"
+    },
+    {
+      "task": "make sure the standard text compiles and follows the house style",
+      "expect": "spec-build"
+    },
+    {
+      "task": "write down how to onboard a new contributor",
+      "expect": "docs"
+    }
+  ],
+  "set_b": [
+    {
+      "task": "figure out why our merge keeps getting blocked on the status checks",
+      "expect": "ci-github"
+    },
+    {
+      "task": "scan incoming messages for attempts to override the assistant rules",
+      "expect": "security"
+    },
+    {
+      "task": "put the audio files behind a gateway only we can reach",
+      "expect": "hosting-ipfs"
+    },
+    {
+      "task": "which personal details does the app remember and how can someone erase them",
+      "expect": "privacy-compliance"
+    },
+    {
+      "task": "refresh the A record whenever the provider gives me a new address",
+      "expect": "dns-tools"
+    },
+    {
+      "task": "call the model with a long prompt and handle a refusal gracefully",
+      "expect": "claude-api"
+    },
+    {
+      "task": "normalize the loudness of the exported mixes to the broadcast target",
+      "expect": "audio-visuals"
+    },
+    {
+      "task": "turn the standard source into the multipage output and preview it",
+      "expect": "spec-build"
+    },
+    {
+      "task": "draft a short guide for people who want to contribute",
+      "expect": "docs"
+    },
+    {
+      "task": "plot how detection rates changed between releases and add it to the dashboard",
+      "expect": "research-reports"
+    }
+  ]
+}

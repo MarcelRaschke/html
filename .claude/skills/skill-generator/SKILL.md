@@ -23,7 +23,13 @@ node .claude/skills/skill-generator/router.mjs "skill that reviews failing GitHu
 
    `unmatched: true` means no expert fits; write the skill from the always-on experts only and say so.
 3. Read every file the router names under `selected` and `always` (paths are relative to this directory). Use their facts and commands as given; do not invent commands.
-4. Pick a directory name (lowercase words joined by hyphens) and write `.claude/skills/<name>/SKILL.md` following [experts/format.md](experts/format.md). Add helper scripts or an `evals/` directory only when the skill needs them.
+4. Pick a directory name (lowercase words joined by hyphens). Let the generator assemble a draft from the selected experts, then replace every `TODO` (the validator rejects a skill that still has one):
+
+```bash
+node .claude/skills/skill-generator/generate.mjs --name ci-triage --purpose "Triage failing GitHub Actions runs" --dry-run "skill that reviews failing GitHub Actions runs"
+```
+
+   Without `--dry-run` it writes `.claude/skills/<name>/SKILL.md` and an `evals/README.md` stub and refuses to overwrite an existing skill. Follow [experts/format.md](experts/format.md) for the wording.
 5. Verify, following [experts/verification.md](experts/verification.md):
 
 ```bash
@@ -38,6 +44,7 @@ node .claude/skills/skill-generator/validate.mjs .claude/skills/<name>
 - Every expert lists keywords in its frontmatter. A keyword counts once per match, a multi-word phrase counts double, and the expert's `weight` scales it.
 - Scores pass through a softmax (`--temperature` controls how sharp) and the top experts (`--top`, default 3) with a score above zero are selected.
 - Experts with `always: true` (format, verification) are never scored; they apply to every skill.
+- The router matches keywords, not meaning. On free-phrased tasks written after the keywords were set it put the right expert first in 6 of 10 cases and among the selected in 8 of 10 (`evals/paraphrases.json`). Always look at `hits` in the output, and if an expert you expect is missing, read its file anyway (`ls .claude/skills/skill-generator/experts`).
 - To add an expert, create `experts/<name>.md` with `name`, `description`, `keywords` and a body of facts, commands and gotchas. Keep facts checkable: a command must run, a path must exist.
 
 ## Experts
@@ -53,10 +60,14 @@ node .claude/skills/skill-generator/validate.mjs .claude/skills/<name>
 | audio-visuals | Beat Architekt, DJ tooling |
 | testing | Test strategy, regression gates |
 | docs | Language and tone of documents |
+| hosting-ipfs | Self-hosted IPFS, proxies, TLS, secrets |
+| privacy-compliance | GDPR, revDSG, EU AI Act, accessibility |
+| dns-tools | Small Node tools, dynamic DNS, systemd timers |
+| claude-api | Claude API from Python |
 
 ## Gotchas
 
 - Never write secrets, tokens or personal data into a skill.
 - Never let a skill push to `main`, merge without being asked, skip hooks or disable tests.
 - Do not copy another skill's steps; call that skill and link to it.
-- Self-check: `node .claude/skills/skill-generator/validate.mjs --all` validates every skill (older skills may only produce warnings). After changing the router, the validator or an expert, run `npm run test:skills`.
+- Self-check: `node .claude/skills/skill-generator/validate.mjs --all` validates every skill (older skills may only produce warnings). After changing the router, the validator or an expert, run `npm run test:skills`; it also runs the routing cases in `evals/routing.json`.

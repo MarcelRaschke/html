@@ -1,10 +1,11 @@
 // Tests for the skill generator: router (gating) and validator.
 
-import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, writeFileSync, rmSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { route, loadExperts } from '../../.claude/skills/skill-generator/router.mjs';
 import { validateSkill } from '../../.claude/skills/skill-generator/validate.mjs';
+import { draft } from '../../.claude/skills/skill-generator/generate.mjs';
 
 let passed = 0;
 let failed = 0;
@@ -47,7 +48,7 @@ node tools/train-detector.mjs
 
 test('router: every expert loads with a name and a file', () => {
   const experts = loadExperts();
-  assert(experts.length >= 9, `only ${experts.length} experts`);
+  assert(experts.length >= 13, `only ${experts.length} experts`);
   for (const e of experts) assert(e.name && e.file.startsWith('experts/'), `bad expert ${JSON.stringify(e)}`);
 });
 
@@ -119,6 +120,59 @@ test('validator: reports broken links and secret-like strings', () => {
     assert(/broken link: missing.md/.test(e), 'broken link not reported');
     assert(/secret-like string in notes.md/.test(e), 'secret not reported');
   } finally { cleanup(); }
+});
+
+test('routing evals: every case selects the expected experts and none of the forbidden ones', () => {
+  const evals = JSON.parse(readFileSync(new URL('../../.claude/skills/skill-generator/evals/routing.json', import.meta.url), 'utf8'));
+  assert(evals.cases.length >= 10, 'too few routing cases');
+  for (const c of evals.cases) {
+    const r = route(c.task);
+    const names = r.selected.map((s) => s.name);
+    if (c.unmatched) assert(r.unmatched, `"${c.task}" should be unmatched, got ${names.join(',')}`);
+    for (const e of c.expect) assert(names.includes(e), `"${c.task}" missed ${e}, got ${names.join(',')}`);
+    for (const f of c.forbid) assert(!names.includes(f), `"${c.task}" wrongly selected ${f}`);
+  }
+});
+
+test('routing paraphrases: accuracy stays at or above the recorded floor', () => {
+  const evals = JSON.parse(readFileSync(new URL('../../.claude/skills/skill-generator/evals/paraphrases.json', import.meta.url), 'utf8'));
+  const score = (set) => {
+    let top1 = 0, selected = 0;
+    for (const c of set) {
+      const names = route(c.task).selected.map((s) => s.name);
+      if (names[0] === c.expect) top1++;
+      if (names.includes(c.expect)) selected++;
+    }
+    return { top1, selected };
+  };
+  const a = score(evals.set_a);
+  const b = score(evals.set_b);
+  assert(a.top1 >= evals.floor.a_top1, `set A top-1 ${a.top1} < ${evals.floor.a_top1}`);
+  assert(b.top1 >= evals.floor.b_top1, `set B top-1 ${b.top1} < ${evals.floor.b_top1}`);
+  assert(b.selected >= evals.floor.b_selected, `set B selected ${b.selected} < ${evals.floor.b_selected}`);
+});
+
+test('generator: a draft carries the selected experts facts and fails validation until finished', () => {
+  const { text, routed } = draft({ name: 'ci-triage', purpose: 'Triage failing GitHub Actions runs', task: 'skill that reviews failing GitHub Actions runs' });
+  assert(routed.selected[0].name === 'ci-github', 'ci-github not selected');
+  assert(text.startsWith('---\nname: ci-triage\n'), 'frontmatter missing');
+  assert(text.includes('GitHub Pages is disabled in this fork'), 'expert facts not merged');
+  assert(/TODO:/.test(text), 'draft has no TODO markers');
+  const { dir, cleanup } = makeSkill('ci-triage', { 'SKILL.md': text });
+  try {
+    const errors = validateSkill(dir).errors.join('\n');
+    assert(/TODO: markers/.test(errors), 'validator accepted an unfinished draft');
+    const finished = text.replace(/TODO: [^\n]*/g, 'Done.').replace('Use when Done.', 'Use when a workflow run on GitHub Actions fails.');
+    writeFileSync(join(dir, 'SKILL.md'), finished);
+    const after = validateSkill(dir).errors;
+    assert(after.length === 0, `errors after finishing: ${after.join('; ')}`);
+  } finally { cleanup(); }
+});
+
+test('generator: draft without a matching expert says so', () => {
+  const { text, routed } = draft({ name: 'odd-task', purpose: 'Do an odd thing', task: 'xyzzy plugh' });
+  assert(routed.unmatched, 'expected unmatched');
+  assert(text.includes('no expert matched'), 'draft does not mention the missing expert');
 });
 
 test('validator: the skill generator itself passes', () => {

@@ -2,7 +2,7 @@
 name: security
 description: Prompt-injection defence, validators, concept detector, benchmarks
 weight: 1
-keywords: security, prompt injection, injection, jailbreak, sanitizer, sanitize, validator, validation, detector, concept detector, attack, benchmark, red team, safety, threat, owasp, llm security, false positive
+keywords: security, prompt injection, injection, jailbreak, sanitizer, sanitize, validator, validation, detector, concept detector, attack, benchmark, red team, safety, threat, owasp, llm security, false positive, false alarm, false alarms, input filter, filter, filtering, harden, hardening, guardrail, guardrails, adversarial, exploit, malicious, untrusted input, untrusted, detection, detect, classifier, abuse, hostile, hidden instructions, sneaky
 ---
 
 # Security expert

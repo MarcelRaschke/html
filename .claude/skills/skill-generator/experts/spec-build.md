@@ -2,7 +2,7 @@
 name: spec-build
 description: HTML Standard source, linting, formatting, building and previewing
 weight: 1
-keywords: html standard, spec, specification, source file, wattsi, html-build, lint, format, formatting, algorithm, algorithms, preview, whatwg, build the spec, multipage, single-page
+keywords: html standard, spec, specification, source file, wattsi, html-build, lint, format, formatting, algorithm, algorithms, preview, whatwg, build the spec, multipage, single-page, standard, standard text, html spec, markup, compile, compiles, compilation, style guide, house style, conformance, contributing, source, build the standard, follows the style
 ---
 
 # Spec build expert

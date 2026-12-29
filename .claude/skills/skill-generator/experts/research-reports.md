@@ -2,7 +2,7 @@
 name: research-reports
 description: Data collection, reports, Mermaid diagrams, SVG charts and dashboards
 weight: 1
-keywords: report, reports, dashboard, chart, charts, graph, visualization, visualisation, mindmap, mind map, statistics, statistik, diagram, mermaid, svg, data, metrics, research data
+keywords: report, reports, dashboard, chart, charts, graph, visualization, visualisation, mindmap, mind map, statistics, statistik, diagram, mermaid, svg, data, metrics, research data, metrics page, weekly, kpi, trend, plot, visualise, visualize, overview page, summary page, in sync, status page, analysis
 ---
 
 # Research reports expert

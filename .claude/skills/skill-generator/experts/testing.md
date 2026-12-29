@@ -2,7 +2,7 @@
 name: testing
 description: Test strategy, regression gates, held-out data
 weight: 1
-keywords: test, tests, testing, unit test, regression, coverage, assert, fixture, fixtures, held-out, evaluation, eval, evals, gate, flaky, benchmark
+keywords: test, tests, testing, unit test, regression, coverage, assert, fixture, fixtures, held-out, evaluation, eval, evals, gate, flaky, benchmark, unit, assertion, mock, mocks, verify behavior, check that, sanity check, smoke test, red green
 ---
 
 # Testing expert
