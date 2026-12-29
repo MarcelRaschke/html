@@ -2,13 +2,15 @@
 // Phase 52: Dateien der Stem-Trennung. Beide Gruppen liegen nicht im Git-Verlauf (zu gross), sondern werden geholt und geprueft.
 //   node tools/stem-assets.cjs --fetch [--from datei.onnx]   Modell aus dem GitHub-Release holen (oder aus einer lokalen Datei
 //                                                            uebernehmen), SHA-256 pruefen, nach assets/models/ legen;
-//                                                            ONNX-Runtime-Dateien aus deploy/stems/node_modules kopieren
+//                                                            ONNX-Runtime-Dateien aus deploy/stems/node_modules kopieren;
+//                                                            Exit 3, wenn das Release-Asset nicht existiert (HTTP 404), Exit 1 bei jedem anderen Fehler
 //   node tools/stem-assets.cjs --write                       traegt SRI der ONNX-Runtime-Dateien in index.html ein (nach einem Versionssprung)
 //   node tools/stem-assets.cjs --print-model-sha             gibt die erwartete SHA-256 des Modells aus (Schluessel fuer den CI-Cache)
 //   node tools/stem-assets.cjs --check [--require-model]     Exit 1, wenn Dateien fehlen oder von den Werten in index.html abweichen;
 //                                                            ohne --require-model gilt ein fehlendes Modell nur als Hinweis
 // Die erwarteten Werte stehen ausschliesslich in index.html (STEM_MODEL, STEM_ORT_FILES, STEM_ORT_VERSION).
 'use strict';
+const EXIT_NOT_PUBLISHED = 3; // --fetch: Release-Asset existiert nicht (HTTP 404)
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
@@ -42,7 +44,7 @@ function readExpected(html) {
 
 async function download(url) {
   const res = await fetch(url, { redirect: 'follow' });
-  if (!res.ok) throw new Error(`${url}: HTTP ${res.status}`);
+  if (!res.ok) { const e = new Error(`${url}: HTTP ${res.status}`); e.status = res.status; throw e; }
   return Buffer.from(await res.arrayBuffer());
 }
 
@@ -92,7 +94,16 @@ async function main() {
     let buf;
     if (from) buf = fs.readFileSync(path.resolve(from));
     else if (fs.existsSync(target) && sha256(fs.readFileSync(target)) === exp.model.sha256) { console.log(`Modell vorhanden und geprueft: ${exp.model.src}`); buf = null; }
-    else { console.log(`Lade ${exp.model.url}`); buf = await download(exp.model.url); }
+    else {
+      console.log(`Lade ${exp.model.url}`);
+      try { buf = await download(exp.model.url); }
+      catch (e) {
+        // 404: das Release-Asset ist (noch) nicht veroeffentlicht. Eigener Exit-Code, damit die CI die Stem-Tests ueberspringen kann;
+        // jeder andere Fehler (Netz, 5xx) und jede Abweichung der Pruefsumme bleibt ein harter Fehler.
+        if (e.status === 404) { console.error(`NICHT VEROEFFENTLICHT: ${e.message}`); process.exit(EXIT_NOT_PUBLISHED); }
+        throw e;
+      }
+    }
     if (buf) {
       if (buf.length !== exp.model.bytes) problems.push(`Modell hat ${buf.length} Bytes, erwartet ${exp.model.bytes}`);
       else if (sha256(buf) !== exp.model.sha256) problems.push(`Modell-SHA-256 ${sha256(buf)} statt ${exp.model.sha256}`);

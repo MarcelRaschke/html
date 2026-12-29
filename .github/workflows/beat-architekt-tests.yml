@@ -79,10 +79,26 @@ jobs:
           path: demos/beat-architekt/assets/models
           key: stem-modell-${{ steps.stemkey.outputs.sha }}
 
+      # Existiert das Release-Asset noch nicht (HTTP 404, Exit 3), laufen die Stem-Tests mit echter Inferenz nicht; der Lauf bleibt gruen und
+      # meldet das als Warnung. Jeder andere Fehler (Netz, falsche SHA-256, abweichende SRI) bricht ab.
       - name: Stem-Dateien holen und pruefen
+        id: stems
         run: |
+          set +e
           node ../tools/stem-assets.cjs --fetch
-          node ../tools/stem-assets.cjs --check --require-model
+          rc=$?
+          set -e
+          if [ "$rc" -eq 0 ]; then
+            node ../tools/stem-assets.cjs --check --require-model
+            echo "available=true" >> "$GITHUB_OUTPUT"
+          elif [ "$rc" -eq 3 ]; then
+            echo "available=false" >> "$GITHUB_OUTPUT"
+            echo "::warning title=Stem-Modell nicht veroeffentlicht::Das Release-Asset fehlt (HTTP 404); die Stem-Tests mit echter Inferenz werden uebersprungen. Anlegen: deploy/stems/README.md"
+            echo "### Stem-Tests uebersprungen" >> "$GITHUB_STEP_SUMMARY"
+            echo "Das Release-Asset des Modells existiert nicht (HTTP 404). Die Tests mit echter Inferenz in \`26-stems\` laufen nicht; alle anderen Tests laufen. Anlegen: \`demos/beat-architekt/deploy/stems/README.md\`." >> "$GITHUB_STEP_SUMMARY"
+          else
+            exit "$rc"
+          fi
 
       # Kubo fuer 15-ipfs-delivery; der Test laedt und prueft (SHA-512) selbst, der Cache spart nur den Download
       - name: Kubo-Cache
@@ -95,6 +111,8 @@ jobs:
         run: npx playwright test
         env:
           CI: 'true'
+          # nur mit geholtem und geprueftem Modell: dann ist ein fehlendes Modell ein Fehler statt eines Skips
+          STEM_MODEL_REQUIRED: ${{ steps.stems.outputs.available == 'true' && 'true' || '' }}
 
       # Artefakte: Testbericht immer, Demo und Beispiel-Release-Paket nur nach gruenem Lauf
       - name: Demo-Paket zusammenstellen

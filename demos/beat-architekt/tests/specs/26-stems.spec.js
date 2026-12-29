@@ -16,6 +16,9 @@ const path = require('path');
 const ROOT = path.resolve(__dirname, '..', '..');
 const MODEL = path.join(ROOT, 'assets', 'models', 'htdemucs-955717e8.onnx');
 const HAS_MODEL = fs.existsSync(MODEL);
+// Ohne Modell werden die Tests mit echter Inferenz uebersprungen. In der CI setzt der Workflow STEM_MODEL_REQUIRED nur, wenn das Modell geholt
+// und geprueft wurde; dann ist ein fehlendes Modell ein Fehler und kein Grund zum Ueberspringen.
+const SKIP_NO_MODEL = !HAS_MODEL && !process.env.STEM_MODEL_REQUIRED;
 const AXE = path.join(__dirname, '..', 'node_modules', 'axe-core', 'axe.min.js');
 const NOTICE = 'KI-generierter Inhalt — Transparenz gemäss EU AI Act Art. 50';
 
@@ -187,7 +190,7 @@ test.describe('Phase 52: Stem-Trennung', () => {
   });
 
   test('veraendertes Modell wird abgelehnt und nicht ausgefuehrt', async ({ app }) => {
-    test.skip(!HAS_MODEL && !process.env.CI, 'Modell nicht installiert (node tools/stem-assets.cjs --fetch)');
+    test.skip(SKIP_NO_MODEL, 'Modell nicht installiert (node tools/stem-assets.cjs --fetch)');
     const { page } = app;
     // Ein Bit in der Mitte des echten Modells kippen; in der Seite, damit keine 90 MB durch das Test-Protokoll muessen
     await app.load(() => {
@@ -213,7 +216,7 @@ test.describe('Phase 52: Stem-Trennung', () => {
   });
 
   test('veraenderte ONNX-Runtime wird abgelehnt (SRI) und nicht ausgefuehrt', async ({ app }) => {
-    test.skip(!HAS_MODEL && !process.env.CI, 'Modell nicht installiert (node tools/stem-assets.cjs --fetch)');
+    test.skip(SKIP_NO_MODEL, 'Modell nicht installiert (node tools/stem-assets.cjs --fetch)');
     const { page } = app;
     await app.load();
     const js = Buffer.from(fs.readFileSync(path.join(ROOT, 'assets', 'vendor', 'onnxruntime-web-1.31.1', 'ort.webgpu.min.js')));
@@ -229,7 +232,7 @@ test.describe('Phase 52: Stem-Trennung', () => {
   });
 
   test('Abbruch waehrend der Trennung beendet den Worker und verwirft das Ergebnis', async ({ app }) => {
-    test.skip(!HAS_MODEL && !process.env.CI, 'Modell nicht installiert (node tools/stem-assets.cjs --fetch)');
+    test.skip(SKIP_NO_MODEL, 'Modell nicht installiert (node tools/stem-assets.cjs --fetch)');
     test.setTimeout(300_000);
     const { page } = app;
     await app.load();
@@ -250,7 +253,7 @@ test.describe('Phase 52: Stem-Trennung', () => {
   });
 
   test('synthetische Mehrspur: SDR je Stem, Fortschritt, Wiedergabe, Export mit KI-Kennzeichnung', async ({ app }, testInfo) => {
-    test.skip(!HAS_MODEL && !process.env.CI, 'Modell nicht installiert (node tools/stem-assets.cjs --fetch)');
+    test.skip(SKIP_NO_MODEL, 'Modell nicht installiert (node tools/stem-assets.cjs --fetch)');
     test.setTimeout(900_000);
     const { page } = app;
     await app.load();
