@@ -137,4 +137,4 @@ gh release create beat-architekt-stems-htdemucs-955717e8 htdemucs-955717e8.onnx 
   --notes "Export mit deploy/stems/export_htdemucs.py aus dem Meta-Checkpoint 955717e8-8726e21a (MIT). SHA-256 37b1cae2aa02467360b4d0938d6e83a4fd0a5c533d0f885a8409ca3ca8220e01"
 ```
 
-Danach gelingt `node tools/stem-assets.cjs --fetch` ohne `--from`, und der CI-Job holt das Modell ebenso.
+Danach gelingt `node tools/stem-assets.cjs --fetch` ohne `--from`, und der CI-Job holt das Modell ebenso. Solange das Asset fehlt (HTTP 404, Exit 3), überspringt die CI die Stem-Tests mit echter Inferenz, bleibt grün und zeigt eine Warnung samt Hinweis in der Zusammenfassung; sobald es existiert, sind diese Tests Pflicht (`STEM_MODEL_REQUIRED`).
