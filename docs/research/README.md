@@ -1,6 +1,6 @@
 # Forschungsdaten des Repositories
 
-Berichte, Mindmaps und Grafiken zur eigenen Arbeit. Alle Zahlen stammen aus `data/stats.json`, erzeugt am 2026-12-26.
+Berichte, Mindmaps und Grafiken zur eigenen Arbeit. Alle Zahlen stammen aus `data/stats.json`, erzeugt am 2026-12-29.
 
 | Bericht | Inhalt |
 | --- | --- |

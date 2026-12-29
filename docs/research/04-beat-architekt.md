@@ -1,9 +1,9 @@
 # Beat Architekt: Daten
 
-Stand der Daten: 2026-12-26. Quelle: `demos/beat-architekt/`.
+Stand der Daten: 2026-12-29. Quelle: `demos/beat-architekt/`.
 
-- 152 Playwright-Tests in 26 Spec-Dateien.
-- `index.html`: 18'073 Zeilen, 853 KiB. Alles liegt in einer Datei.
+- 160 Playwright-Tests in 27 Spec-Dateien.
+- `index.html`: 18'241 Zeilen, 863 KiB. Alles liegt in einer Datei.
 - Die Sicherheits-Spec (`19-security`) ist mit 20 Tests die größte, danach `24-cloud-sync` und `26-stems` mit je 5.
 
 ![Tests je Spec](img/beat-tests-pro-spec.svg)

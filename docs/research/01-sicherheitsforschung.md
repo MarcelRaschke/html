@@ -1,6 +1,6 @@
 # Prompt-Injection-Forschung: Messwerte
 
-Stand der Daten: 2026-12-26. Quelle: `benchmarks/`, `tests/llm-security/`, `lib/llm-security/`. Neu erzeugen: `node tools/research/collect-stats.mjs > docs/research/data/stats.json && node tools/research/build-report.mjs`.
+Stand der Daten: 2026-12-29. Quelle: `benchmarks/`, `tests/llm-security/`, `lib/llm-security/`. Neu erzeugen: `node tools/research/collect-stats.mjs > docs/research/data/stats.json && node tools/research/build-report.mjs`.
 
 ## Kernaussagen
 
