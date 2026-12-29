@@ -29,10 +29,19 @@
   {
     "key": "K",
     "title": "Leerer Deploy-Key im Publish-Step",
-    "runs": ["52016858086"],
-    "evidence": "PAGES_DEPLOY_KEY leer",
-    "resolution": "Secret neu setzen",
+    "runs": ["52016858086", "52019285477"],
+    "evidence": "PAGES_DEPLOY_KEY leer, Fehler error in libcrypto im Step Publish to Pages repo",
+    "resolution": "Seit PR 349 warnt der Step statt zu scheitern, das Secret ist weiter leer und muss neu gesetzt werden",
     "status": "offen",
-    "as_of": "2026-12-26"
+    "as_of": "2026-12-29"
+  },
+  {
+    "key": "R",
+    "title": "Build auf dem Auto-PR läuft nicht an",
+    "runs": ["52019371446", "52053965139", "52300284899", "52495419693", "52507329989"],
+    "evidence": "Konklusion action_required ohne Jobs, ausgelöst vom Bot github-actions auf research/auto-update",
+    "resolution": "Läufe im Actions-Tab freigeben, oder den Refresh als eigenen PR einreichen, dessen Build normal läuft",
+    "status": "offen",
+    "as_of": "2026-12-29"
   }
 ]

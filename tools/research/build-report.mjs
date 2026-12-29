@@ -291,6 +291,7 @@ ${Object.entries(sec.attack_corpus.edge_cases).map(([k, n]) => `      ${k}, ${n}
 `;
 
 const causes = JSON.parse(readFileSync(join(out, 'data/ci-causes.json'), 'utf8'));
+const runList = (runs) => (runs.length > 1 ? `${runs.slice(0, -1).join(', ')} und ${runs.at(-1)}` : runs[0]);
 const topFailDays = stats.ci
   ? Object.entries(stats.ci.build_by_day)
       .sort((a, b) => b[1].failure - a[1].failure)
@@ -323,8 +324,8 @@ Handgepflegte Liste in \`data/ci-causes.json\` (nicht automatisch erzeugt), jewe
 
 \`\`\`mermaid
 flowchart TD
-  B[Build rot]
-${causes.map((c) => `  B --> ${c.key}[${c.title}]\n  ${c.key} --> ${c.key}1[${c.runs.length > 1 ? 'Läufe' : 'Lauf'} ${c.runs.join(' und ')}: ${c.evidence}]\n  ${c.key}1 --> ${c.key}2[${c.status === 'offen' ? 'Offen' : 'Behoben'}: ${c.resolution}]`).join('\n')}
+  B[Build rot oder nicht gelaufen]
+${causes.map((c) => `  B --> ${c.key}[${c.title}]\n  ${c.key} --> ${c.key}1[${c.runs.length > 1 ? 'Läufe' : 'Lauf'} ${runList(c.runs)}: ${c.evidence}]\n  ${c.key}1 --> ${c.key}2[${c.status === 'offen' ? 'Offen' : 'Behoben'}: ${c.resolution}]`).join('\n')}
 \`\`\`
 
 ${table(['Ursache', 'Läufe', 'Status', 'Stand'], causes.map((c) => [c.title, c.runs.map((r) => `\`${r}\``).join(', '), c.status, c.as_of]))}
@@ -352,6 +353,7 @@ mindmap
         sanitizer, validators, strategies
         ml-detector, adaptive-validator
         patterns, patterns-extended
+        concept-detector, trainierte Gewichte
       tests/llm-security
       benchmarks
       docs: Katalog, Strategien, Playbook
@@ -370,9 +372,11 @@ mindmap
       build.yml: Bauen, Artifact, Pages-Repo
       security-validation.yml
       beat-architekt-tests.yml
+      research-report.yml, skills.yml
     Claude-Skills
       build-html, lint-source, format-source
       steward, babysit, dco-resolver
+      skill-generator, detector-release-gate, research-refresh
 \`\`\`
 
 ## Zahlen
@@ -440,8 +444,8 @@ function mindmapSvg() {
     ['Sicherheit', C.magenta, ['lib/llm-security', 'Tests', 'Benchmarks', 'Berichte']],
     ['Beat Architekt', C.cyan, ['App', `${ba.tests_total} Tests`, 'Deploy', 'Roadmap']],
     ['Werkzeuge', C.amber, ['hosttech-ddns', 'claude-api-python', 'research']],
-    ['CI', C.good, ['Build', 'Security', 'Beat-Tests']],
-    ['Skills', C.bad, ['build-html', 'lint-source', 'steward', 'babysit']],
+    ['CI', C.good, ['Build', 'Security', 'Beat-Tests', 'Research', 'Skills']],
+    ['Skills', C.bad, ['build-html', 'steward', 'skill-generator', 'detector-release-gate', 'research-refresh']],
     ['Demos', '#9d7bff', ['canvas', 'workers', 'ivdj', 'xdj-hardware']],
   ];
   const w = 1100, h = 700, cx = w / 2, cy = h / 2;
