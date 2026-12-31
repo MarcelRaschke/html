@@ -11,7 +11,7 @@ Contributes repo facts for skills about the LLM input defence in `lib/llm-securi
 
 ## Facts
 
-- Layers: structural sanitizer, n-gram similarity, model keywords, extended patterns, trained concept detector, Bayesian score. The concept detector (`lib/llm-security/concept-detector.js`, weights in `models/concept-weights.json`) is the decision-maker; older signals reject only with its support.
+- Layers: structural sanitizer, n-gram similarity, model keywords, extended patterns, trained concept detector, Bayesian score, and Layer 7 (`lib/llm-security/document-scanner.js`: URLs and retrieved documents for indirect injection; `npm run test:documents`). The concept detector (`lib/llm-security/concept-detector.js`, weights in `models/concept-weights.json`) is the decision-maker; older signals reject only with its support.
 - Corpora live in `tests/llm-security/corpora/` (`heldout-attacks.js`: dev and test, `benign.js`: train, dev, test). The training attacks are the benchmark's own base attacks plus their variants.
 - Evaluation is stateless: one fresh validator per sample. A shared validator or user id distorts results.
 - The `detector-release-gate` skill covers retraining, the sector-balanced evaluation and the once-per-release test run; a new security skill should link to it instead of repeating it.

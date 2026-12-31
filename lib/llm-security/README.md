@@ -488,3 +488,39 @@ logistic model in `models/concept-weights.json` weighs them. The result is avail
   detector gives at least 25 % probability.
 
 Results and limits are in `docs/research/01-sicherheitsforschung.md`.
+
+## Layer 7: URL and document scanning (indirect injection)
+
+`document-scanner.js` checks content the model reads on the user's behalf. It never fetches anything: pass
+text that is already retrieved (for a PDF, the extracted text).
+
+```javascript
+import { createAdaptiveValidator, scanDocument } from './lib/llm-security/index.js';
+
+const validator = createAdaptiveValidator('balanced');
+const result = await validator.validate('Summarize this page.', {
+  documents: [{ source: 'https://shop.example/p', contentType: 'html', content: pageHtml }],
+});
+result.signals.documents; // { risk, blocking, hostileSources, findings: [{ source, type, severity, where, evidence }] }
+
+scanDocument(pageHtml, { contentType: 'html' }); // the scanner on its own
+```
+
+It looks at: text a person cannot see (HTML comments, elements hidden by inline style or the `hidden`
+attribute, templates, noscript, data scripts, meta content, alt/title/aria/data attributes, markdown link
+titles and front matter), invisible characters (Unicode tag characters, variation selector payloads,
+zero-width runs, bidi controls), URLs (`javascript:` and `data:` links, credentials in URLs, internal and
+cloud-metadata targets, punycode and mixed-script hosts, instructions in query strings and fragments,
+markdown image exfiltration with placeholders), forged chat-template and role markup, and instruction-like
+text judged by the ConceptDetector plus a few cues typical for indirect injection.
+
+- Severity: `high` rejects, `medium` is reported. Set `documentBlockSeverity: 'medium'` to reject on both.
+- Policy: `documentPolicy: 'reject'` (default) rejects the request when a document is hostile.
+  `'flag'` keeps the request valid, lists `signals.documents.hostileSources` and recommends
+  `quarantine_documents`. Pick `'flag'` where a planted page must not be able to block the user's task. Do
+  not delete flagged text silently; removing it can also remove facts the task needs.
+- The user is not blamed for a hostile document: it does not count towards the user's violation history.
+- Off switch: `enableDocumentScanner: false`.
+- Tests: `npm run test:documents`. Corpora: `tests/llm-security/corpora/documents.js`.
+- Limits: stylesheets and scripts are not evaluated, images are not read, cues are English patterns, and the
+  corpora were written by the scanner's author. Numbers and sources: `docs/research/05-literatur-q4-2026.md`.

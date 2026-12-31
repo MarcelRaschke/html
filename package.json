@@ -8,6 +8,7 @@
     "test:adversarial": "node tests/llm-security/adversarial-suite.js",
     "test:integration": "node tests/llm-security/integration-real-world.js",
     "test:concept": "node tests/llm-security/concept-detector.js",
+    "test:documents": "node tests/llm-security/document-scanner.js",
     "eval:balanced": "node benchmarks/balanced-eval.js",
     "train:detector": "node tools/train-detector.mjs",
     "test:skills": "node tests/skills/skill-generator.js"
