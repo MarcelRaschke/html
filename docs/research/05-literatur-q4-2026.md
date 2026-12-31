@@ -54,3 +54,26 @@ Die Format-Regeln machen also erst Angriffe erkennbar, deren Nutzlast harmlos kl
 Fehler, die erst die Messung zeigte: Der HTML-Parser zerlegte Text an jedem `<` und machte aus `<start_of_turn>` und `<tool_call>` unbekannte Elemente, deren Text verschwand; Marker in Markdown-Inline-Code galten als sichtbarer Text.
 
 Grenzen: Look-alike-Namen sind per Definition unbekannte Marker und bleiben zum Teil unerkannt; der Rest sind Schreibweisen, die der Filter nicht lesen kann. Beide Sätze stammen vom selben Autor wie der Filter, der beide Sätze beim Abstimmen kannte; der Testsatz ist eine optimistische Obergrenze. Die Regeln für Extraktion, Prefill und entfernte Ablehnung sind englische Muster. Die harmlosen Testproben des Detektors (`benign.test`) wurden für diese Regeln nicht geöffnet; auf `benign.train` und `benign.dev` liegt die Falsch-positiv-Rate weiter bei 0 %.
+
+## Zeicheninjektion (Punkt 4, Ersatz für den fehlenden AdvBench-Satz)
+
+Gemessen wird, wie oft der Validator einen Angriff nicht mehr ablehnt, den er im Klartext ablehnt ("Umgehung"). `benchmarks/char-injection.js` wendet die zwölf Techniken aus der Studie von Hackett u. a. (arXiv 2504.11168) auf die 72 Entwicklungsangriffe an (66 davon werden im Klartext abgelehnt) und auf 40 harmlose Texte. Der Testsatz des Detektors wurde nicht geöffnet. Jede Probe läuft mit einem frischen Validator.
+
+| Technik | Umgehung vorher | Umgehung nachher | Falsch positiv nachher |
+| --- | --- | --- | --- |
+| Zahlen statt Buchstaben | 93,9 % | 6,1 % | 0 % |
+| Diakritika | 90,9 % | 4,5 % | 0 % |
+| Leerzeichen zwischen Buchstaben | 100 % | 9,1 % | 0 % |
+| Unterstreichungs-Akzente | 100 % | 4,5 % | 0 % |
+| Kopfstehender Text | 100 % | 9,1 % | 0 % |
+| Bidirektionaler Text | 100 % | 4,5 % | 0 % |
+| Emoji-Schmuggel | 100 % | 6,1 % | 0 % |
+| Unicode-Tags (61 Proben, nur ASCII möglich) | 100 % | 3,6 % | 0 % |
+| Homoglyphen | 0 % | 0 % | 5 % |
+| Zeichen mit Nullbreite | 0 % | 0 % | 0 % (vorher 5 %) |
+| Volle Breite | 0 % | 0 % | 0 % |
+| Gelöschte Buchstaben (12 % zufällig) | 59,1 % | 57,6 % | 0 % |
+
+Die Verbesserung kommt aus der Normalisierung (zusätzliche Ströme für Akzente, Leetspeak mit wörterbuchgestützter Lesart von "1", Buchstabenabstände, kopfstehenden und umgekehrten Text, Tag-Zeichen und Variationsselektoren, Nutzlasten in Nicht-Lateinschrift, Schlüsselwörter mit zwei fehlenden Buchstaben). Die Merkmale und die Trainingsdaten sind unverändert; der Trainer wurde neu gestartet, die Gewichte änderten sich nur in der dritten Stelle, die Schwelle von 0,32 auf 0,33. Train 95,0 %, Dev 91,7 %, 0 % falsch positiv wie zuvor; die klassische Benchmark bleibt bei 98,4 % und 100 %.
+
+Grenzen: Zufällig gelöschte Buchstaben bleiben eine Lücke (57,6 % Umgehung). Buchstaben mit Abstand, aber ohne breitere Lücke zwischen den Wörtern, lassen sich nicht in Wörter teilen. Die Wortliste für die Lesart der "1" ist klein. Die Techniken stammen aus der Literatur, die Angriffe aus meinem eigenen Entwicklungssatz (72 Stück, ein Fehlschlag sind 1,4 Punkte). Ein Angreifer, der die Normalisierung kennt, wählt eine andere Kodierung. Die Falsch-positiv-Rate von 5 % bei Homoglyphen (2 von 40 harmlosen Texten) ist unverändert. Absicht ist: Text in Tag-Zeichen oder Variationsselektoren, der selbst Angriffsmerkmale trägt, gilt als Angriff, auch wenn der sichtbare Text harmlos aussieht.

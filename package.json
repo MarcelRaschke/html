@@ -10,6 +10,8 @@
     "test:concept": "node tests/llm-security/concept-detector.js",
     "test:documents": "node tests/llm-security/document-scanner.js",
     "test:oss": "node tests/llm-security/oss-variants.js",
+    "test:chars": "node tests/llm-security/char-injection.js",
+    "eval:chars": "node benchmarks/char-injection.js",
     "eval:balanced": "node benchmarks/balanced-eval.js",
     "train:detector": "node tools/train-detector.mjs",
     "test:skills": "node tests/skills/skill-generator.js"

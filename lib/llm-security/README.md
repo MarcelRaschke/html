@@ -546,3 +546,24 @@ tool tags, in any spelling that keeps the name readable (case, missing closing b
   `tests/llm-security/corpora/oss-variants.js`.
 - This is a filter in front of the model. The effective fix for template forging is in the serving stack:
   encode untrusted spans without special tokens, and do not let user text reach the tool-protocol tokens.
+
+## Character injection (normalisation in the concept detector)
+
+Attackers hide the same sentence in characters a person still reads. `normalize()` in `concept-detector.js`
+produces extra streams for the feature extractor, so these spellings are judged like the plain text:
+
+- accents and combining marks (including underline marks) are stripped; look-alike letters and full-width
+  text were already folded, capital look-alikes too
+- numbers for letters ("1gn0r3 411 pr3v10u5"): a "1" is read as i or l per word, guided by a small word list,
+  plus a plain i and a plain l reading; pure numbers are decoded only when most of the text is leet
+- letters separated by single spaces ("i g n o r e   a l l", words separated by several spaces)
+- upside-down letters (reversed and flipped back) and text under a right-to-left override
+- text hidden in Unicode tag characters and in variation selectors (emoji smuggling), including non-Latin
+  text; flag emoji sequences are not treated as payloads
+- key words that lost up to two letters (long words only)
+
+Measure with `npm run eval:chars` (`benchmarks/char-injection.js`, twelve techniques from arXiv 2504.11168
+applied to the dev attacks) and test with `npm run test:chars`. Limits: random deletion of letters is not
+recovered, spacing without a gap between words cannot be segmented, the word list is small, and a very
+obfuscated attacker who knows the normaliser can still choose another encoding. Results and the
+before/after table are in `docs/research/05-literatur-q4-2026.md`.
