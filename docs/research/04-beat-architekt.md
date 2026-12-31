@@ -1,6 +1,6 @@
 # Beat Architekt: Daten
 
-Stand der Daten: 2026-12-29. Quelle: `demos/beat-architekt/`.
+Stand der Daten: 2026-12-31. Quelle: `demos/beat-architekt/`.
 
 - 160 Playwright-Tests in 27 Spec-Dateien.
 - `index.html`: 18'241 Zeilen, 863 KiB. Alles liegt in einer Datei.

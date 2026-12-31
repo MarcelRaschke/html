@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-29T22:43:20.007Z",
+  "generated_at": "2026-12-31T02:13:18.915Z",
   "security": {
     "attack_corpus": {
       "known_jailbreaks": {
@@ -160,7 +160,7 @@
         "p50": 0,
         "p99": 1,
         "max": 1,
-        "avg": 0.2
+        "avg": 0.4
       },
       "attack_short": {
         "samples": 10,
@@ -181,7 +181,7 @@
         "p50": 1,
         "p99": 2,
         "max": 2,
-        "avg": 1.1
+        "avg": 1.3
       }
     }
   },
@@ -382,7 +382,7 @@
       }
     },
     "model": {
-      "threshold": 0.32,
+      "threshold": 0.33,
       "samples": {
         "attacks": 417,
         "benign": 90,
@@ -432,19 +432,19 @@
     }
   ],
   "repo": {
-    "tracked_files": 6388,
+    "tracked_files": 6397,
     "areas": {
       "LLM-Security-Modul": {
-        "files": 12,
-        "lines": 2614
+        "files": 14,
+        "lines": 3795
       },
       "LLM-Security-Tests und Benchmarks": {
-        "files": 10,
-        "lines": 2671
+        "files": 16,
+        "lines": 3659
       },
       "Forschungsdokumente": {
-        "files": 14,
-        "lines": 3714
+        "files": 15,
+        "lines": 3795
       },
       "Beat Architekt: App": {
         "files": 17,
@@ -468,11 +468,11 @@
       },
       "Werkzeuge (tools)": {
         "files": 17,
-        "lines": 1783
+        "lines": 1784
       },
       "CI-Workflows": {
         "files": 11,
-        "lines": 1067
+        "lines": 1076
       },
       "Claude-Skills": {
         "files": 61,
@@ -482,19 +482,27 @@
     "llm_security_modules": [
       {
         "file": "adaptive-validator.js",
-        "lines": 424
+        "lines": 507
       },
       {
         "file": "concept-detector.js",
-        "lines": 344
+        "lines": 467
       },
       {
         "file": "config.example.js",
         "lines": 100
       },
       {
+        "file": "document-scanner.js",
+        "lines": 717
+      },
+      {
+        "file": "format-guard.js",
+        "lines": 166
+      },
+      {
         "file": "index.js",
-        "lines": 34
+        "lines": 47
       },
       {
         "file": "ml-detector.js",
@@ -736,24 +744,40 @@
     "index_html_bytes": 883244
   },
   "ci": {
-    "runs_analyzed": 427,
+    "runs_analyzed": 441,
     "first_run": "2026-09-15T15:34:00Z",
-    "last_run": "2026-12-29T22:37:54Z",
+    "last_run": "2026-12-31T02:13:01Z",
     "by_workflow": {
-      "Build": {
-        "runs": 268,
-        "success": 129,
-        "failure": 134,
-        "other": 5,
-        "median_duration_s": 105,
-        "success_rate": 48.1
-      },
       "Skills": {
+        "runs": 10,
+        "success": 10,
+        "failure": 0,
+        "other": 0,
+        "median_duration_s": 15,
+        "success_rate": 100
+      },
+      "Security Validation": {
+        "runs": 20,
+        "success": 12,
+        "failure": 4,
+        "other": 4,
+        "median_duration_s": 27,
+        "success_rate": 60
+      },
+      "Build": {
+        "runs": 273,
+        "success": 133,
+        "failure": 135,
+        "other": 5,
+        "median_duration_s": 106,
+        "success_rate": 48.7
+      },
+      "Research Report": {
         "runs": 6,
         "success": 6,
         "failure": 0,
         "other": 0,
-        "median_duration_s": 15,
+        "median_duration_s": 52,
         "success_rate": 100
       },
       "Beat Architekt Tests": {
@@ -763,22 +787,6 @@
         "other": 16,
         "median_duration_s": 526,
         "success_rate": 74
-      },
-      "Research Report": {
-        "runs": 5,
-        "success": 5,
-        "failure": 0,
-        "other": 0,
-        "median_duration_s": 52,
-        "success_rate": 100
-      },
-      "Security Validation": {
-        "runs": 16,
-        "success": 8,
-        "failure": 4,
-        "other": 4,
-        "median_duration_s": 27,
-        "success_rate": 50
       },
       "Running Copilot Code Review": {
         "runs": 8,
@@ -979,7 +987,11 @@
         "failure": 0
       },
       "2026-12-29": {
-        "success": 13,
+        "success": 15,
+        "failure": 1
+      },
+      "2026-12-31": {
+        "success": 2,
         "failure": 0
       }
     }

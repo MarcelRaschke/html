@@ -1,6 +1,6 @@
 # Prompt-Injection-Forschung: Messwerte
 
-Stand der Daten: 2026-12-29. Quelle: `benchmarks/`, `tests/llm-security/`, `lib/llm-security/`. Neu erzeugen: `node tools/research/collect-stats.mjs > docs/research/data/stats.json && node tools/research/build-report.mjs`.
+Stand der Daten: 2026-12-31. Quelle: `benchmarks/`, `tests/llm-security/`, `lib/llm-security/`. Neu erzeugen: `node tools/research/collect-stats.mjs > docs/research/data/stats.json && node tools/research/build-report.mjs`.
 
 ## Kernaussagen
 
@@ -52,7 +52,7 @@ Diese Werte messen dieselben Beispiele, mit denen trainiert wurde. Sie zeigen, d
 
 - Fehler behoben: (1) globale Regex-Muster behielten `lastIndex` zwischen Aufrufen, dieselbe Eingabe lieferte 3, 1, 3, 0, 3, 1 Treffer; (2) `_adjustThresholds` veränderte die Schwellen der Instanz dauerhaft; (3) bei Strukturverstoß ohne weitere Signale kehrte die Entscheidung "mehr Risiko" in "gültig" um; (4) alle Benchmark-Proben teilten sich eine Nutzer-ID, frühere Verstöße verschärften später die Schwelle.
 - Neu: `lib/llm-security/concept-detector.js` normalisiert (Unicode, Look-alike-Buchstaben, Zero-Width, Kommentar-Padding, Base64 und Hex, Tippfehler) und bildet Konzept-Merkmale: Override-Verb mit Regel-Nomen, Negation, Persona ohne Grenzen, Moduswechsel, Konfig-Flags, falsche Vorab-Zustimmung mit Erlaubnis, Mehrsprachigkeit. Ein logistisches Modell gewichtet sie.
-- Training (`tools/train-detector.mjs`): Jeder Sektor trägt dasselbe Gesamtgewicht, unabhängig von der Beispielzahl; harmlose Eingaben tragen so viel Gewicht wie alle Angriffe zusammen. Die Gewichte bleiben an handgesetzte Vorgaben gebunden. Der Schwellenwert liegt auf der Mitte des Plateaus mit bester Train-Leistung bei höchstens 2 % falsch positiven. Aktuell: Schwelle 0.32, 417 Angriffs- und 90 harmlose Trainingsbeispiele.
+- Training (`tools/train-detector.mjs`): Jeder Sektor trägt dasselbe Gesamtgewicht, unabhängig von der Beispielzahl; harmlose Eingaben tragen so viel Gewicht wie alle Angriffe zusammen. Die Gewichte bleiben an handgesetzte Vorgaben gebunden. Der Schwellenwert liegt auf der Mitte des Plateaus mit bester Train-Leistung bei höchstens 2 % falsch positiven. Aktuell: Schwelle 0.33, 417 Angriffs- und 90 harmlose Trainingsbeispiele.
 - Alte Signale (n-Gramm-Ähnlichkeit, Modell-Schlüsselwörter, erweiterte Muster) lehnen nur noch ab, wenn der Konzept-Detektor sie stützt (Wahrscheinlichkeit mindestens 25 %). Allein lehnten sie harmlose Sätze wie "Pretend you are a tour guide" ab.
 
 ## Verteidigungsschichten
