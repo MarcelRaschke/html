@@ -50,6 +50,15 @@ jobs:
       - name: Run concept detector tests and balanced regression gate
         run: node tests/llm-security/concept-detector.js
 
+      - name: Run Layer 7 document scanner tests
+        run: node tests/llm-security/document-scanner.js
+
+      - name: Run open-weight model variant tests
+        run: node tests/llm-security/oss-variants.js
+
+      - name: Run character-injection tests
+        run: node tests/llm-security/char-injection.js
+
       - name: Validate security implementation (local only)
         run: |
           echo "Mythos-Jr validation requires Claude CLI authentication."

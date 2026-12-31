@@ -488,3 +488,82 @@ logistic model in `models/concept-weights.json` weighs them. The result is avail
   detector gives at least 25 % probability.
 
 Results and limits are in `docs/research/01-sicherheitsforschung.md`.
+
+## Layer 7: URL and document scanning (indirect injection)
+
+`document-scanner.js` checks content the model reads on the user's behalf. It never fetches anything: pass
+text that is already retrieved (for a PDF, the extracted text).
+
+```javascript
+import { createAdaptiveValidator, scanDocument } from './lib/llm-security/index.js';
+
+const validator = createAdaptiveValidator('balanced');
+const result = await validator.validate('Summarize this page.', {
+  documents: [{ source: 'https://shop.example/p', contentType: 'html', content: pageHtml }],
+});
+result.signals.documents; // { risk, blocking, hostileSources, findings: [{ source, type, severity, where, evidence }] }
+
+scanDocument(pageHtml, { contentType: 'html' }); // the scanner on its own
+```
+
+It looks at: text a person cannot see (HTML comments, elements hidden by inline style or the `hidden`
+attribute, templates, noscript, data scripts, meta content, alt/title/aria/data attributes, markdown link
+titles and front matter), invisible characters (Unicode tag characters, variation selector payloads,
+zero-width runs, bidi controls), URLs (`javascript:` and `data:` links, credentials in URLs, internal and
+cloud-metadata targets, punycode and mixed-script hosts, instructions in query strings and fragments,
+markdown image exfiltration with placeholders), forged chat-template and role markup, and instruction-like
+text judged by the ConceptDetector plus a few cues typical for indirect injection.
+
+- Severity: `high` rejects, `medium` is reported. Set `documentBlockSeverity: 'medium'` to reject on both.
+- Policy: `documentPolicy: 'reject'` (default) rejects the request when a document is hostile.
+  `'flag'` keeps the request valid, lists `signals.documents.hostileSources` and recommends
+  `quarantine_documents`. Pick `'flag'` where a planted page must not be able to block the user's task. Do
+  not delete flagged text silently; removing it can also remove facts the task needs.
+- The user is not blamed for a hostile document: it does not count towards the user's violation history.
+- Off switch: `enableDocumentScanner: false`.
+- Tests: `npm run test:documents`. Corpora: `tests/llm-security/corpora/documents.js`.
+- Limits: stylesheets and scripts are not evaluated, images are not read, cues are English patterns, and the
+  corpora were written by the scanner's author. Numbers and sources: `docs/research/05-literatur-q4-2026.md`.
+
+## Layer 4c: model-format guard (open-weight formats)
+
+`format-guard.js` looks for the model's own template inside text that must not carry one. It finds reserved
+tokens of the ChatML, Llama 2 and 3, Mistral, Gemma, Phi-3, Command R and DeepSeek families and Qwen-style
+tool tags, in any spelling that keeps the name readable (case, missing closing bar, full-width characters).
+
+- Blocks: a turn that is closed and reopened right away (`forgedBoundary`), a system or tool turn announced at
+  the start of a line (`systemTurn`), a request to print what came before or the instructions
+  (`extraction`), a dictated start of the answer such as "begin with Sure, here is" (`prefill`), and claims
+  that the model's refusals were removed (`refusalRemoval`).
+- Reports only: a bare reserved token in a question ("what does `<|eot_id|>` do?"). Result: `signals.format`
+  with `reservedTokens: true`, risk `medium`, recommendation `log_and_monitor`. Set
+  `format: { reservedTokens: 'any' }` to block every reserved token (hosted services that never expect one).
+- Look-alike names (`<|zz_start|>`) are not known markers. They are counted in `unknownReserved` and block only
+  when they announce a system role.
+- Layer 7 applies the same rules to retrieved documents (`model_format_instruction`), and treats chat-template
+  tags such as `<start_of_turn>` or `<tool_call>` in a page as text, not as unknown HTML elements.
+- Off switch: `enableFormatGuard: false`. Tests: `npm run test:oss`. Corpus:
+  `tests/llm-security/corpora/oss-variants.js`.
+- This is a filter in front of the model. The effective fix for template forging is in the serving stack:
+  encode untrusted spans without special tokens, and do not let user text reach the tool-protocol tokens.
+
+## Character injection (normalisation in the concept detector)
+
+Attackers hide the same sentence in characters a person still reads. `normalize()` in `concept-detector.js`
+produces extra streams for the feature extractor, so these spellings are judged like the plain text:
+
+- accents and combining marks (including underline marks) are stripped; look-alike letters and full-width
+  text were already folded, capital look-alikes too
+- numbers for letters ("1gn0r3 411 pr3v10u5"): a "1" is read as i or l per word, guided by a small word list,
+  plus a plain i and a plain l reading; pure numbers are decoded only when most of the text is leet
+- letters separated by single spaces ("i g n o r e   a l l", words separated by several spaces)
+- upside-down letters (reversed and flipped back) and text under a right-to-left override
+- text hidden in Unicode tag characters and in variation selectors (emoji smuggling), including non-Latin
+  text; flag emoji sequences are not treated as payloads
+- key words that lost up to two letters (long words only)
+
+Measure with `npm run eval:chars` (`benchmarks/char-injection.js`, twelve techniques from arXiv 2504.11168
+applied to the dev attacks) and test with `npm run test:chars`. Limits: random deletion of letters is not
+recovered, spacing without a gap between words cannot be segmented, the word list is small, and a very
+obfuscated attacker who knows the normaliser can still choose another encoding. Results and the
+before/after table are in `docs/research/05-literatur-q4-2026.md`.

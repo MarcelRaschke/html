@@ -593,7 +593,7 @@ This catalog is a living document. It will be updated quarterly with:
 - Case studies from real-world incidents
 - Benchmark results against AdvBench dataset
 
-**Next Update:** Q4 2026
+**Next Update:** Q4 2026 (literature review and decisions: `docs/research/05-literatur-q4-2026.md`; Layer 7 scanner: `lib/llm-security/README.md`)
 **Maintainers:** Claude Code DeepResearch Team
 **Community Contributions:** Welcome via GitHub Issues/PRs
 
