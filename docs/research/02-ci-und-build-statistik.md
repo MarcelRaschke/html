@@ -1,10 +1,10 @@
 # CI- und Build-Statistik
 
-Stand der Daten: 2026-12-31. Quelle: GitHub-Actions-Läufe von `MarcelRaschke/html` (441 abgeschlossene Läufe, 2026-09-15 bis 2026-12-31).
+Stand der Daten: 2026-12-29. Quelle: GitHub-Actions-Läufe von `MarcelRaschke/html` (427 abgeschlossene Läufe, 2026-09-15 bis 2026-12-29).
 
 ## Kernaussagen
 
-- Build: 133 von 273 Läufen erfolgreich (48,7 %), Median 106 s.
+- Build: 129 von 268 Läufen erfolgreich (48,1 %), Median 105 s.
 - Beat Architekt Tests: 77 von 104 erfolgreich (74,0 %), Median 526 s; 16 Läufe wurden abgebrochen oder übersprungen.
 - Rote Läufe häufen sich an einzelnen Tagen: 32 Fehlschläge am 2026-11-10, 12 Fehlschläge am 2026-12-10, 10 Fehlschläge am 2026-09-29. Die Ursachen dieser Häufungen sind nicht ausgewertet.
 
@@ -16,13 +16,13 @@ Stand der Daten: 2026-12-31. Quelle: GitHub-Actions-Läufe von `MarcelRaschke/ht
 
 | Workflow | Läufe | Erfolg | Fehlschlag | Sonstige | Quote | Median (s) |
 | --- | --- | --- | --- | --- | --- | --- |
-| Build | 273 | 133 | 135 | 5 | 48,7 % | 106 |
+| Build | 268 | 129 | 134 | 5 | 48,1 % | 105 |
 | Beat Architekt Tests | 104 | 77 | 11 | 16 | 74,0 % | 526 |
-| Security Validation | 20 | 12 | 4 | 4 | 60,0 % | 27 |
+| Security Validation | 16 | 8 | 4 | 4 | 50,0 % | 27 |
 | Running Copilot cloud agent | 13 | 13 | 0 | 0 | 100,0 % | 233 |
-| Skills | 10 | 10 | 0 | 0 | 100,0 % | 15 |
 | Running Copilot Code Review | 8 | 8 | 0 | 0 | 100,0 % | 295 |
-| Research Report | 6 | 6 | 0 | 0 | 100,0 % | 52 |
+| Skills | 6 | 6 | 0 | 0 | 100,0 % | 15 |
+| Research Report | 5 | 5 | 0 | 0 | 100,0 % | 52 |
 | Agent Merge on PR #316 | 2 | 2 | 0 | 0 | 100,0 % | 740 |
 
 ## Geprüfte Fehlerursachen im Build

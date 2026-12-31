@@ -1,6 +1,6 @@
 # Repo-Struktur der eigenen Arbeit
 
-Stand der Daten: 2026-12-31. Das Repository ist ein Fork des HTML-Standards (`source` und Build-Dateien stammen von WHATWG). Hier steht nur die eigene Arbeit.
+Stand der Daten: 2026-12-29. Das Repository ist ein Fork des HTML-Standards (`source` und Build-Dateien stammen von WHATWG). Hier steht nur die eigene Arbeit.
 
 ![Umfang der Bereiche](img/repo-zeilen.svg)
 
@@ -44,28 +44,26 @@ mindmap
 
 | Bereich | Dateien | Zeilen |
 | --- | --- | --- |
-| LLM-Security-Modul | 14 | 3'795 |
-| LLM-Security-Tests und Benchmarks | 16 | 3'659 |
-| Forschungsdokumente | 15 | 3'795 |
+| LLM-Security-Modul | 12 | 2'614 |
+| LLM-Security-Tests und Benchmarks | 10 | 2'671 |
+| Forschungsdokumente | 14 | 3'714 |
 | Beat Architekt: App | 17 | 20'765 |
 | Beat Architekt: Tests | 38 | 7'452 |
 | Beat Architekt: Deploy und Tools | 25 | 3'075 |
 | Beat Architekt: Doku | 5 | 935 |
 | Weitere Demos | 30 | 48'471 |
-| Werkzeuge (tools) | 17 | 1'784 |
-| CI-Workflows | 11 | 1'076 |
+| Werkzeuge (tools) | 17 | 1'783 |
+| CI-Workflows | 11 | 1'067 |
 | Claude-Skills | 61 | 2'393 |
 
 Module des LLM-Security-Pakets:
 
 | Datei | Zeilen |
 | --- | --- |
-| `adaptive-validator.js` | 507 |
-| `concept-detector.js` | 467 |
+| `adaptive-validator.js` | 424 |
+| `concept-detector.js` | 344 |
 | `config.example.js` | 100 |
-| `document-scanner.js` | 717 |
-| `format-guard.js` | 166 |
-| `index.js` | 47 |
+| `index.js` | 34 |
 | `ml-detector.js` | 327 |
 | `patterns-extended.js` | 174 |
 | `patterns.js` | 89 |
