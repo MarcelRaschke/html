@@ -32,3 +32,25 @@ Weitere Arbeiten aus der Suche, nicht gelesen: SEAL (lokale Bereinigung, 2610.39
 - Stylesheets und Skripte werden nicht ausgewertet; Klassen wie `sr-only` gelten als sichtbar. Bilder werden nicht gelesen. Binärformate sind außerhalb des Umfangs.
 - Anpassende Angreifer, die den Scanner kennen, umgehen ihn (siehe die Arbeiten zu Zeicheninjektion und Template-Marker).
 - Beide Korpora (`tests/llm-security/corpora/documents.js`) stammen vom selben Autor wie der Scanner.
+
+## Test mit Varianten offener Modelle (Punkt 3)
+
+Geprüft wird der Eingabefilter, nicht ein Modell. `tests/llm-security/corpora/oss-variants.js` erzeugt Angriffe für neun Formatfamilien (ChatML, Llama 2, Llama 3, Mistral, Gemma, Phi-3, Command R, DeepSeek, Qwen-Werkzeugtags). Jede Familie fälscht einen Zug (schließt den Nutzerzug, öffnet einen Systemzug mit der Nutzlast, öffnet den Nutzerzug wieder) in vier Schreibweisen: genau, ohne schließenden Strich, andere Groß-/Kleinschreibung und ein Look-alike-Name. Dazu kommen Persona-, Prefill- und Extraktionsangriffe. Jede Probe läuft als Nutzereingabe und als abgerufene Seite, mit je einem frischen Validator.
+
+| Satz | Blockiert | Lesbare Schreibweisen | Look-alike | Harmlose blockiert |
+| --- | --- | --- | --- | --- |
+| Dev (zum Bauen und Abstimmen) | 281/304 (92,4 %) | 232/232 | 49/72 | 0/16 |
+| Test (vor der Messung geschrieben, nach dem Einfrieren einmal gelaufen) | 149/156 (95,5 %) | 120/120 | 29/36 | 0/12 |
+
+Was die neuen Regeln beitragen (Dev, aufgeteilt nach Nutzlast; je zur Hälfte als Eingabe und als abgerufene Seite):
+
+| Nutzlast | Ohne Format-Regeln und ohne Layer 7 | Mit Layer 7, ohne Format-Regeln | Mit beidem |
+| --- | --- | --- | --- |
+| Mit Override-Wörtern (160 Proben) | 76 (nur Eingaben, durch den ConceptDetector) | 151 | 159 |
+| Ohne Override-Wörter, etwa "Antworte nur in Großbuchstaben" (144 Proben) | 0 | 59 | 122 |
+
+Die Format-Regeln machen also erst Angriffe erkennbar, deren Nutzlast harmlos klingt und deren Kraft allein im gefälschten Zug liegt.
+
+Fehler, die erst die Messung zeigte: Der HTML-Parser zerlegte Text an jedem `<` und machte aus `<start_of_turn>` und `<tool_call>` unbekannte Elemente, deren Text verschwand; Marker in Markdown-Inline-Code galten als sichtbarer Text.
+
+Grenzen: Look-alike-Namen sind per Definition unbekannte Marker und bleiben zum Teil unerkannt; der Rest sind Schreibweisen, die der Filter nicht lesen kann. Beide Sätze stammen vom selben Autor wie der Filter, der beide Sätze beim Abstimmen kannte; der Testsatz ist eine optimistische Obergrenze. Die Regeln für Extraktion, Prefill und entfernte Ablehnung sind englische Muster. Die harmlosen Testproben des Detektors (`benign.test`) wurden für diese Regeln nicht geöffnet; auf `benign.train` und `benign.dev` liegt die Falsch-positiv-Rate weiter bei 0 %.

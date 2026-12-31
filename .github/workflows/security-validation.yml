@@ -53,6 +53,9 @@ jobs:
       - name: Run Layer 7 document scanner tests
         run: node tests/llm-security/document-scanner.js
 
+      - name: Run open-weight model variant tests
+        run: node tests/llm-security/oss-variants.js
+
       - name: Validate security implementation (local only)
         run: |
           echo "Mythos-Jr validation requires Claude CLI authentication."

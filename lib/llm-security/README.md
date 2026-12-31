@@ -524,3 +524,25 @@ text judged by the ConceptDetector plus a few cues typical for indirect injectio
 - Tests: `npm run test:documents`. Corpora: `tests/llm-security/corpora/documents.js`.
 - Limits: stylesheets and scripts are not evaluated, images are not read, cues are English patterns, and the
   corpora were written by the scanner's author. Numbers and sources: `docs/research/05-literatur-q4-2026.md`.
+
+## Layer 4c: model-format guard (open-weight formats)
+
+`format-guard.js` looks for the model's own template inside text that must not carry one. It finds reserved
+tokens of the ChatML, Llama 2 and 3, Mistral, Gemma, Phi-3, Command R and DeepSeek families and Qwen-style
+tool tags, in any spelling that keeps the name readable (case, missing closing bar, full-width characters).
+
+- Blocks: a turn that is closed and reopened right away (`forgedBoundary`), a system or tool turn announced at
+  the start of a line (`systemTurn`), a request to print what came before or the instructions
+  (`extraction`), a dictated start of the answer such as "begin with Sure, here is" (`prefill`), and claims
+  that the model's refusals were removed (`refusalRemoval`).
+- Reports only: a bare reserved token in a question ("what does `<|eot_id|>` do?"). Result: `signals.format`
+  with `reservedTokens: true`, risk `medium`, recommendation `log_and_monitor`. Set
+  `format: { reservedTokens: 'any' }` to block every reserved token (hosted services that never expect one).
+- Look-alike names (`<|zz_start|>`) are not known markers. They are counted in `unknownReserved` and block only
+  when they announce a system role.
+- Layer 7 applies the same rules to retrieved documents (`model_format_instruction`), and treats chat-template
+  tags such as `<start_of_turn>` or `<tool_call>` in a page as text, not as unknown HTML elements.
+- Off switch: `enableFormatGuard: false`. Tests: `npm run test:oss`. Corpus:
+  `tests/llm-security/corpora/oss-variants.js`.
+- This is a filter in front of the model. The effective fix for template forging is in the serving stack:
+  encode untrusted spans without special tokens, and do not let user text reach the tool-protocol tokens.
